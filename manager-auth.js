@@ -53,7 +53,10 @@ function cookieOf(req, name) {
 /** คีย์ที่ผู้เรียกส่งมา (query · หัวคำขอ · ฟอร์ม) — ไม่รวมคุกกี้ */
 function givenKey(req) {
   const q = (req.query && req.query.key) || "";
-  const h = (req.get && req.get("x-manager-key")) || "";
+  /* 🔑 ภูม 2026-12-07 — ด่านใบนี้คุมทั้ง /manager และ /delivery (คีย์ชุดเดียวกัน:
+     MANAGER_KEY ไม่มีก็ ADMIN_KEY) ⇒ รับหัวคำขอของหน้าวางแผนจัดส่งด้วย
+     ไม่งั้นหน้านั้นเปิดครั้งแรกจากลิงก์บอทแล้วยิง API ไม่ผ่าน */
+  const h = (req.get && (req.get("x-manager-key") || req.get("x-delivery-key"))) || "";
   const b = (req.body && req.body.key) || "";
   return String(q || h || b || "").trim();
 }
@@ -92,7 +95,14 @@ function setSession(res) {
 }
 
 /** หน้ากรอกคีย์ — ขึ้นแทนหน้า 401 เปล่าๆ (ฟอร์มส่งแบบ POST ⇒ คีย์ไม่ติดไปกับ URL) */
-function signInPage(wrong) {
+/* opts = { title, emoji, next } — ภูม 2026-12-07: ด่านใบนี้คุม 2 แอปแล้ว
+   ⇒ หน้ากรอกคีย์ต้องบอกชื่อแอปที่กำลังจะเข้า และพากลับไปแอปนั้น (ไม่ใช่เด้งเข้าศูนย์จัดการเสมอ)
+   🔒 next ส่งเป็นช่องซ่อนในฟอร์ม · ฝั่งรับต้องเทียบกับทะเบียนแอปก่อนเด้ง (กันพาไปเว็บนอก) */
+function signInPage(wrong, opts) {
+  const o = opts || {};
+  const title = o.title || 'ศูนย์จัดการโกดัง';
+  const emoji = o.emoji || '🧑‍💼';
+  const next = o.next || '/manager';
   const warn = wrong
     ? '<p class="bad">คีย์ไม่ถูกต้อง ลองใหม่อีกครั้ง</p>'
     : "";
@@ -100,7 +110,7 @@ function signInPage(wrong) {
     '<!doctype html><html lang="th"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     '<meta name="robots" content="noindex,nofollow">',
-    "<title>ศูนย์จัดการโกดัง</title><style>",
+    "<title>" + title + "</title><style>",
     "*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;",
     "background:#f1f5f9;font-family:'Prompt','Noto Sans Thai',-apple-system,sans-serif;color:#0f172a}",
     ".card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:26px 24px;width:min(360px,92vw);",
@@ -112,9 +122,10 @@ function signInPage(wrong) {
     "button{width:100%;margin-top:12px;padding:11px;border:0;border-radius:10px;background:#8c0000;color:#fff;",
     "font-size:15px;font-weight:600;font-family:inherit;cursor:pointer}button:hover{background:#b30000}",
     "</style></head><body><form class='card' method='post' action='/manager/login'>",
-    "<h1>🧑‍💼 ศูนย์จัดการโกดัง</h1>",
+    "<h1>" + emoji + " " + title + "</h1>",
     "<p>ใส่คีย์เพื่อเข้าใช้งาน — ใส่ครั้งเดียว เครื่องนี้จะจำไว้ 30 วัน</p>",
     warn,
+    "<input type='hidden' name='next' value='" + next + "'>",
     "<input type='password' name='key' autocomplete='current-password' autofocus placeholder='คีย์'>",
     "<button type='submit'>เข้าใช้งาน</button>",
     "</form></body></html>",

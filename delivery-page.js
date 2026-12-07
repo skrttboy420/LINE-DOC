@@ -1,7 +1,8 @@
 // ============================================================
 // 🚚 Delivery Planner — หน้าเว็บ + ท่อข้อมูล (ภูม 2026-11-22)
 //
-// เปิดที่: https://<บอทบน Render>/delivery?key=<คีย์>   (ใช้ ADMIN_KEY หรือ MANAGER_KEY ของภูม)
+// เปิดที่: https://<บอทบน Render>/delivery   (ครั้งแรกต่อ ?key=<ADMIN_KEY/MANAGER_KEY> แล้วคีย์จะหายจาก URL เอง)
+// 🧭 มีแถบสลับแอปด้านซ้าย (app-rail.js) — ไป "ศูนย์จัดการโกดัง" ได้ไม่ต้องกลับไลน์
 // 🔒 แค่วางแผน — ปุ่มในบอทโชว์เฉพาะเจ้าของ/ทีมระบบ · มอบงาน/ปิดงานจริงทำใน pacred เท่านั้น
 // 🔒 ไม่เขียนกลับ pacred — เก็บแผนในฐานบอท (dp_*) · อ่านงานพร้อมส่งผ่านท่อเดิมของโกดัง
 // ============================================================
@@ -9,18 +10,17 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const keyOf = (name) => (process.env[name] || "").trim();
-function sameKey(given, want) { return !!want && given.length === want.length && given === want; }
+/* 🔐 ภูม 2026-12-07 — ยกด่านของศูนย์จัดการโกดังมาใช้ (คีย์ชุดเดียวกันอยู่แล้ว:
+ *    MANAGER_KEY ไม่มีก็ ADMIN_KEY) ⇒ เข้าครั้งเดียวใช้ได้ทั้ง 2 แอป
+ *    และ **กุญแจไม่ติดอยู่ใน URL อีก** — แลกเป็นคุกกี้ครั้งแรกแล้วเด้งไป URL สะอาด
+ *    (ของดีที่ภูมทำไว้ที่ /manager 20/11 · หน้านี้เพิ่งได้ใช้)
+ *    🪤 คุกกี้ Path=/ ⇒ ครอบ /delivery อยู่แล้ว ไม่ต้องตั้งใบใหม่
+ *    🪤 แถบสลับแอปลิงก์ไป /delivery เปล่าๆ ⇒ ถ้าวันไหนเอาคุกกี้ออก แถบจะพาไปหน้ากรอกคีย์ */
+const { checkKey, cameWithKey, setSession, signInPage, activeKey } = require("./manager-auth");
+const { injectRail } = require("./app-rail");
 
-/** "ok" | "no-key" | "bad-key" — รับ MANAGER_KEY หรือ ADMIN_KEY (คีย์ของภูม) */
-function checkKey(req) {
-  const mgr = keyOf("MANAGER_KEY"), admin = keyOf("ADMIN_KEY");
-  if (!mgr && !admin) return "no-key";
-  const given = String(req.query.key || req.get("x-delivery-key") || "").trim();
-  if (sameKey(given, mgr) || sameKey(given, admin)) return "ok";
-  return "bad-key";
-}
-const NO_KEY_MSG = "ยังไม่ได้ตั้ง ADMIN_KEY (หรือ MANAGER_KEY) ที่ Render — หน้าวางแผนจัดส่งถูกปิดไว้";
+const NO_KEY_MSG =
+  "ยังไม่ได้ตั้ง ADMIN_KEY (หรือ MANAGER_KEY) ที่ Render — หน้าวางแผนจัดส่งถูกปิดไว้";
 
 const fileCache = {};
 function readFileCached(file) {
@@ -73,8 +73,20 @@ function mountDelivery(app, delivery) {
   app.get("/delivery", (req, res) => {
     const k = checkKey(req);
     if (k === "no-key") return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
-    if (k === "bad-key") return res.status(401).type("text/plain; charset=utf-8").send("คีย์ไม่ถูกต้อง — ใส่ ?key=<คีย์> ท้าย URL");
-    res.type("html").send(injectPlan(readFileCached("delivery.html")));
+    if (k === "bad-key") {
+      /* ใส่คีย์มาแล้วผิด = เตือน · ไม่ได้ใส่มาเลย = หน้ากรอกคีย์ (ไม่ใช่หน้า error เปล่าๆ) */
+      const tried = !!String(req.query.key || req.get("x-delivery-key") || "").trim();
+      return res
+        .status(tried ? 401 : 200)
+        .type("html")
+        .send(signInPage(tried, { title: "วางแผนจัดส่ง", emoji: "🚚", next: "/delivery" }));
+    }
+    /* 🔑 เข้าด้วย ?key=… ถูก ⇒ แลกเป็นคุกกี้ แล้วเด้งไป /delivery เปล่าๆ */
+    if (cameWithKey(req)) {
+      setSession(res);
+      return res.redirect(302, "/delivery");
+    }
+    res.type("html").send(injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html"));
   });
 
   /* หมุดลูกค้า (ไฟล์ static · จับคู่กับงานด้วยรหัส PR) */
@@ -171,16 +183,18 @@ function mountDelivery(app, delivery) {
   });
 
   console.log(
-    keyOf("ADMIN_KEY") || keyOf("MANAGER_KEY")
-      ? "🚚 หน้าวางแผนจัดส่งเปิดอยู่ที่ /delivery?key=…"
-      : "⚠️ ยังไม่ได้ตั้ง ADMIN_KEY/MANAGER_KEY — หน้าวางแผนจัดส่งปิดอยู่",
+    activeKey()
+      ? "🚚 หน้าวางแผนจัดส่งเปิดอยู่ที่ /delivery (ใส่คีย์ครั้งแรกครั้งเดียว · แถบซ้ายสลับไปศูนย์จัดการได้)"
+      : "⚠️ ยังไม่ได้ตั้ง MANAGER_KEY/ADMIN_KEY — หน้าวางแผนจัดส่งปิดอยู่",
   );
 }
 
 /** ลิงก์หน้าวางแผนจัดส่ง (พากุญแจไปด้วย) — "" = เปิดไม่ได้ · ใช้ทำปุ่มในบอท */
 function deliveryLink() {
   const base = String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, "");
-  const key = keyOf("ADMIN_KEY") || keyOf("MANAGER_KEY");
+  /* 🔑 ต้องเป็นคีย์ "ใบที่ด่านรับ" (activeKey = MANAGER_KEY ก่อน ไม่มีก็ ADMIN_KEY)
+     ❌ เดิมที่นี่สลับลำดับเป็น ADMIN ก่อน ⇒ วันไหนตั้ง 2 ใบไม่เหมือนกัน ลิงก์ในบอทจะถูกด่านตีกลับ */
+  const key = activeKey();
   if (!base || !key) return "";
   return base + "/delivery?key=" + encodeURIComponent(key);
 }

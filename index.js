@@ -313,25 +313,26 @@ function buildMenuFlex(opts) {
       action: { type: "uri", label: "📥 คีย์ตำแหน่งเอง", uri: warehouseLink("assign") } });
   }
 
-  /* 🧑‍💼 ปุ่มเข้าแอป "ศูนย์จัดการโกดัง" (หัวหน้าโกดัง · ภูม 2026-11-20)
-     แอปแยกของหัวหน้า เสิร์ฟจากบอทเอง (/manager) เก็บในฐานของบอท (mgr_*)
-     🔒 ไม่เกี่ยวระบบ pacred · มีข้อมูลประเมินทีม ⇒ โชว์เฉพาะเจ้าของ/ทีมระบบ (ไม่ให้พนักงานทั่วไปเห็น)
-     🔑 ลิงก์พากุญแจ (MANAGER_KEY หรือ ADMIN_KEY) ไปด้วย · ตั้ง env MANAGER_APP_URL ทับได้ */
+  /* 🧑‍💼 ปุ่มเข้าแอปของหัวหน้าโกดัง (ภูม 2026-11-20 · รวมเป็นปุ่มเดียว 2026-12-07)
+     *"ภูมิรู้สึกมันเยอะแยะไปหมดเลยอะ … ทำเป็น sidebar แยกเมนูในหน้าเดียวไปเลย"*
+     ⇒ เดิม 2 ปุ่ม (ศูนย์จัดการโกดัง · วางแผนจัดส่ง) · ตอนนี้ปุ่มเดียว แล้วในแอปมี
+       แถบสลับด้านซ้าย (app-rail.js) เดินไปอีกแอปได้ไม่ต้องกลับมาหาการ์ดนี้
+     🔑 คีย์ใช้ครั้งแรกครั้งเดียวแล้วแลกเป็นคุกกี้ (คุมทั้ง 2 แอป) ⇒ กดปุ่มนี้ครั้งเดียวพอ
+     🔒 มีข้อมูลประเมินทีม ⇒ โชว์เฉพาะเจ้าของ/ทีมระบบ · ตั้ง env MANAGER_APP_URL ทับได้
+     🪤 ตั้ง DELIVERY_APP_URL ไว้ (แอปวางแผนอยู่คนละที่) = ยังโชว์ปุ่มที่ 2 ให้ตามเดิม */
   const managerUrl = process.env.MANAGER_APP_URL || managerLink();
-  if (managerUrl && (isOwner || showTools)) {
+  const deliveryUrl = process.env.DELIVERY_APP_URL || "";
+  if ((managerUrl || deliveryUrl) && (isOwner || showTools)) {
     contents.push({ type: "separator", margin: "md" });
     contents.push({ type: "text", text: "สำหรับหัวหน้าโกดัง", size: "xs", color: "#999999", margin: "sm" });
-    contents.push({ type: "button", style: "primary", color: "#7c3aed", height: "sm",
-      action: { type: "uri", label: "🧑‍💼 ศูนย์จัดการโกดัง", uri: managerUrl } });
-  }
-
-  /* 🚚 ปุ่มวางแผนจัดส่ง (ภูม 2026-11-22) — โชว์เฉพาะเจ้าของ/ทีมระบบ
-     แค่ "วางแผน" เท่านั้น · มอบงาน/ปิดงานจริงทำในระบบ pacred · ตั้ง env DELIVERY_APP_URL ทับได้ */
-  const deliveryUrl = process.env.DELIVERY_APP_URL || deliveryLink();
-  if (deliveryUrl && (isOwner || showTools)) {
-    contents.push({ type: "separator", margin: "md" });
-    contents.push({ type: "button", style: "primary", color: "#0f766e", height: "sm",
-      action: { type: "uri", label: "🚚 วางแผนจัดส่ง", uri: deliveryUrl } });
+    if (managerUrl) {
+      contents.push({ type: "button", style: "primary", color: "#7c3aed", height: "sm",
+        action: { type: "uri", label: "🧑‍💼 แอปหัวหน้าโกดัง", uri: managerUrl } });
+    }
+    if (deliveryUrl) {
+      contents.push({ type: "button", style: "primary", color: "#0f766e", height: "sm",
+        action: { type: "uri", label: "🚚 วางแผนจัดส่ง", uri: deliveryUrl } });
+    }
   }
 
   return { type: "flex", altText: "ผู้ช่วยงาน Pacred — เลือกหัวข้อ", quickReply: showTools ? QUICK_TOOLS : QUICK, contents: {

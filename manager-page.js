@@ -28,6 +28,7 @@ const {
   setSession,
   signInPage,
 } = require("./manager-auth");
+const { injectRail, APPS } = require("./app-rail");
 
 /** อ่านไฟล์หน้าเว็บ — อ่านสดตอน dev · แคชตอนรันจริง (แบบเดียวกับ warehouse-page) */
 const pageCache = {};
@@ -98,7 +99,7 @@ function mountManager(app, manager) {
       setSession(res);
       return res.redirect(302, "/manager");
     }
-    res.type("html").send(injectChecklist(readPage("manager.html")));
+    res.type("html").send(injectRail(injectChecklist(readPage("manager.html")), "manager", "manager.html"));
   });
 
   /* หน้ากรอกคีย์ส่งมาที่นี่ — POST ⇒ คีย์ไม่ติดไปกับ URL เลย */
@@ -106,7 +107,10 @@ function mountManager(app, manager) {
     if (!activeKey()) return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
     if (checkKey(req) !== "ok") return res.status(401).type("html").send(signInPage(true));
     setSession(res);
-    res.redirect(302, "/manager");
+    /* 🔒 เด้งกลับได้เฉพาะแอปในทะเบียน — ค่าอื่นทิ้งแล้วไปศูนย์จัดการ (กันพาไปเว็บนอก) */
+    const want = String((req.body && req.body.next) || '');
+    const ok = APPS.some((x) => x.href === want);
+    res.redirect(302, ok ? want : "/manager");
   });
 
   /* ── 🔗 หน้าที่เจ้านายเปิด (ไม่ต้องใช้คีย์) ─────────────────────

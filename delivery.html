@@ -317,6 +317,7 @@
 </style>
 </head>
 <body>
+<!--__APP_RAIL__-->
 <div class="app">
   <div class="top">
     <button class="menu-btn" id="menuBtn" aria-label="เมนู"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -451,7 +452,11 @@
   var KEY=(new URLSearchParams(location.search)).get("key")||"";
   function api(path, body){
     /* 🚫 ห้ามอ่านจากแคชเบราว์เซอร์ — หน้านี้ดูของสด (ตำแหน่งรถ/งานพร้อมส่ง) ค้างแม้แต่รอบเดียวก็หลอกตา */
-    var opt={headers:{"x-delivery-key":KEY},cache:"no-store"};
+    /* 🔑 ภูม 2026-12-07 — ทางเข้าเปลี่ยนเป็นคุกกี้ (คีย์ไม่อยู่ใน URL อีก)
+       ⇒ คุกกี้ไปกับ fetch เองอยู่แล้ว (same-origin) · ส่งหัวคีย์เฉพาะตอนมีคีย์จริง
+       ❌ ส่ง "x-delivery-key" เป็นค่าว่าง = ด่านตีเป็นคีย์ผิด ทุกเส้นจะ 401 */
+    var opt={credentials:"same-origin",headers:{},cache:"no-store"};
+    if(KEY) opt.headers["x-delivery-key"]=KEY;
     if(body!==undefined){opt.method="POST";opt.headers["content-type"]="application/json";opt.body=JSON.stringify(body);}
     return fetch("/delivery/api"+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return r.ok?j:Promise.reject(j||{})})});
   }
@@ -1211,7 +1216,10 @@
   $("scrim").addEventListener("click",closePanel);
 
   // ---- load ----
-  if(!KEY){setSync("ไม่มีคีย์",SYNC_BAD);toast("เปิดหน้านี้ด้วยลิงก์จากบอทไลน์ (ต้องมีคีย์)");return;}
+  /* 🔴 ภูม 2026-12-07 — ถอดด่าน if(!KEY) return ออก: ตั้งแต่ทางเข้าเป็นคุกกี้ URL ไม่มี ?key= อีก
+     ด่านนี้จะทำให้ **หน้าโหลดเปล่าและบันทึกอะไรไม่ได้เลย** โดยไม่มี error บอก
+     (กับดักตัวเดียวกับที่ศูนย์จัดการโกดังเคยเจอ 21/11 "บันทึกแล้วรีหน้าแล้วหายหมด")
+     เข้าไม่ได้จริง = ฝั่ง server เด้งไปหน้ากรอกคีย์ให้เองก่อนถึงจอนี้ */
   /* 🪤 ฝังตัวคิดไม่สำเร็จ = **พังเสียงดังตรงนี้** ไม่ใช่ปล่อยให้ระยะทาง/แนะนำรถเงียบไปทั้งหน้า */
   if(!PLAN){setSync("โหลดตัวคิดไม่ได้",SYNC_BAD);toast("โหลดตัวจัดรถไม่สำเร็จ — ลองรีเฟรชหน้านี้อีกครั้ง");return;}
   Promise.all([api("/bootstrap"),api("/pins")]).then(function(res){

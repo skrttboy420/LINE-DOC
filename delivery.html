@@ -275,6 +275,19 @@
   .sub2 .cv{margin-left:auto;opacity:.5;transition:transform .18s}
   .sub2.closed .cv{transform:rotate(-90deg)}
   .foldbody.closed{display:none}
+  /* ⚙️ กล่องตั้งค่าการจัดรถ — ภูม 2026-12-11: *"พวกนี้จำเป็นหรอที่ต้องกรอกๆเนี่ย
+     เพราะในระบบ pacred ไม่เห็นจำเป็นต้องมีเลย"* ⇒ ทุกช่องมีค่าตั้งต้นอยู่แล้ว ไม่ต้องกรอก
+     ⇒ พับเก็บ ตั้งต้นปิด · กางเมื่ออยากปรับ (จำสถานะไว้ในเครื่อง) */
+  .knobbox{display:flex;flex-direction:column;gap:7px;width:100%}
+  .knobbox.closed{display:none}
+  .knobhd{display:flex;align-items:center;gap:6px;width:100%;padding:5px 0;cursor:pointer;user-select:none;
+    font-size:11.5px;font-weight:800;color:var(--muted)}
+  .knobhd:hover{color:var(--ink)}
+  .knobhd .cv{margin-left:auto;transition:.18s}
+  .knobhd.closed .cv{transform:rotate(-90deg)}
+  .knobhd .t{flex:0 0 auto;white-space:nowrap}
+  /* 🪤 กล่องซ้ายแคบ — ถ้าไม่กันไว้ "ปรับวิธีจัดรถ" จะตกบรรทัดเป็น "ปรับวิธีจัด / รถ" */
+  .knobhd .sum{flex:1 1 auto;min-width:0;font-weight:600;color:#9aa4b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   .leaflet-container{background:#e9edf1;font-family:var(--font)}
   .wh-ic{display:grid;place-items:center;color:#fff;background:var(--red);width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(45deg);box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff}
@@ -426,6 +439,9 @@
         <div class="foot" style="flex-direction:column;gap:7px">
           <!-- 🚚 จัดรถอัตโนมัติ — ภูม 2026-11-23: *"ระบบจับมอบหมายให้อัตโนมัติเลย แต่ไม่ได้กดส่งไปเลย"* -->
           <button class="btn btn-ghost sm full" id="autoPlan"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M8 9V5h8v4"/></svg>จัดรถอัตโนมัติ (ทุกงานที่ยังไม่เข้าเที่ยว)</button>
+          <!-- ⚙️ ทุกช่องมีค่าตั้งต้นอยู่แล้ว — กดปุ่มข้างบนได้เลยโดยไม่ต้องแตะอะไรตรงนี้ -->
+          <div class="knobhd closed" id="knobHd"><svg class="i" viewBox="0 0 24 24" style="font-size:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span class="t">ปรับวิธีจัดรถ</span><span class="sum" id="knobSum"></span><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+          <div class="knobbox closed" id="knobBox">
           <div class="knob">จุดต่อเที่ยวไม่เกิน <input id="maxStops" type="number" min="1" max="60" step="1" value="12">
             <span>จุด · น้ำหนัก/ปริมาตรยึดพิกัดรถที่เลือก</span></div>
           <!-- 🗺 ภูม 2026-12-11: *"ถ้าเขตไหนมันอยู่ติดกัน … ก็จัดให้ไปเส้นทางเดียวกันได้เลย"*
@@ -440,6 +456,7 @@
           <!-- ⏱ ภูม 2026-11-24: *"คิดว่าคนขับไม่วิ่งแทบทั้งวันเลยหรอ ไหนจะรถติดอีก"* -->
           <div class="knob">คนขับวิ่งไม่เกิน <input id="maxHours" type="number" min="1" max="14" step="0.5" value="8">
             <span>ชม./เที่ยว · ที่ <input id="planKmh" type="number" min="5" max="90" step="5" value="25" style="width:52px"> กม./ชม. (รถติดปรับลง)</span></div>
+          </div>
           <div style="display:flex;gap:8px;width:100%">
             <button class="btn btn-line sm full" id="autoRoute"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>จัดเส้นทาง</button>
             <button class="btn btn-teal sm full" id="saveTrip"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>บันทึก</button>
@@ -892,6 +909,26 @@
     try{ var m=localStorage.getItem(p[1]); if(m)$(p[0]).value=m; }catch(e){}
     $(p[0]).addEventListener("change",function(){ try{localStorage.setItem(p[1],this.value)}catch(e){} });
   });
+
+  /* ⚙️ กล่อง "ปรับวิธีจัดรถ" — ภูม 2026-12-11: *"จำเป็นหรอที่ต้องกรอกๆเนี่ย"*
+     ⇒ ไม่จำเป็นเลย ทุกช่องมีค่าตั้งต้น · พับเก็บไว้ ตั้งต้นปิด แล้วสรุปค่าที่ใช้อยู่ให้อ่านบนหัว */
+  (function(){
+    var hd=$("knobHd"), bx=$("knobBox"), closed=true;
+    try{ closed = localStorage.getItem("dp_knobs_closed")!=="0"; }catch(e){}
+    function sum(){
+      $("knobSum").textContent = " · "+$("maxStops").value+" จุด/เที่ยว · ไม่เกิน "+$("maxHours").value+" ชม. · พ่วงได้ "+$("maxHops").value+" เขต";
+    }
+    function paint(){ hd.classList.toggle("closed",closed); bx.classList.toggle("closed",closed); sum(); }
+    hd.addEventListener("click",function(){
+      closed=!closed;
+      try{localStorage.setItem("dp_knobs_closed",closed?"1":"0")}catch(e){}
+      paint();
+    });
+    ["maxStops","maxHours","maxHops","hopKm","nearKm","planKmh"].forEach(function(id){
+      $(id).addEventListener("change",sum);
+    });
+    paint();
+  })();
 
   /** พิกัดที่ใช้ตัดเที่ยว — รถที่เลือกไว้ชนะ · ไม่เลือกรถ = ตัวคิดใช้พิกัดคันใหญ่สุด */
   function planCaps(){

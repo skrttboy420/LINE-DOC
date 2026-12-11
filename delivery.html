@@ -243,6 +243,32 @@
   .pinsw .n{color:var(--muted);font-weight:600}
   @media(max-width:860px){.pinsw{right:9px;top:9px;padding:7px 10px;font-size:11.5px}}
 
+  /* 🗺 ชั้นเขต (ภูม 2026-12-11 รอบ 2) — *"ตอนนี้เรายังไม่มีหมุดของแต่ละเขตอะ … เวลากดก็จะมี
+     เส้นปะตามเขตที่เรากดเลย เหมือนในgoogle map"* */
+  .zonesw{position:absolute;right:12px;top:58px;z-index:1200;background:var(--card);border:1px solid var(--line);
+    border-radius:11px;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;padding:8px 12px;
+    font-size:12.5px;font-weight:800;color:var(--ink);cursor:pointer;user-select:none}
+  .zonesw:hover{border-color:#d9dde5}
+  .zonesw .sw{width:31px;height:18px;border-radius:9px;background:#cbd2dc;position:relative;transition:.18s;flex:0 0 auto}
+  .zonesw .sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.18s}
+  .zonesw.on .sw{background:var(--red,#b30000)}
+  .zonesw.on .sw::after{transform:translateX(13px)}
+  .zonesw .n{color:var(--muted);font-weight:600}
+  /* ป้ายชื่อเขตบนแผนที่ — เขตที่มีงานวันนั้นเป็นสีแบรนด์ ที่เหลือเทาจาง */
+  .zlab{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;cursor:pointer;
+    background:rgba(255,255,255,.9);border:1px solid #d3d9e3;border-radius:7px;padding:1px 6px;
+    font-size:10.5px;font-weight:800;color:#5a6479;line-height:1.5;transition:.12s}
+  .zlab:hover{border-color:#9aa4b8;color:#1b2335;background:#fff}
+  .zlab.has{background:#fff2f2;border-color:#f0bcbc;color:#b30000}
+  .zlab.pick{background:#b30000;border-color:#b30000;color:#fff}
+  .zlab i{font-style:normal;margin-left:4px;padding:0 4px;border-radius:5px;background:#b30000;color:#fff;font-size:9.5px}
+  .zlab.pick i{background:#fff;color:#b30000}
+  .zpop b{font-size:13px}
+  .zpop .near{margin-top:5px;font-size:11.5px;color:var(--muted);line-height:1.65}
+  .zpop .near s{text-decoration:none;color:#0f766e;font-weight:700;cursor:pointer}
+  .zpop .near s:hover{text-decoration:underline}
+  @media(max-width:860px){.zonesw{right:9px;top:50px;padding:7px 10px;font-size:11.5px}}
+
   /* ▾ หัวข้อที่พับได้ (ภูม 2026-11-25: *"ทำ dropdown ด้วยได้ไหม ตอนนี้มันกางค้างไว้เลย"*) */
   .sub2.fold{cursor:pointer;user-select:none}
   .sub2.fold:hover{color:var(--ink)}
@@ -283,6 +309,7 @@
        (เที่ยวส่ง / รถ / มอบหมายแล้ว — แตะแล้วไปโดน .sw · #pinswT · #pinswN)
        สวิตช์ตัวนี้คุม "แผนที่" ซึ่งตอนกางลิ้นชักก็ถูกบังอยู่แล้ว ⇒ กางลิ้นชัก = ซ่อนสวิตช์ */
     .panel.open ~ .pinsw{display:none}
+    .panel.open ~ .zonesw{display:none}
   }
   /* 🚚 แผ่นเสนอ "จัดรถอัตโนมัติ" — โชว์ก่อน ยังไม่เก็บอะไร */
   .psheet{position:fixed;inset:0;z-index:3000;background:rgba(18,22,34,.52);display:none;align-items:flex-end;justify-content:center;padding:0}
@@ -401,10 +428,15 @@
           <button class="btn btn-ghost sm full" id="autoPlan"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M8 9V5h8v4"/></svg>จัดรถอัตโนมัติ (ทุกงานที่ยังไม่เข้าเที่ยว)</button>
           <div class="knob">จุดต่อเที่ยวไม่เกิน <input id="maxStops" type="number" min="1" max="60" step="1" value="12">
             <span>จุด · น้ำหนัก/ปริมาตรยึดพิกัดรถที่เลือก</span></div>
-          <!-- 🗺 ภูม 2026-12-11: *"เขตไหนอยู่ติดกัน แล้ววันนั้นมีงานที่ต้องไปส่ง ก็จัดให้ไปเส้นทางเดียวกันได้เลย
-               ถ้าเกิด 2 จุดนี่ห่างกัน 2 เขต ก็ให้ไว้ไปโซนอื่น"* -->
-          <div class="knob">เขตติดกัน = ห่างกันไม่เกิน <input id="nearKm" type="number" min="2" max="60" step="1" value="12">
-            <span>กม. · เกินกว่านี้ = ข้ามเขต แยกเที่ยวให้เอง</span></div>
+          <!-- 🗺 ภูม 2026-12-11: *"ถ้าเขตไหนมันอยู่ติดกัน … ก็จัดให้ไปเส้นทางเดียวกันได้เลย"*
+               รอบ 2: *"ดูเขตในแมพว่ามีเขตไหนในกรุงเทพที่อยุ่โซนนอกติดกัน ก็พ่วงไปได้ … อย่าใช้แค่วิธีเดียว"*
+               ⇒ ระบบดู **ขอบเขตจริงบนแมพ** เป็นหลัก · 2 ช่องนี้คือตัวผ่อน/บีบ -->
+          <div class="knob">พ่วงเขตที่ห่างกันได้ไม่เกิน <input id="maxHops" type="number" min="1" max="4" step="1" value="2">
+            <span>ต่อ · 1 = ต้องขอบชนกันเท่านั้น · 2 = ข้ามได้ 1 เขต</span></div>
+          <div class="knob">แต่ต้องไม่ไกลเกิน <input id="hopKm" type="number" min="5" max="60" step="1" value="20">
+            <span>กม. · ขอบชนกันอยู่แล้วผ่อนให้ถึง 25 กม.</span></div>
+          <div class="knob">ที่อยู่ไม่มีชื่อเขต = ใกล้กันไม่เกิน <input id="nearKm" type="number" min="2" max="60" step="1" value="12">
+            <span>กม. · ใช้เฉพาะงานที่ระบบดูไม่ออกว่าอยู่เขตไหน</span></div>
           <!-- ⏱ ภูม 2026-11-24: *"คิดว่าคนขับไม่วิ่งแทบทั้งวันเลยหรอ ไหนจะรถติดอีก"* -->
           <div class="knob">คนขับวิ่งไม่เกิน <input id="maxHours" type="number" min="1" max="14" step="0.5" value="8">
             <span>ชม./เที่ยว · ที่ <input id="planKmh" type="number" min="5" max="90" step="5" value="25" style="width:52px"> กม./ชม. (รถติดปรับลง)</span></div>
@@ -452,6 +484,9 @@
     <!-- 📍 ภูม 2026-11-25: *"ในแผนที่ตอนนี้จะขึ้นหมุดของทุกเจ้าที่เรามีเลย … ซึ่งมันเยอะไปอะ"* -->
     <div class="pinsw" id="pinsw" title="สลับ: เฉพาะงานที่ต้องส่ง ⇄ หมุดลูกค้าทั้งหมด">
       <span class="sw"></span><span id="pinswT">เฉพาะงานที่ต้องส่ง</span><span class="n" id="pinswN"></span>
+    </div>
+    <div class="zonesw" id="zonesw" title="เปิด/ปิดชั้นเขต — กดชื่อเขตเพื่อดูเส้นขอบและเขตที่ติดกัน">
+      <span class="sw"></span><span>เขต</span><span class="n" id="zoneswN"></span>
     </div>
     <div class="setmode" id="setmode"><span>แตะบนแผนที่เพื่อปักจุดโกดัง</span><span class="x" id="setCancel">ยกเลิก</span></div>
   </div>
@@ -822,6 +857,7 @@
           province:j.province||null,district:j.district||null};
       });
       jobs.sort(function(a,b){return (b.lat?1:0)-(a.lat?1:0)}); renderJobs();
+      if(typeof renderZones==="function"&&zoneOn) renderZones();   /* เลขงานบนป้ายเขตต้องตามทัน */
       if(!r.ok&&r.error)toast(r.error);
     }).catch(function(e){rf.classList.remove("spin");$("jobs").innerHTML='<div class="empty" style="color:#d8352a">ดึงงานไม่สำเร็จ</div>';toast(errMsg(e));});
   }
@@ -851,7 +887,8 @@
   /* จำค่าจุดต่อเที่ยวที่ภูมตั้งไว้ (ภูม: *"มันบอกไม่ได้ว่าเที่ยวนึงมีกี่จุด"* ⇒ ตั้งเองได้ แล้วระบบจำให้) */
   try{ var mem=localStorage.getItem("dp_max_stops"); if(mem)$("maxStops").value=mem; }catch(e){}
   $("maxStops").addEventListener("change",function(){ try{localStorage.setItem("dp_max_stops",this.value)}catch(e){} });
-  [["maxHours","dp_max_hours"],["planKmh","dp_plan_kmh"],["nearKm","dp_near_km"]].forEach(function(p){
+  [["maxHours","dp_max_hours"],["planKmh","dp_plan_kmh"],["nearKm","dp_near_km"],
+   ["maxHops","dp_max_hops"],["hopKm","dp_hop_km"]].forEach(function(p){
     try{ var m=localStorage.getItem(p[1]); if(m)$(p[0]).value=m; }catch(e){}
     $(p[0]).addEventListener("change",function(){ try{localStorage.setItem(p[1],this.value)}catch(e){} });
   });
@@ -861,11 +898,16 @@
     var tk=trucks.filter(function(t){return t.id===curTruckId})[0];
     var c=tk?PLAN.truckCaps(tk):null, n=parseInt($("maxStops").value,10);
     var h=parseFloat($("maxHours").value), v=parseFloat($("planKmh").value), nk=parseFloat($("nearKm").value);
+    var mh=parseInt($("maxHops").value,10), hk=parseFloat($("hopKm").value);
     return {maxStops:(isFinite(n)&&n>0)?n:PLAN.PLAN_DEFAULTS.maxStops,
             maxKg:(c&&c.kg)||0, maxCbm:(c&&c.cbm)||0,
             maxHours:(isFinite(h)&&h>0)?h:PLAN.PLAN_DEFAULTS.maxHours,
             kmh:(isFinite(v)&&v>0)?v:PLAN.PLAN_DEFAULTS.kmh,
-            nearKm:(isFinite(nk)&&nk>0)?nk:PLAN.NEAR_KM};
+            nearKm:(isFinite(nk)&&nk>0)?nk:PLAN.NEAR_KM,
+            /* 🗺 สมุดเขต — ส่งเข้าไปตรงๆ ไม่ให้ planTrips ต้องไปงมเอง */
+            districtBook:(window.DP_NEAR||null),
+            maxHops:(isFinite(mh)&&mh>=1)?mh:undefined,
+            hopKm:(isFinite(hk)&&hk>0)?hk:undefined};
   }
 
   /** งานพร้อมส่งที่ "ยังไม่ถูกจัดเข้าเที่ยวไหนเลย" → รวมเป็นจุดต่อ PR
@@ -1107,6 +1149,120 @@
     try{localStorage.setItem("dp_pins_all",pinsAll?"1":"0")}catch(e){}
     renderPins();
   });
+
+  /* ── 🗺 ชั้นเขต (ภูม 2026-12-11 รอบ 2) ─────────────────────────────────
+     ภูม: *"ตอนนี้เรายังไม่มีหมุดของแต่ละเขตอะ ภูมิอยากให้เพิ่มมาด้วยได้หรือป่าว
+            แล้วเวลากดก็จะมีเส้นปะตามเขตที่เรากดเลย เหมือนในgoogle map"*
+
+     🔑 กดชื่อเขต = เส้นปะแดงรอบเขตนั้น + **เขตที่ติดกันขึ้นเส้นเขียวจาง**
+        ⇒ เห็นด้วยตาเลยว่าเขตนี้พ่วงกับอะไรได้บ้าง = ตรวจงานที่ระบบจัดมาได้
+     🪤 เส้นขอบ 270 KB โหลดทีหลัง (ตอนกดครั้งแรก) ไม่ถ่วงตอนเปิดหน้า
+     🪤 ป้ายเขตซ่อนตอนซูมออกไกล — 249 ป้ายพร้อมกันอ่านไม่ออก */
+  var zoneOn=false, zoneShapes=null, zoneLabels=[], zoneDraw=[], zonePick="", zoneBusy=false;
+  try{ zoneOn = localStorage.getItem("dp_zone_on")==="1"; }catch(e){}
+  var ZOOM_MIN=10;   /* ซูมต่ำกว่านี้ = ซ่อนป้าย */
+
+  function zoneRows(){ return (window.DP_NEAR&&window.DP_NEAR["เขต"])||{}; }
+  /* นับงานวันนั้นต่อเขต — ใช้ชื่อเขตที่ล้างคำนำหน้าแล้ว (ตัวเดียวกับที่ระบบใช้จัดโซน) */
+  function zoneJobCount(){
+    var out={}, L=window.DP_NEARLIB;
+    (jobs||[]).forEach(function(j){
+      var n=L?L.normName(j.district):String(j.district||"").trim();
+      if(n) out[n]=(out[n]||0)+1;
+    });
+    return out;
+  }
+  function clearZoneDraw(){ zoneDraw.forEach(function(x){map.removeLayer(x)}); zoneDraw=[]; }
+  function clearZoneLabels(){ zoneLabels.forEach(function(x){map.removeLayer(x)}); zoneLabels=[]; }
+
+  async function zoneShapeBook(){
+    if(zoneShapes) return zoneShapes;
+    var r=await fetch("/delivery/api/districts");
+    var j=await r.json();
+    zoneShapes=(j&&j["ขอบ"])||{};
+    return zoneShapes;
+  }
+
+  function renderZones(){
+    $("zonesw").classList.toggle("on",zoneOn);
+    clearZoneLabels();
+    if(!zoneOn){ clearZoneDraw(); zonePick=""; $("zoneswN").textContent=""; return; }
+    var rows=zoneRows(), ids=Object.keys(rows);
+    if(!ids.length){ $("zoneswN").textContent="· ยังไม่มีสมุดเขต"; return; }
+    var cnt=zoneJobCount(), hasN=0;
+    if(map.getZoom()<ZOOM_MIN){ $("zoneswN").textContent="· ซูมเข้าเพื่อดูชื่อเขต"; return; }
+    ids.forEach(function(id){
+      var d=rows[id], n=cnt[d["ชื่อ"]]||0;
+      if(n) hasN++;
+      var cls="zlab"+(n?" has":"")+(id===zonePick?" pick":"");
+      var m=L.marker([d.lat,d.lng],{
+        icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],
+          html:'<div class="'+cls+'">'+esc(d["ชื่อ"])+(n?'<i>'+n+'</i>':'')+'</div>'}),
+        zIndexOffset:300});
+      m.on("click",function(){ pickZone(id); });
+      m.addTo(map); zoneLabels.push(m);
+    });
+    $("zoneswN").textContent="· "+ids.length+" เขต"+(hasN?" · มีงาน "+hasN:"");
+  }
+
+  async function pickZone(id){
+    if(zoneBusy) return;
+    var rows=zoneRows(), d=rows[id];
+    if(!d) return;
+    if(zonePick===id){ zonePick=""; clearZoneDraw(); renderZones(); return; }   /* กดซ้ำ = ปิด */
+    zoneBusy=true;
+    $("zoneswN").textContent="· กำลังโหลดเส้นขอบ…";
+    var shapes;
+    try{ shapes=await zoneShapeBook(); }
+    catch(e){ toast("โหลดเส้นขอบเขตไม่ได้: "+(e&&e.message||e)); zoneBusy=false; renderZones(); return; }
+    zoneBusy=false;
+    zonePick=id;
+    clearZoneDraw();
+    /* เขตที่ติดกัน — เส้นเขียวจาง วาดก่อนให้อยู่ใต้ */
+    (d["ติดกับ"]||[]).forEach(function(nid){
+      (shapes[nid]||[]).forEach(function(ring){
+        zoneDraw.push(L.polygon(ring,{color:"#0f766e",weight:1.4,dashArray:"4,5",
+          fill:true,fillColor:"#0f766e",fillOpacity:.05,interactive:false}).addTo(map));
+      });
+    });
+    /* เขตที่เลือก — เส้นปะแดง */
+    var own=shapes[id]||[];
+    own.forEach(function(ring){
+      zoneDraw.push(L.polygon(ring,{color:"#b30000",weight:2.6,dashArray:"7,6",
+        fill:true,fillColor:"#b30000",fillOpacity:.07,interactive:false}).addTo(map));
+    });
+    if(!own.length) toast("เขตนี้ยังไม่มีเส้นขอบในไฟล์");
+    renderZones();
+
+    /* ป้ายบอกรายละเอียด — กดชื่อเขตข้างในเพื่อกระโดดไปดูเขตนั้นต่อ */
+    var cnt=zoneJobCount(), n=cnt[d["ชื่อ"]]||0;
+    var near=(d["ติดกับ"]||[]).map(function(nid){
+      var r=rows[nid]; if(!r) return "";
+      return '<s data-z="'+esc(nid)+'">'+esc(r["ชื่อ"])+(r["จังหวัด"]!==d["จังหวัด"]?" ("+esc(r["จังหวัด"])+")":"")+'</s>';
+    }).filter(Boolean).join(" · ");
+    var html='<div class="pop zpop"><b>'+esc(d["ชื่อ"])+'</b>'+
+      '<div class="a">'+esc(d["จังหวัด"])+' · '+(d["ตร.กม."]||"?")+' ตร.กม.'+(n?" · งานวันนี้ "+n+" จุด":"")+'</div>'+
+      '<div class="near"><b style="color:#0f766e">ติดกับ '+(d["ติดกับ"]||[]).length+' เขต:</b><br>'+(near||"—")+'</div></div>';
+    var pop=L.popup({maxWidth:320}).setLatLng([d.lat,d.lng]).setContent(html).openOn(map);
+    setTimeout(function(){
+      var el=pop.getElement&&pop.getElement();
+      if(!el) return;
+      el.querySelectorAll("[data-z]").forEach(function(x){
+        x.addEventListener("click",function(){
+          var nid=x.getAttribute("data-z"), r=rows[nid];
+          if(r) map.setView([r.lat,r.lng],Math.max(map.getZoom(),11));
+          pickZone(nid);
+        });
+      });
+    },30);
+  }
+
+  $("zonesw").addEventListener("click",function(){
+    zoneOn=!zoneOn;
+    try{localStorage.setItem("dp_zone_on",zoneOn?"1":"0")}catch(e){}
+    renderZones();
+  });
+  map.on("zoomend",function(){ if(zoneOn) renderZones(); });
   /* ▾ พับ/กาง "เส้นทางเที่ยวนี้" — จำสถานะไว้ */
   (function(){
     var hd=$("stopsHd"), bd=$("stops"), closed=false;
@@ -1335,6 +1491,7 @@
     pinByPr={}; pins.forEach(function(p){(pinByPr[p.pr]=pinByPr[p.pr]||[]).push(p)});
     setSync("พร้อมใช้",SYNC_OK);
     renderPins(); drawOrigin(); fitAll(); buildTripSel(); buildTruckSel(); renderTrucks(); renderStops(); renderJobs();
+    renderZones();   /* 🗺 ชั้นเขต — จำสถานะเปิด/ปิดไว้ในเครื่อง */
     setTimeout(function(){map.invalidateSize()},200);
   }).catch(function(e){setSync("เชื่อมไม่ได้",SYNC_BAD);toast(errMsg(e));});
 })();

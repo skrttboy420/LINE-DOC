@@ -948,5 +948,91 @@ ok("🪤 เขตใกล้โกดังที่มุมเพี้ย�
   assert.equal(r.trips.length, 1, "6 จุดเบาๆ ในย่านเดียวกัน ต้องได้เที่ยวเดียว");
 });
 
+
+console.log("\n🧭 สมุดเขต — \"ติดกัน\" ดูขอบเขตจริงบนแมพ (กติกาภูม 11/12 รอบ 2)");
+
+/* 🔑 เทสชุดนี้ใช้ **สมุดเขตจริง** (district-near.json) + หมุดกลางเขตจริง
+   ⇒ ถ้าวันไหนขอบเขตหรือสมุดเพี้ยน เทสชุดนี้จะร้องก่อนใครบนจอ */
+const NBOOK = require("./district-near.json");
+const NLIB = require("./district-near");
+const nIdx = NLIB.openBook(NBOOK);
+/** จุดสมมุติที่อยู่กลางเขตนั้นจริง · i = ขยับเล็กน้อยไม่ให้ทับกัน */
+function dAt(name, prov, i) {
+  const r = nIdx.find(name, prov);
+  if (!r) throw new Error("ไม่มีเขต " + name + " ในสมุด");
+  return {
+    pr: name + (i || 0), zone: name,
+    lat: r.lat + (i || 0) * 0.002, lng: r.lng + (i || 0) * 0.002,
+    district: name, province: prov,
+    items: [{ tracking: name + (i || 0) }], boxes: 1, weightKg: 30, cbm: 0.1,
+  };
+}
+/* เพดานชั่วโมงกว้างในเทสชุดนี้ — กำลังทดสอบ "เขตไหนอยู่ด้วยกัน" ไม่ใช่ "เที่ยวยาวแค่ไหน"
+   (เขตฝั่งตะวันออกไกลจากโกดังสมุทรสาครมาก ถ้าไม่ปลดเพดาน จะโดนตัดด้วยเวลาแทน) */
+const BOOKED = { origin: WH2, districtBook: NBOOK, maxHours: 999 };
+const PLAIN = { origin: WH2, maxHours: 999 };
+
+ok("🔑 ขอบเขตชนกันแต่ไกลกว่า 12 กม. ก็ไปเที่ยวเดียวกัน — หนองจอก ↔ ลาดกระบัง (13.9 กม.)", () => {
+  const stops = [dAt("หนองจอก", "กรุงเทพมหานคร", 0), dAt("ลาดกระบัง", "กรุงเทพมหานคร", 0)];
+  assert.ok(together(P.planTrips(stops, BOOKED), "หนองจอก", "ลาดกระบัง"), "มีสมุด = ต้องอยู่ด้วยกัน");
+  assert.ok(!together(P.planTrips(stops, PLAIN), "หนองจอก", "ลาดกระบัง"), "ไม่มีสมุด = ระยะ 13.9 เกิน 12 ⇒ แยก");
+});
+ok("🔑 กทม.ชั้นนอกพ่วงจังหวัดรอบๆ ได้ — ทุ่งครุ ↔ พระประแดง (สมุทรปราการ)", () => {
+  const stops = [dAt("ทุ่งครุ", "กรุงเทพมหานคร", 0), dAt("พระประแดง", "สมุทรปราการ", 0)];
+  assert.ok(together(P.planTrips(stops, BOOKED), "ทุ่งครุ", "พระประแดง"));
+});
+ok("🔑 เขตใหญ่ขอบชนกัน 20 กม. ก็ยังพ่วง — บางขุนเทียน ↔ เมืองสมุทรสาคร", () => {
+  const stops = [dAt("บางขุนเทียน", "กรุงเทพมหานคร", 0), dAt("เมืองสมุทรสาคร", "สมุทรสาคร", 0)];
+  assert.ok(together(P.planTrips(stops, BOOKED), "บางขุนเทียน", "เมืองสมุทรสาคร"));
+});
+ok("🔑 คนละฟากเมืองยังแยก แม้ปลดเส้นระยะกว้างถึง 40 กม. — บางขุนเทียน ↔ ตลิ่งชัน", () => {
+  const stops = [dAt("บางขุนเทียน", "กรุงเทพมหานคร", 0), dAt("ตลิ่งชัน", "กรุงเทพมหานคร", 0)];
+  const wide = Object.assign({ nearKm: 40 }, BOOKED);
+  assert.ok(!together(P.planTrips(stops, wide), "บางขุนเทียน", "ตลิ่งชัน"),
+    "ภูม: *'บางขึนเทียน แล้วไปส่งตลิ่งชันอีกมันคนละฟากกันเลยนะ'*");
+  /* ไม่มีสมุด = ระยะอย่างเดียว ⇒ 20.4 กม. < 40 ⇒ รวมกัน (นี่คือ 'วิธีเดียว' ที่ภูมบอกว่าอย่าใช้) */
+  assert.ok(together(P.planTrips(stops, { origin: WH2, maxHours: 999, nearKm: 40 }), "บางขุนเทียน", "ตลิ่งชัน"));
+});
+ok("ห่าง 2 เขตแต่ยังไม่ไกล = พ่วงได้ · ไกลเกินก็แยก (บางเขน↔ปากเกร็ด 15.7 vs ธัญบุรี↔ปากเกร็ด 30.9)", () => {
+  const a = [dAt("บางเขน", "กรุงเทพมหานคร", 0), dAt("ปากเกร็ด", "นนทบุรี", 0)];
+  const b = [dAt("ธัญบุรี", "ปทุมธานี", 0), dAt("ปากเกร็ด", "นนทบุรี", 0)];
+  assert.ok(together(P.planTrips(a, BOOKED), "บางเขน", "ปากเกร็ด"));
+  assert.ok(!together(P.planTrips(b, BOOKED), "ธัญบุรี", "ปากเกร็ด"));
+});
+ok("ทุกเที่ยวพ่วงเหตุผลที่ตัดโซน (zoneNote) ให้คนตรวจอ่าน", () => {
+  const stops = [dAt("บางขุนเทียน", "กรุงเทพมหานคร", 0), dAt("ตลิ่งชัน", "กรุงเทพมหานคร", 0)];
+  const r = P.planTrips(stops, BOOKED);
+  assert.ok(r.trips.length >= 2, "ต้องแยกก่อนถึงจะมีเหตุผล");
+  const notes = r.trips.map((t) => t.zoneNote).filter(Boolean);
+  assert.ok(notes.length >= 1, "ต้องมีอย่างน้อย 1 เที่ยวที่บอกเหตุ");
+  assert.ok(/คนละฟาก|เขต/.test(notes.join(" ")), "เหตุผลต้องอ่านรู้เรื่อง: " + notes.join(" | "));
+});
+ok("🪤 สมุดหาย/พัง = ไม่ล้ม กลับไปใช้ระยะอย่างเดียว", () => {
+  const stops = [dAt("บางแค", "กรุงเทพมหานคร", 0), dAt("ภาษีเจริญ", "กรุงเทพมหานคร", 0)];
+  for (const bad of [null, {}, { "เขต": null }, { "เขต": {} }]) {
+    const r = P.planTrips(stops, { origin: WH2, maxHours: 999, districtBook: bad });
+    assert.equal(r.trips.length, 1, "สมุดพังแบบ " + JSON.stringify(bad) + " ก็ยังต้องจัดได้");
+  }
+});
+ok("🪤 ที่อยู่ไม่มีชื่อเขต (กรอกไม่ครบ) ยังจัดได้ด้วยระยะ", () => {
+  const a = dAt("บางแค", "กรุงเทพมหานคร", 0);
+  const b = dAt("ภาษีเจริญ", "กรุงเทพมหานคร", 0);
+  delete a.district; delete a.province;
+  const r = P.planTrips([a, b], BOOKED);
+  assert.equal(r.trips.length, 1);
+});
+ok("บีบรัศมีโซนได้ถ้าอยากให้โซนแคบลง (zoneRadiusKm)", () => {
+  const stops = [dAt("บางขุนเทียน", "กรุงเทพมหานคร", 0), dAt("เมืองสมุทรสาคร", "สมุทรสาคร", 0)];
+  assert.ok(together(P.planTrips(stops, BOOKED), "บางขุนเทียน", "เมืองสมุทรสาคร"));
+  const tight = Object.assign({ zoneRadiusKm: 10 }, BOOKED);
+  assert.ok(!together(P.planTrips(stops, tight), "บางขุนเทียน", "เมืองสมุทรสาคร"));
+});
+ok("ตั้งต้นไม่จำกัดรัศมี — จุดเรียงยาวทางเดียวกันยังเป็นเที่ยวเดียว", () => {
+  const far = [];
+  for (let i = 1; i <= 6; i++) far.push({ pr: "P" + i, zone: "ยาว", lat: WH2.lat + 0.08 * i, lng: WH2.lng + 0.01 * i,
+    items: [{ tracking: "T" + i }], boxes: 1, weightKg: 10, cbm: 0.05 });
+  assert.equal(P.planTrips(far, { origin: WH2, maxHours: 999 }).trips.length, 1);
+});
+
 console.log("\n  " + pass + " ผ่าน · " + fail + " ไม่ผ่าน\n");
 process.exit(fail ? 1 : 0);

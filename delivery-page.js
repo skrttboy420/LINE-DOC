@@ -75,8 +75,45 @@ function territoryBrowserSource() {
   return "window.DP_TERRITORY = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";";
 }
 
+/* ── 🗺 สมุดเขต (ภูม 2026-12-11 รอบ 2) ────────────────────────────────
+ * ภูม: *"ถ้าอย่าง นน-ปทุม ก็ดูเขตในแมพว่ามีเขตไหนในกรุงเทพที่อยุ่โซนนอกติดกัน ก็พ่วงไปได้"*
+ *
+ * ฝังลงหน้า 2 ก้อน:
+ *   window.DP_NEARLIB = ตัวตัดสิน (ซอร์สจริงของ district-near.js — เทสในเครื่องกับบนจอบรรทัดเดียวกัน)
+ *   window.DP_NEAR    = สมุดเขต (หมุดกลาง + ติดกับใคร · ~58 KB)
+ *
+ * 🪤 **เส้นขอบเขตไม่ฝัง** — 270 KB ไม่คุ้มที่จะถ่วงทุกครั้งที่เปิดหน้า
+ *    ⇒ โหลดทีหลังผ่าน /delivery/api/districts ตอนคนกดเปิดชั้น "เขต" บนแผนที่
+ * 🪤 ไฟล์หาย/พัง = **ไม่ล้มทั้งหน้า** — จัดโซนกลับไปใช้ระยะอย่างเดียวเหมือนก่อนมีสมุด
+ */
+function nearLibBrowserSource() {
+  const src = fs.readFileSync(path.join(__dirname, "district-near.js"), "utf8");
+  if (!EXPORT_LINE.test(src)) {
+    throw new Error("district-near.js: หาบรรทัด module.exports ไม่เจอ — แปลงเป็นสคริปต์เบราว์เซอร์ไม่ได้");
+  }
+  const body = src.replace(EXPORT_LINE, (line) =>
+    "window.DP_NEARLIB = " + line.replace(/^module\.exports\s*=\s*/, ""));
+  return "(function(){\n" + body + "\n})();";
+}
+
+function districtBookBrowserSource() {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(path.join(__dirname, "district-near.json"), "utf8"));
+  } catch (e) {
+    console.warn("[delivery] อ่าน district-near.json ไม่ได้ — จัดโซนจะใช้ระยะอย่างเดียว: " + e.message);
+  }
+  /* 🪤 กันลำดับ "</script>" ที่อาจหลุดมาในชื่อเขต ไม่ให้ปิดแท็กกลางคัน */
+  return "window.DP_NEAR = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";";
+}
+
 function injectPlan(html) {
-  const out = html.replace(PLAN_MARK, () => planBrowserSource() + "\n" + territoryBrowserSource());
+  const out = html.replace(PLAN_MARK, () => [
+    nearLibBrowserSource(),        /* ตัวตัดสิน 'เขตติดกันไหม' */
+    districtBookBrowserSource(),   /* สมุดเขต */
+    planBrowserSource(),           /* ตัวจัดรถ (ต้องมี 2 อันบนก่อนถึงจะจัดโซนตามเขตได้) */
+    territoryBrowserSource(),      /* ดินแดนประจำของคนขับ */
+  ].join("\n"));
   if (out === html) {
     throw new Error("delivery.html: หาเครื่องหมาย __PLAN_MODULE__ ไม่เจอ — ปุ่มจัดรถอัตโนมัติจะกดไม่ติด");
   }
@@ -113,6 +150,15 @@ function mountDelivery(app, delivery) {
     if (k !== "ok") return res.status(k === "no-key" ? 503 : 401).json({ error: k === "no-key" ? NO_KEY_MSG : "คีย์ไม่ถูกต้อง" });
     try { res.type("application/json").send(readFileCached("delivery-pins.json")); }
     catch (e) { res.json({ count: 0, pins: [], error: "ยังไม่มีไฟล์หมุด (delivery-pins.json)" }); }
+  });
+
+  /* 🗺 เส้นขอบเขต (ไฟล์ static ~270 KB) — โหลดตอนคนเปิดชั้น "เขต" บนแผนที่เท่านั้น
+     ภูม: *"เวลากดก็จะมีเส้นปะตามเขตที่เรากดเลย เหมือนในgoogle map"* */
+  app.get("/delivery/api/districts", (req, res) => {
+    const k = checkKey(req);
+    if (k !== "ok") return res.status(k === "no-key" ? 503 : 401).json({ error: k === "no-key" ? NO_KEY_MSG : "คีย์ไม่ถูกต้อง" });
+    try { res.type("application/json").send(readFileCached("district-shape.json")); }
+    catch (e) { res.json({ "ขอบ": {}, error: "ยังไม่มีไฟล์ขอบเขต (district-shape.json) — รัน node scripts/build-district-geo.mjs" }); }
   });
 
   function guard(req, res) {
@@ -225,4 +271,4 @@ function deliveryLink() {
   return base + "/delivery?key=" + encodeURIComponent(key);
 }
 
-module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource, territoryBrowserSource };
+module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource, territoryBrowserSource, nearLibBrowserSource, districtBookBrowserSource };

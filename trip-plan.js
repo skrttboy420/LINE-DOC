@@ -50,6 +50,28 @@ const OWN_TRUCK_CARRIERS = ["PCSF", "PRF", "PCSE", "PRE"];
    ⇒ 12 กม. = เส้นแบ่ง 'ติดกัน' กับ 'ข้ามเขตไปแล้ว' · ปรับบนจอได้ (opts.nearKm) */
 const NEAR_KM = 12;
 
+/* 🗺 รัศมีโซน — เพดานความกว้างของโซน (ภูม 11/12 รอบ 2)
+   **ตั้งต้น = ไม่จำกัด (0)** — ของที่คุมความยาวเที่ยวจริงคือ เพดานชั่วโมง + พิกัดรถ
+   ซึ่งตรงกับสิ่งที่คนขับเจอจริงกว่า "รัศมีกี่กิโล"
+   🪤 เคยตั้ง 25 กม. แล้วลองดู: จุด 6 จุดเรียงยาวทางเดียวกัน (ห่างกันคู่ละ 9 กม.)
+      ถูกผ่าเป็นหลายเที่ยวทั้งที่เป็นเส้นทางเดียว ⇒ ผิดเจตนา
+      และจำลองกับเขตจริง 39 จุด: ไม่จำกัด = เที่ยวจุดเดียวเหลือ 4 (จำกัด 25 ได้ 5 · ของเดิม 6)
+   ⇒ เปิดช่องให้ตั้งเองได้ที่ opts.zoneRadiusKm ถ้าวันไหนอยากบีบโซนให้แคบ */
+const ZONE_RADIUS_KM = 0;
+
+/* 🗺 ตัวตัดสิน "เขตติดกันไหม" อยู่ไฟล์ district-near.js — ที่นี่แค่หยิบมาใช้
+   Node: require ตรงๆ · บนจอ: delivery-page ฝัง window.DP_NEARLIB + window.DP_NEAR ให้
+   🪤 หยิบ **ตอนเรียก** ไม่ใช่ตอนโหลดไฟล์ — ลำดับสคริปต์บนหน้าจะได้ไม่ใช่เรื่องเป็นเรื่องตาย
+   🪤 หยิบไม่ได้ = คืน null ⇒ planTrips กลับไปใช้ระยะอย่างเดียว **ไม่ล้มทั้งหน้า**
+      (ต่างจาก trip-plan.js เองที่หายแล้วต้องพังเสียงดัง เพราะปุ่มจะกดไม่ติดเงียบๆ) */
+function nearLib() {
+  try {
+    if (typeof module !== "undefined" && typeof require === "function") return require("./district-near");
+  } catch (e) { /* ไฟล์หาย = ใช้ระยะอย่างเดียว */ }
+  if (typeof window !== "undefined" && window.DP_NEARLIB) return window.DP_NEARLIB;
+  return null;
+}
+
 function carrierKindOf(code) {
   const c = String(code == null ? "" : code).trim().toUpperCase();
   if (!c) return "unknown";
@@ -292,41 +314,83 @@ function planTrips(stops, opts) {
     return { trips: [], noPin: all, caps: caps };
   }
 
-  /* 🔑 จัดกลุ่มตามกติกาของภูม (11/12): **ต่อจุดที่ติดกันไปเรื่อยๆ**
-     เริ่มจากจุดที่ใกล้โกดังสุด → หยิบจุดที่ใกล้จุดล่าสุดที่สุด → ต่อไปเรื่อยๆ
-     จุดถัดไปไกลเกิน nearKm = ข้ามเขตไปแล้ว ⇒ **ตัดเป็นเที่ยวใหม่ตรงนั้น**
+  /* 🔑 จัดกลุ่มตามกติกาของภูม (11/12 รอบ 2): **"ติดกัน" ดูที่ขอบเขตจริงบนแมพ ไม่ใช่ระยะอย่างเดียว**
+     ภูม: *"ถ้าอย่าง นน-ปทุม ก็ดูเขตในแมพว่ามีเขตไหนในกรุงเทพที่อยุ่โซนนอกติดกัน ก็พ่วงไปได้ ไรงี้อะ
+            … คืออย่าใช้แค่วิธีเดียวอะเข้าใจใช่ไหม"*
 
-     🪤 ของเดิมเรียงตาม **มุมจากโกดัง** (ซี่พัด) — เขตที่อยู่ใกล้โกดังมุมเพี้ยนง่ายมาก
-        (ตลิ่งชัน 63° vs บางกรวย 38° ทั้งที่ห่างกันแค่ 6.7 กม.) ⇒ เขตติดกันโดนแยกคนละเที่ยว
-        ซึ่งคือข้อที่ภูมทักว่า *"จัดเขตมาแปลกๆ อะ งง"* */
+     ① เริ่มจากจุดที่ใกล้โกดังสุด → หยิบจุดที่ใกล้จุดล่าสุดที่สุด ต่อไปเรื่อยๆ
+     ② ตัดเป็นโซนใหม่เมื่อ **สมุดเขตบอกว่าคนละโซน** (ตัวตัดสินอยู่ district-near.js):
+        เขตเดียวกัน · ขอบชนกัน · ห่าง 2 เขตแต่ยังใกล้ = โซนเดียวกัน
+        3 เขตขึ้นไป = คนละฟากเมือง ⇒ ภูม: *"บางขึนเทียน แล้วไปส่งตลิ่งชันอีกมันคนละฟากกันเลยนะ"*
+     ③ หรือเมื่อโซนกว้างเกินรัศมีที่ตั้งไว้ — กันลูกโซ่ "เขตติดกัน" ลากยาวข้ามเมือง
+        (บางขุนเทียน→ทุ่งครุ→ราษฎร์บูรณะ→…→บางเขน ติดกันทุกต่อ แต่รวมเป็นเที่ยวเดียวไม่ได้)
+
+     🪤 ของเดิม (รอบแรก 11/12) ใช้ **ระยะเส้นตรงอย่างเดียว** ⇒ ทุ่งครุ↔พระประแดง
+        (กทม.↔สมุทรปราการ ขอบชนกันเลย) กับ หนองจอก↔ลาดกระบัง 13.9 กม. ถูกตัดคนละเที่ยว
+        ทั้งที่ขับจากกันไม่กี่นาที — นี่คือ "วิธีเดียว" ที่ภูมบอกว่าอย่าใช้
+     🪤 ไม่มีสมุดเขต (ไฟล์หาย / จอยังไม่ฝัง) = **ไม่ล้ม** กลับไปใช้ระยะอย่างเดียวเหมือนเดิม */
   const nearKm = Number(opts && opts.nearKm) > 0 ? Number(opts.nearKm) : NEAR_KM;
+  /* 0 = ไม่จำกัด (ตั้งต้น) — เพดานชั่วโมง + พิกัดรถคุมความยาวเที่ยวแทน */
+  const zoneRadiusKm = Number(opts && opts.zoneRadiusKm) > 0 ? Number(opts.zoneRadiusKm) : ZONE_RADIUS_KM;
+  const NL = nearLib();
+  const dBook = (opts && opts.districtBook) ||
+    (typeof window !== "undefined" && window.DP_NEAR ? window.DP_NEAR : null);
+  const dIdx = NL && dBook ? NL.openBook(dBook) : null;
+  const zOpts = {
+    nearKm: nearKm,
+    hop1Km: Number(opts && opts.hop1Km) > 0 ? Number(opts.hop1Km) : undefined,
+    hopKm: Number(opts && opts.hopKm) > 0 ? Number(opts.hopKm) : undefined,
+    maxHops: Number(opts && opts.maxHops) >= 1 ? Number(opts.maxHops) : undefined,
+  };
+  /** 2 จุดนี้อยู่โซนเดียวกันไหม — มีสมุดเขตใช้สมุด ไม่มีก็ใช้ระยะ */
+  function zoneLink(a, b) {
+    if (NL && dIdx && dIdx.size) return NL.sameZone(a, b, dIdx, zOpts);
+    const d = haversineKm(a, b);
+    return { same: d <= nearKm, hops: -1, km: d,
+      why: "ห่างกัน " + d.toFixed(1) + " กม." + (d <= nearKm ? " — ใกล้พอ" : " — ไกลเกิน " + nearKm + " กม.") };
+  }
+
   const left = pinned.slice();
   const sorted = [];
-  const jumpAt = new Set();   // ดัชนีที่ต้องตัดเที่ยว เพราะกระโดดข้ามเขต
+  const jumpAt = new Set();   // ดัชนีที่ต้องตัดโซน
+  const cutWhy = {};          // ดัชนี → เหตุที่ตัดตรงนั้น (เอาไปโชว์บนจอให้คนค้านได้)
   let cur = left[0];
   for (const p of left) if (haversineKm(origin, p) < haversineKm(origin, cur)) cur = p;
   left.splice(left.indexOf(cur), 1);
   sorted.push(cur);
+  let head = cur;             /* จุดแรกของโซนที่กำลังสะสม — ไว้วัดว่าโซนกว้างเกินไปหรือยัง */
   while (left.length) {
     let bi = 0, bd = Infinity;
     for (let k = 0; k < left.length; k++) {
       const d = haversineKm(cur, left[k]);
       if (d < bd) { bd = d; bi = k; }
     }
-    if (bd > nearKm) jumpAt.add(sorted.length);   // จุดนี้เริ่มโซนใหม่
+    const nx = left[bi];
+    const link = zoneLink(cur, nx);
+    const tooWide = zoneRadiusKm > 0 && haversineKm(head, nx) > zoneRadiusKm;
+    if (!link.same || tooWide) {
+      jumpAt.add(sorted.length);
+      cutWhy[sorted.length] = link.same
+        ? "โซนกว้างเกิน " + zoneRadiusKm + " กม. — ขึ้นโซนใหม่"
+        : link.why;
+      head = nx;
+    }
     cur = left.splice(bi, 1)[0];
     sorted.push(cur);
   }
 
-
   const trips = [];
+  let zoneNote = "";
   let acc = { stops: [], kg: 0, cbm: 0 };
-  const close = () => { if (acc.stops.length) trips.push(acc.stops); acc = { stops: [], kg: 0, cbm: 0 }; };
-  /* แบ่ง sorted เป็น 'โซน' ตามรอยกระโดด แล้วค่อยซอยแต่ละโซนตามที่รถรับไหว */
+  const close = () => {
+    if (acc.stops.length) trips.push({ stops: acc.stops, note: zoneNote });
+    acc = { stops: [], kg: 0, cbm: 0 };
+  };
+  /* แบ่ง sorted เป็น 'โซน' ตามรอยตัด แล้วค่อยซอยแต่ละโซนตามที่รถรับไหว */
   const zones = [];
   for (let n = 0; n < sorted.length; n++) {
-    if (n === 0 || jumpAt.has(n)) zones.push([]);
-    zones[zones.length - 1].push(sorted[n]);
+    if (n === 0 || jumpAt.has(n)) zones.push({ stops: [], why: cutWhy[n] || "" });
+    zones[zones.length - 1].stops.push(sorted[n]);
   }
 
   /** โซนนี้ต้องใช้กี่เที่ยว (เติมจนเต็มไปเรื่อยๆ) */
@@ -344,8 +408,9 @@ function planTrips(stops, opts) {
        (โซน 13 จุด ⇒ 12 + 1 — คนขับต้องวิ่งรอบนึงเพื่อกล่องเดียว)
        ⇒ รู้ก่อนว่าโซนนี้ต้องใช้กี่คัน แล้ว**เกลี่ยจุดให้พอๆ กัน** (13 ⇒ 7 + 6)
        ของที่รถรับไม่ไหวยังตัดก่อนเสมอ — เกลี่ยไม่ชนะน้ำหนัก/ปริมาตร */
-    const want = Math.ceil(zone.length / tripsNeeded(zone));
-    for (const z of zone) {
+    zoneNote = zone.why;
+    const want = Math.ceil(zone.stops.length / tripsNeeded(zone.stops));
+    for (const z of zone.stops) {
       if (acc.stops.length >= want || !fits(acc, z, caps, origin)) close();
       acc.stops.push(z);
       acc.kg += stopKg(z);
@@ -355,7 +420,7 @@ function planTrips(stops, opts) {
   }
 
   return {
-    trips: trips.map((g, i) => summarize(g, origin, caps, i + 1)),
+    trips: trips.map((t, i) => Object.assign(summarize(t.stops, origin, caps, i + 1), { zoneNote: t.note || "" })),
     noPin: noPin,
     caps: caps,
   };
@@ -684,4 +749,4 @@ function assignTrucks(trips, trucks, opts) {
   }));
 }
 
-module.exports = { NEAR_KM, DISTRICT_OWNER_MIN_SHARE, DISTRICT_MIN_JOBS, normDistrict, driverCodeOf, territoryIndex, tripAffinity, driverWhyOf, assignDrivers, OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };
+module.exports = { NEAR_KM, ZONE_RADIUS_KM, nearLib, DISTRICT_OWNER_MIN_SHARE, DISTRICT_MIN_JOBS, normDistrict, driverCodeOf, territoryIndex, tripAffinity, driverWhyOf, assignDrivers, OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };

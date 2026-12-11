@@ -358,6 +358,245 @@ function truckCaps(t) {
   return { kg: kg, cbm: cbm };
 }
 
+/* ════════════════════════════════════════════════════════════════════
+ * 🧑‍✈️ จับ "คนขับ" ให้เที่ยว — ตามดินแดนประจำ (ภูม 2026-12-11)
+ *
+ * ภูม: *"คือภูมิอ่านแล้วงงว่า โซนที่แกแยกมานี่ ในแต่ละวัน ภูมิจะจัดคนขับรถยังไงอะ
+ *        นึกไม่ออกเลยอะ เพราะคนขับ มี 3 คนนะ มี เบน / บอม / แป๊ป"*
+ *
+ * 🪤 ของเดิม `assignTrucks` เลือกจาก **ความจุ** อย่างเดียว — แต่รถในระบบตอนนี้
+ *    เป็นกระบะเหมือนกันหมด 3 คัน ⇒ ความจุเท่ากัน ⇒ ใครได้เที่ยวไหน = แล้วแต่ลำดับ
+ *    ในลิสต์ ซึ่งแปลว่า **สุ่ม** · เบนอาจได้ลาดกระบังที่ไม่เคยไป ส่วนป๊าปได้บางกรวย
+ *    ที่เบนวิ่งประจำ 29% ของงานตัวเอง
+ *
+ * 📏 ดินแดนประจำ **วัดจากงานจริงในฐาน pacred** (`driver-territory.json` ·
+ *    5,160 ใบ · 67 เขต · 12/10–11/12/2026 · เฉพาะเลนรถเราเอง) — ไม่ใช่เดา
+ *
+ * 🔑 สัดส่วนหาร **เฉพาะคนขับที่ยังอยู่** ⇒ คนที่ออกไปแล้ว (กร AD034 ออก 30/11)
+ *    เขตของเขาเกลี่ยให้คนที่เหลือเอง **ไม่ต้องมีใครไปแก้ตาราง**
+ * 🪤 เขตที่คนออกไปแล้วถือไว้คนเดียว (ธนบุรี 21 ใบ = กร 100%) ⇒ คะแนน 0 ทุกคน
+ *    ⇒ ตกไปที่ "จัดตามคิว" **พร้อมป้ายบอกว่ายังไม่มีประวัติ** ไม่ใช่เดาให้เงียบๆ
+ *    (ภูม 2026-12-11 *"ยังไม่ต้องทำสิ เก็บข้อมูลไปก่อนก็ได้หนิ"* — ไฟล์ตารางคือตัวเก็บ
+ *     ⇒ ที่นี่ **ห้ามฝังกฎรายเขต** ปล่อยตัวเลขพูดเอง พอวิ่งไปสักพักตารางจะเต็มเอง)
+ * ════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ชื่อเขตที่เทียบกันได้ — 🪤 ฐานจริงสะกดเขตเดียวกันหลายแบบ แล้วกลายเป็นคนละแถว:
+ *   "เขตคลองสามวา กรุงเทพมหานคร 10510" · "คลองสามวา"   = เขตเดียวกัน
+ *   "เขตสวนหลวง" · "แขวงสวนหลวง"  ·  "เขตจตุจักร" · "จตุจักร"
+ * ⇒ ตัดคำนำหน้า + ตัดจังหวัด/รหัสไปรษณีย์ที่ต่อท้าย (ชื่อเขตไทยไม่มีช่องว่างในตัวเอง)
+ * 🪤 **ห้ามตัดคำว่า "เมือง"** — "เมืองสมุทรปราการ" · "เมืองนนทบุรี" คือชื่อเขตจริง
+ */
+function normDistrict(v) {
+  var s = String(v == null ? "" : v).trim();
+  if (!s || s === "-") return "";
+  s = s.split(/\s+/)[0];
+  s = s.replace(/^(เขต|อำเภอ|อ\.|แขวง|ตำบล|ต\.)/, "");
+  return s.trim();
+}
+
+/** รหัสคนขับที่ใช้เทียบกับตาราง — ไม่มีรหัสก็เทียบด้วยชื่อ (ช่องรหัสในหน้ารถว่างได้) */
+function driverCodeOf(d, territory) {
+  var code = String((d && (d.code || d.driver_code)) || "").trim();
+  var name = String((d && (d.name || d.driver_name)) || "").trim();
+  var book = (territory && (territory["คนขับ"] || territory.drivers)) || null;
+  if (code && (!book || book[code])) return code;
+  if (book && name) {
+    for (var k in book) if (Object.prototype.hasOwnProperty.call(book, k) && String(book[k]).trim() === name) return k;
+  }
+  return code || name;
+}
+
+/**
+ * ตาราง "เขตนี้เป็นของใครกี่ %" — หารเฉพาะคนขับใน `codes` (คนที่ยังอยู่)
+ * @param territory เนื้อไฟล์ driver-territory.json
+ * @param codes     รหัสคนขับที่จะจัดงานให้รอบนี้
+ */
+/* 📏 เขตนี้ "เป็นของใคร" ก็ต่อเมื่อถือ **เกินครึ่ง** (ภูม 2026-12-11)
+ *
+ * 🔴 วัดของจริงแล้วเจอว่า ดินแดนประจำ **ไม่ได้ชัดอย่างที่คิด**:
+ *    เขตที่มี ≥20 ใบ มี 32 เขต · คนที่ถือมากสุดถือเฉลี่ย (ค่ากลาง) แค่ **57%**
+ *    มีเจ้าของชัด (คนเดียว ≥70%) แค่ 10 เขต · **ก้ำกึ่ง (<50%) อีก 10 เขต**
+ *
+ * 🪤 ไม่มีเพดาน = จอจะขึ้นเหตุผลหลอกตาว่า "ทวีวัฒนา 29% เป็นงานของป๊าป"
+ *    29% คือ **เสียงข้างน้อย** — เอามาอ้างเป็นเหตุผลไม่ได้ มันเถียงตัวเองอยู่
+ *    ⇒ ต่ำกว่าครึ่ง = ถือว่า **เขตนี้ไม่มีเจ้าประจำ** คะแนน 0 ทุกคน ⇒ ตกไปที่จัดตามคิว
+ *      (ซึ่งตรงกับที่คนจัดจริงทำอยู่: วัดแล้ว "ใครว่าง" ทายถูก 62% · "เขตใคร" 52%)
+ */
+const DISTRICT_OWNER_MIN_SHARE = 0.5;
+
+/* 📏 ...และเขตนั้นต้องมีงาน **อย่างน้อย 20 ใบ** ถึงจะเชื่อสัดส่วนได้
+ *
+ * 🪤 ไม่มีขั้นต่ำ = "ธนบุรี 100% เป็นงานของป๊าป" ทั้งที่ตัดกร (ออกแล้ว) ออกเหลือแค่ **6 ใบ**
+ *    อ่านบนจอแล้วดูหนักแน่นเท่า "คลองสามวา 83% จาก 448 ใบ" ซึ่งคนละเรื่องกันเลย
+ * 🔑 20 ใบ = เกณฑ์เดียวกับตอนวัด (เขตที่มี ≥20 ใบ มี 32 เขต · ที่เหลือเสียงดังเกินใช้งาน)
+ * 🔑 ป้ายเหตุผลบนจอ **บอกจำนวนใบด้วยเสมอ** ⇒ คนอ่านตัดสินเองได้ว่าหนักแน่นแค่ไหน
+ */
+const DISTRICT_MIN_JOBS = 20;
+function territoryIndex(territory, codes) {
+  var live = {};
+  for (var i = 0; i < (codes || []).length; i++) {
+    var c = String(codes[i] == null ? "" : codes[i]).trim();
+    if (c) live[c] = true;
+  }
+  var raw = (territory && (territory["เขต"] || territory.districts)) || {};
+  var byDist = {};
+  for (var key in raw) {
+    if (!Object.prototype.hasOwnProperty.call(raw, key)) continue;
+    var d = normDistrict(key);
+    if (!d) continue;
+    var row = byDist[d] || (byDist[d] = { total: 0, by: {} });
+    var counts = raw[key] || {};
+    for (var code in counts) {
+      if (!Object.prototype.hasOwnProperty.call(counts, code)) continue;
+      if (!live[code]) continue;              /* คนออกไปแล้ว ไม่นับทั้งเศษและส่วน */
+      var v = num(counts[code]);
+      if (v <= 0) continue;
+      row.by[code] = (row.by[code] || 0) + v;
+      row.total += v;
+    }
+  }
+  return {
+    share: function (district, code) {
+      var r = byDist[normDistrict(district)];
+      if (!r || r.total < DISTRICT_MIN_JOBS) return 0;
+      var v = (r.by[code] || 0) / r.total;
+      /* 🪤 เสียงข้างน้อย = ไม่ใช่เจ้าของเขต ⇒ 0 (ไม่ใช่ตัวเลขน้อยๆ ที่ยังชนะคนอื่นได้) */
+      return v >= DISTRICT_OWNER_MIN_SHARE ? v : 0;
+    },
+    known: function (district) {
+      var r = byDist[normDistrict(district)];
+      return !!(r && r.total);
+    },
+    /** เขตนี้มีงานกี่ใบ · ใครถือมากสุดกี่ % (ดิบ ไม่ผ่านเพดาน — ไว้เขียนป้ายให้ตรงจริง) */
+    info: function (district) {
+      var r = byDist[normDistrict(district)];
+      if (!r || !r.total) return { total: 0, top: null, share: 0 };
+      var top = null;
+      for (var c in r.by) if (!top || r.by[c] > r.by[top]) top = c;
+      return { total: r.total, top: top, share: top ? r.by[top] / r.total : 0 };
+    },
+  };
+}
+
+/** เที่ยวนี้ "เป็นเขตของเขา" แค่ไหน 0..1 — จุดที่มีงานเยอะถ่วงน้ำหนักมากกว่า */
+function tripAffinity(trip, code, idx) {
+  var stops = (trip && trip.stops) || [];
+  var w = 0, sum = 0;
+  for (var i = 0; i < stops.length; i++) {
+    var k = Math.max(1, ((stops[i] && stops[i].items) || []).length);
+    w += k;
+    sum += idx.share(stops[i] && stops[i].district, code) * k;
+  }
+  return w ? sum / w : 0;
+}
+
+/** เหตุผลสั้นๆ ที่คนอ่านแล้วตรวจเองได้ — "บางกรวย 51% เป็นงานของเบน" */
+function driverWhyOf(trip, code, name, idx) {
+  var stops = (trip && trip.stops) || [];
+  var seen = {}, bestD = null, bestV = -1;
+  for (var i = 0; i < stops.length; i++) {
+    var d = normDistrict(stops[i] && stops[i].district);
+    if (!d || seen[d]) continue;
+    seen[d] = true;
+    var v = idx.share(d, code);   /* ผ่านเพดานเกินครึ่งมาแล้ว */
+    if (v > bestV) { bestV = v; bestD = d; }
+  }
+  if (!bestD || !(bestV > 0)) return null;
+  return bestD + " " + Math.round(bestV * 100) + "% ของ " + idx.info(bestD).total + " ใบ เป็นงานของ" + (name || code);
+}
+
+/** ทำไมเที่ยวนี้ไม่มีเจ้าประจำ — บอกเหตุที่ตรงจริง ไม่ใช่ประโยคเดียวใช้ทุกกรณี */
+function noOwnerNote(trip, idx) {
+  var stops = (trip && trip.stops) || [];
+  var best = null;
+  for (var i = 0; i < stops.length; i++) {
+    var inf = idx.info(stops[i] && stops[i].district);
+    if (!best || inf.total > best.total) { best = inf; best.d = normDistrict(stops[i] && stops[i].district); }
+  }
+  if (!best || !best.total) return "ยังไม่เคยมีใครวิ่งเขตนี้ — จัดตามคิว";
+  if (best.total < DISTRICT_MIN_JOBS) return "เขตนี้มีแค่ " + best.total + " ใบ ยังบอกไม่ได้ว่าของใคร — จัดตามคิว";
+  return "เขตนี้ไม่มีเจ้าประจำ (สูงสุด " + Math.round(best.share * 100) + "% จาก " + best.total + " ใบ) — จัดตามคิว";
+}
+
+/**
+ * จับคนขับให้แต่ละเที่ยว — คืน "ข้อเสนอ" ไม่เขียนฐาน ไม่สั่งงานใคร (เหมือน planTrips)
+ *
+ * 🔑 เที่ยวที่ "ชัดว่าของใคร" ได้เลือกก่อน (เรียงด้วยช่องว่างคะแนนที่ 1 กับที่ 2)
+ *    ไม่งั้นเที่ยวกำกวมมาคว้าคนที่เที่ยวชัดต้องการไปก่อน แล้วเที่ยวชัดเหลือคนที่ไม่รู้ทาง
+ * 🪤 คะแนนเท่ากัน (รวมกรณี 0 ทุกคน) = ให้คนที่เที่ยวน้อยสุด ⇒ ไม่กองที่คนเดียว
+ * 🪤 เกินเพดานเที่ยว/คน = คืน driver:null แล้วบอกเหตุ **ไม่ใช่ยัดคนเดิมเงียบๆ**
+ *    (รูปเดียวกับ assignTrucks — คนขับคนเดียวได้ 3 ใบงานโดยไม่มีใครรู้)
+ *
+ * @param trips   ผลจาก planTrips().trips
+ * @param drivers [{ code:"AD020", name:"เบน" }] — หรือแถว dp_truck (driver_code/driver_name)
+ * @param opts    { territory, maxTripsPerDriver }
+ */
+function assignDrivers(trips, drivers, opts) {
+  var list = (trips || []).slice();
+  if (!list.length) return [];
+  var terr = (opts && opts.territory) || null;
+  var crew = [];
+  for (var i = 0; i < (drivers || []).length; i++) {
+    var d = drivers[i];
+    var name = String((d && (d.name || d.driver_name)) || "").trim();
+    var code = driverCodeOf(d, terr);
+    if (!code && !name) continue;
+    crew.push({ code: code, name: name, raw: d, key: code || name });
+  }
+  if (!crew.length) {
+    return list.map(function (t) {
+      return Object.assign({}, t, {
+        driver: null, driverScore: 0, driverWhy: null,
+        driverNote: "ยังไม่ได้ลงชื่อคนขับ — ใส่ชื่อ/รหัสคนขับในหน้า 🚛 รถ ก่อน",
+        driverCap: 0,
+      });
+    });
+  }
+
+  var idx = territoryIndex(terr, crew.map(function (c) { return c.code; }));
+  var capRaw = Number(opts && opts.maxTripsPerDriver);
+  var cap = Number.isFinite(capRaw) && capRaw > 0
+    ? Math.floor(capRaw)
+    : Math.max(1, Math.ceil(list.length / crew.length));
+
+  var scored = list.map(function (t, n) {
+    var s = crew.map(function (c) { return { c: c, v: tripAffinity(t, c.code, idx) }; })
+      .sort(function (a, b) { return b.v - a.v; });
+    return { i: n, t: t, s: s, edge: s.length > 1 ? s[0].v - s[1].v : s[0].v };
+  });
+  scored.sort(function (a, b) { return (b.edge - a.edge) || (b.s[0].v - a.s[0].v) || (a.i - b.i); });
+
+  var load = {};
+  for (var j = 0; j < crew.length; j++) load[crew[j].key] = 0;
+  var out = {};
+  for (var k = 0; k < scored.length; k++) {
+    var row = scored[k];
+    var free = row.s.filter(function (x) { return load[x.c.key] < cap; });
+    if (!free.length) {
+      out[row.i] = { driver: null, score: 0, why: null, note: "คนขับไม่พอ — เกิน " + cap + " เที่ยว/คน" };
+      continue;
+    }
+    var best = free[0].v;
+    var tie = free.filter(function (x) { return Math.abs(x.v - best) < 1e-9; });
+    tie.sort(function (a, b) { return (load[a.c.key] - load[b.c.key]) || a.c.key.localeCompare(b.c.key); });
+    var pick = tie[0].c;
+    load[pick.key] += 1;
+    out[row.i] = {
+      driver: pick.raw,
+      score: n2(best),
+      why: driverWhyOf(row.t, pick.code, pick.name, idx),
+      note: best > 0 ? null : noOwnerNote(row.t, idx),
+    };
+  }
+  return list.map(function (t, n) {
+    return Object.assign({}, t, {
+      driver: out[n].driver, driverScore: out[n].score,
+      driverWhy: out[n].why, driverNote: out[n].note, driverCap: cap,
+    });
+  });
+}
+
 /**
  * จับรถให้แต่ละเที่ยว — **คันเล็กสุดที่รับไหว** · คันละ 1 เที่ยวต่อ 1 รอบแผน
  *
@@ -365,23 +604,42 @@ function truckCaps(t) {
  *    (ไล่จากเที่ยวแรกเฉยๆ แล้วเที่ยวเล็กคว้า 6 ล้อใหญ่ไป ของหนักจะเหลือแต่กระบะ)
  * 🪤 รถไม่พอ = คืน truck:null แล้วบอกเหตุ **ไม่ใช่ยัดคันเดิมซ้ำ 2 เที่ยว**
  *    (ซ้ำแล้วคนขับคนเดียวได้ 2 ใบงานในวันเดียวโดยไม่มีใครรู้)
+ *
+ * 🧑‍✈️ ภูม 2026-12-11 — **ในบรรดาคันที่รับไหว เอาคันของคนขับที่วิ่งเขตนั้นประจำ**
+ *    เพราะรถทั้ง 3 คันตอนนี้เป็นกระบะเหมือนกันหมด ⇒ เทียบความจุอย่างเดียวแล้ว
+ *    "คันแรกที่เจอ" ชนะเสมอ = สุ่มคนขับ · ส่ง `opts.territory` มาถึงจะเรียงใหม่
+ *    ไม่ส่ง = คะแนน 0 เท่ากันหมด ⇒ **ได้คันเล็กสุดเหมือนเดิมเป๊ะ** (ของเดิมไม่เปลี่ยน)
  */
-function assignTrucks(trips, trucks) {
+function assignTrucks(trips, trucks, opts) {
+  const terr = (opts && opts.territory) || null;
   const free = (trucks || [])
     .filter((t) => t && t.id && t.active !== false)
-    .map((t) => ({ t: t, c: truckCaps(t) }))
+    .map((t) => ({ t: t, c: truckCaps(t), code: driverCodeOf(t, terr) }))
     .sort((a, b) => a.c.kg - b.c.kg || a.c.cbm - b.c.cbm);
+  const idx = territoryIndex(terr, free.map((f) => f.code));
   const used = {};
   const order = (trips || []).map((x, i) => ({ x: x, i: i })).sort((a, b) => b.x.kg - a.x.kg);
   const got = {};
+  const why = {};
   for (const o of order) {
-    const hit = free.filter((f) => !used[f.t.id] && f.c.kg >= o.x.kg && f.c.cbm >= o.x.cbm)[0];
-    if (hit) { used[hit.t.id] = true; got[o.i] = hit.t; }
+    const cands = free.filter((f) => !used[f.t.id] && f.c.kg >= o.x.kg && f.c.cbm >= o.x.cbm);
+    if (!cands.length) continue;
+    /* คันเล็กสุดมาก่อนอยู่แล้ว (free เรียงจากเล็ก) ⇒ ชนะได้ต้อง "คะแนนเขตมากกว่าจริง" */
+    let hit = cands[0];
+    let hv = tripAffinity(o.x, cands[0].code, idx);
+    for (let k = 1; k < cands.length; k++) {
+      const v = tripAffinity(o.x, cands[k].code, idx);
+      if (v > hv + 1e-9) { hit = cands[k]; hv = v; }
+    }
+    used[hit.t.id] = true;
+    got[o.i] = hit.t;
+    why[o.i] = hv > 0 ? driverWhyOf(o.x, hit.code, String(hit.t.driver_name || "").trim(), idx) : null;
   }
   return (trips || []).map((x, i) => Object.assign({}, x, {
     truck: got[i] || null,
+    truckWhy: why[i] || null,
     truckNote: got[i] ? null : ((trucks || []).length ? "ไม่มีรถว่างที่รับไหว" : "ยังไม่ได้ลงทะเบียนรถ"),
   }));
 }
 
-module.exports = { OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };
+module.exports = { DISTRICT_OWNER_MIN_SHARE, DISTRICT_MIN_JOBS, normDistrict, driverCodeOf, territoryIndex, tripAffinity, driverWhyOf, assignDrivers, OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };

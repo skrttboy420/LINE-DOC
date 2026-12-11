@@ -301,6 +301,8 @@
   .pt .veh{font-size:11px;font-weight:800;color:var(--teal);background:#e3f3ef;border-radius:9px;padding:3px 8px;display:inline-block;margin-top:6px}
   .pt .veh.none{color:#8a5a00;background:var(--amber-soft)}
   .pt .veh.over{color:var(--danger);background:var(--red-soft)}
+  .pt .why{display:block;font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .pt .why.none{color:#8a5a00}
   .pt .prs{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
   .pt .prs span{font-size:10.5px;font-weight:700;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 7px}
   .pt .acts{display:flex;gap:7px;margin-top:10px}
@@ -851,7 +853,7 @@
     var stops=planStops();
     if(!stops.length){toast("งานพร้อมส่งทุกชิ้นถูกจัดเข้าเที่ยวแล้ว");return;}
     var r=PLAN.planTrips(stops,Object.assign({origin:origin},planCaps()));
-    plan={trips:PLAN.assignTrucks(r.trips,trucks),noPin:r.noPin,caps:r.caps};
+    plan={trips:PLAN.assignTrucks(r.trips,trucks,{territory:window.DP_TERRITORY}),noPin:r.noPin,caps:r.caps};
     renderPlan(); $("psheet").classList.add("on");
   }
 
@@ -873,8 +875,15 @@
     plan.trips.forEach(function(t,i){
       var card=document.createElement("div"); card.className="pt";
       var over=t.over.kg||t.over.cbm;
+      /* 🧑‍✈️ ภูม 2026-12-11 — บอกด้วยว่า "ใครขับ" และ "ทำไมเป็นเขา" ไม่ใช่โชว์แต่ทะเบียนรถ
+         (รถ 3 คันเป็นกระบะเหมือนกันหมด ⇒ ทะเบียนอย่างเดียวไม่บอกอะไรคนอ่านเลย) */
+      var who=t.truck?String(t.truck.driver_name||"").trim():"";
+      var whyLine=!t.truck?'':t.truckWhy
+        ? '<span class="why">🧑‍✈️ '+esc(t.truckWhy)+'</span>'
+        : (who?'<span class="why none">ยังไม่มีประวัติ'+esc(who)+'ในเขตนี้ — จัดตามคิว</span>'
+              :'<span class="why none">รถคันนี้ยังไม่ได้ใส่ชื่อคนขับ (ใส่ที่หน้า 🚛 รถ) — จัดตามคิว</span>');
       var veh=t.truck
-        ? '<span class="veh">🚚 '+esc(t.truck.name)+(t.truck.vehicle_type?' · '+esc(t.truck.vehicle_type):'')+'</span>'
+        ? '<span class="veh">🚚 '+esc(t.truck.name)+(t.truck.vehicle_type?' · '+esc(t.truck.vehicle_type):'')+(who?' · '+esc(who):'')+'</span>'+whyLine
         : '<span class="veh '+(over?'over':'none')+'">'+esc(t.truckNote||"ยังไม่มีรถ")+' · แนะนำ '+esc(t.vehicle)+'</span>';
       card.innerHTML='<div class="h"><div class="no">'+(i+1)+'</div><div style="min-width:0;flex:1 1 auto">'+
         '<div class="zone">'+esc(t.zone)+'</div>'+

@@ -57,8 +57,26 @@ function planBrowserSource() {
   return "(function(){\n" + body + "\n})();";
 }
 
+/* ── 🧑‍✈️ ตารางดินแดนประจำของคนขับ (ภูม 2026-12-11) ──────────────────
+ * วัดจากงานจริงในฐาน pacred — `driver-territory.json` (5,154 ใบ · 59 เขต)
+ * ใช้ตอนจับรถ: ในบรรดาคันที่รับไหว เอาคันของคนขับที่วิ่งเขตนั้นประจำ
+ *
+ * 🪤 ไฟล์หาย/พัง = **ไม่ล้มทั้งหน้า** — จัดรถยังทำงานได้ แค่ไม่รู้ว่าเขตไหนของใคร
+ *    (ต่างจาก trip-plan.js ที่หายแล้วต้องพังเสียงดัง เพราะปุ่มจะกดไม่ติดเงียบๆ)
+ */
+function territoryBrowserSource() {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(path.join(__dirname, "driver-territory.json"), "utf8"));
+  } catch (e) {
+    console.warn("[delivery] อ่าน driver-territory.json ไม่ได้ — จัดคนขับจะใช้คิวอย่างเดียว: " + e.message);
+  }
+  /* 🪤 กันลำดับ "</script>" ที่อาจหลุดมาในชื่อเขต ไม่ให้ปิดแท็กกลางคัน */
+  return "window.DP_TERRITORY = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";";
+}
+
 function injectPlan(html) {
-  const out = html.replace(PLAN_MARK, () => planBrowserSource());
+  const out = html.replace(PLAN_MARK, () => planBrowserSource() + "\n" + territoryBrowserSource());
   if (out === html) {
     throw new Error("delivery.html: หาเครื่องหมาย __PLAN_MODULE__ ไม่เจอ — ปุ่มจัดรถอัตโนมัติจะกดไม่ติด");
   }
@@ -199,4 +217,4 @@ function deliveryLink() {
   return base + "/delivery?key=" + encodeURIComponent(key);
 }
 
-module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource };
+module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource, territoryBrowserSource };

@@ -632,5 +632,257 @@ ok("🪤 กดหัวการ์ดแล้วพับ แต่ปุ่�
     "ต้องข้ามการพับเมื่อกดปุ่มในกลุ่ม .ctl");
 });
 
+/* ══════════════════════════════════════════════════════════════════
+   🧑‍✈️ จับคนขับให้เที่ยว ตามดินแดนประจำ (ภูม 2026-12-11)
+   ภูม: *"คนขับ มี 3 คนนะ มี เบน / บอม / แป๊ป"* — แล้วแต่ละวันจัดใคร ไปไหน
+   ══════════════════════════════════════════════════════════════════ */
+console.log("\n🧑‍✈️ assignDrivers — จับคนขับตามดินแดนประจำ");
+
+const TERR = JSON.parse(fs.readFileSync(path.join(__dirname, "driver-territory.json"), "utf8"));
+/* ทีมวันนี้ = 3 คนที่ยังอยู่ (กร AD034 ออก 30/11 ⇒ ไม่อยู่ในลิสต์) */
+const CREW = [
+  { code: "AD020", name: "เบน" },
+  { code: "AD036", name: "บอม" },
+  { code: "AD033", name: "ป๊าป" },
+];
+/** เที่ยวจำลอง — ระบุเขตของทุกจุด (assignDrivers ดูแค่ stops[].district + items) */
+function trip(districts, extra) {
+  const stops = districts.map((d, i) => ({
+    pr: "PR" + d + i, district: d,
+    items: [{ tracking: "TK" + i, boxes: 1, weightKg: 10, cbm: 0.1 }],
+  }));
+  return Object.assign({ stops: stops, kg: stops.length * 10, cbm: stops.length * 0.1 }, extra || {});
+}
+const nameOf = (t) => (t.driver ? t.driver.name : null);
+
+ok("🔑 เที่ยวบางกรวย-สามพราน → เบน (บางกรวย 51% · สามพราน 62% เป็นงานเขา)", () => {
+  const r = P.assignDrivers([trip(["บางกรวย", "บางกรวย", "สามพราน"])], CREW, { territory: TERR });
+  assert.equal(nameOf(r[0]), "เบน");
+  assert.ok(r[0].driverWhy && r[0].driverWhy.indexOf("เบน") >= 0, "ต้องบอกเหตุผลที่ตรวจได้: " + r[0].driverWhy);
+});
+
+ok("🔑 เที่ยวคลองสามวา-หนองจอก → บอม · เที่ยวพระโขนง-ลาดกระบัง → ป๊าป", () => {
+  const r = P.assignDrivers(
+    [trip(["คลองสามวา", "คลองสามวา", "หนองจอก"]), trip(["พระโขนง", "ลาดกระบัง", "ประเวศ"])],
+    CREW, { territory: TERR });
+  assert.equal(nameOf(r[0]), "บอม");
+  assert.equal(nameOf(r[1]), "ป๊าป");
+});
+
+ok("🪤 ชื่อเขตสะกดต่างกันต้องได้คนเดียวกัน (ฐานจริงมีทั้ง 2 แบบ)", () => {
+  const a = P.assignDrivers([trip(["คลองสามวา"])], CREW, { territory: TERR });
+  const b = P.assignDrivers([trip(["เขตคลองสามวา กรุงเทพมหานคร 10510"])], CREW, { territory: TERR });
+  assert.equal(nameOf(a[0]), nameOf(b[0]), "เขตเดียวกันคนละสะกด ต้องได้คนขับคนเดียวกัน");
+  assert.equal(P.normDistrict("แขวงสวนหลวง"), P.normDistrict("เขตสวนหลวง"));
+});
+
+ok("🪤 ห้ามตัดคำว่า 'เมือง' — เมืองสมุทรปราการ / เมืองนนทบุรี เป็นชื่อเขตจริง", () => {
+  assert.equal(P.normDistrict("เมืองสมุทรปราการ"), "เมืองสมุทรปราการ");
+  assert.equal(P.normDistrict("เมืองนนทบุรี"), "เมืองนนทบุรี");
+  assert.equal(P.normDistrict("อำเภอเมืองนนทบุรี"), "เมืองนนทบุรี");
+});
+
+ok("🔑 คนที่ออกไปแล้วไม่ถูกจัดงาน + เขตของเขาเกลี่ยให้คนที่เหลือเอง", () => {
+  /* ธนบุรี 78% เป็นของกร (ออก 30/11) — กรไม่อยู่ใน CREW ⇒ ห้ามโผล่ */
+  const r = P.assignDrivers([trip(["เมืองสมุทรปราการ", "เมืองสมุทรปราการ"])], CREW, { territory: TERR });
+  assert.ok(["เบน", "บอม", "ป๊าป"].indexOf(nameOf(r[0])) >= 0, "ต้องเป็นคนที่ยังอยู่เท่านั้น");
+  assert.equal(nameOf(r[0]), "ป๊าป", "หักกรออกแล้ว เมืองสมุทรปราการเหลือป๊าปถือมากสุด");
+});
+
+ok("🪤 เขตที่เหลือแต่ประวัติของคนที่ออกไป = จัดตามคิว + ติดป้ายบอก ไม่ใช่เดาเงียบๆ", () => {
+  /* ธนบุรี: กร 78% · ที่เหลือแทบไม่มี ⇒ ตัดกรออกแล้วคะแนนต่ำมาก/0 */
+  const r = P.assignDrivers([trip(["ธนบุรี", "ธนบุรี", "ธนบุรี"])], CREW, { territory: TERR });
+  assert.ok(r[0].driver, "ต้องยังมีคนไปส่ง (ไม่ใช่ปล่อยว่าง)");
+  if (!(r[0].driverScore > 0)) {
+    assert.ok(r[0].driverNote && r[0].driverNote.indexOf("จัดตามคิว") >= 0,
+      "คะแนน 0 ต้องติดป้ายบอกเหตุ: " + r[0].driverNote);
+  }
+});
+
+ok("🔑 ไม่กองงานที่คนเดียว — 3 เที่ยวเขตเดียวกัน ต้องกระจาย 3 คน", () => {
+  const r = P.assignDrivers(
+    [trip(["คลองสามวา"]), trip(["คลองสามวา"]), trip(["คลองสามวา"])],
+    CREW, { territory: TERR, maxTripsPerDriver: 1 });
+  const got = r.map(nameOf).filter(Boolean);
+  assert.equal(new Set(got).size, 3, "เพดาน 1 เที่ยว/คน ⇒ ต้องได้ 3 คนต่างกัน · ได้ " + got.join(","));
+});
+
+ok("🪤 เกินเพดานเที่ยว/คน = driver:null + บอกเหตุ ไม่ใช่ยัดคนเดิมเงียบๆ", () => {
+  const r = P.assignDrivers([trip(["บางเขน"]), trip(["บางเขน"]), trip(["บางเขน"]), trip(["บางเขน"])],
+    CREW, { territory: TERR, maxTripsPerDriver: 1 });
+  const none = r.filter((t) => !t.driver);
+  assert.equal(none.length, 1, "3 คน × 1 เที่ยว ⇒ เที่ยวที่ 4 ต้องไม่มีคนขับ");
+  assert.ok(none[0].driverNote && none[0].driverNote.indexOf("คนขับไม่พอ") >= 0, none[0].driverNote);
+  const used = r.map(nameOf).filter(Boolean);
+  assert.equal(new Set(used).size, used.length, "ห้ามมีใครได้ 2 เที่ยวทั้งที่เพดาน 1");
+});
+
+ok("🔑 เพดานตั้งต้น = เกลี่ยให้พอดีคน (6 เที่ยว 3 คน ⇒ คนละ 2)", () => {
+  const ds = ["บางกรวย", "คลองสามวา", "พระโขนง", "สามพราน", "หนองจอก", "ลาดกระบัง"];
+  const r = P.assignDrivers(ds.map((d) => trip([d])), CREW, { territory: TERR });
+  assert.equal(r[0].driverCap, 2, "6 เที่ยว ÷ 3 คน = เพดาน 2");
+  const cnt = {};
+  r.forEach((t) => { if (t.driver) cnt[t.driver.name] = (cnt[t.driver.name] || 0) + 1; });
+  Object.keys(cnt).forEach((k) => assert.ok(cnt[k] <= 2, k + " ได้ " + cnt[k] + " เที่ยว เกินเพดาน"));
+  assert.equal(r.filter((t) => t.driver).length, 6, "ทุกเที่ยวต้องมีคนขับ");
+});
+
+ok("🔑 เที่ยวที่ชัดว่าของใคร ได้เลือกก่อนเที่ยวกำกวม", () => {
+  /* เที่ยว A = บางเขน (กองกลาง ทุกคนวิ่ง) · เที่ยว B = บางกรวย (เบน 51%)
+     ถ้าไล่ตามลำดับเฉยๆ A อาจคว้าเบนไปก่อน แล้ว B ได้คนที่ไม่รู้ทาง */
+  const r = P.assignDrivers([trip(["บางเขน"]), trip(["บางกรวย", "บางกรวย"])],
+    CREW, { territory: TERR, maxTripsPerDriver: 1 });
+  assert.equal(nameOf(r[1]), "เบน", "เที่ยวบางกรวยต้องได้เบน · ได้ " + nameOf(r[1]));
+});
+
+ok("🪤 ไม่มีตารางดินแดน = เกลี่ยตามคิว ไม่ใช่กองคนแรก", () => {
+  const r = P.assignDrivers([trip(["ก"]), trip(["ข"]), trip(["ค"])], CREW, {});
+  const got = r.map(nameOf).filter(Boolean);
+  assert.equal(new Set(got).size, 3, "ไม่มีประวัติ ⇒ ต้องกระจาย · ได้ " + got.join(","));
+  r.forEach((t) => assert.ok(t.driverNote && t.driverNote.indexOf("จัดตามคิว") >= 0, t.driverNote));
+});
+
+ok("🪤 ยังไม่ได้ลงชื่อคนขับ = บอกให้ไปใส่ ไม่ใช่เงียบ", () => {
+  const r = P.assignDrivers([trip(["บางเขน"])], [], { territory: TERR });
+  assert.equal(r[0].driver, null);
+  assert.ok(r[0].driverNote && r[0].driverNote.indexOf("ยังไม่ได้ลงชื่อคนขับ") >= 0, r[0].driverNote);
+});
+
+ok("🔑 ไม่แก้ของเดิม — เที่ยวที่ส่งเข้าไปต้องไม่ถูกเขียนทับ", () => {
+  const t = trip(["บางกรวย"]);
+  P.assignDrivers([t], CREW, { territory: TERR });
+  assert.equal(t.driver, undefined, "assignDrivers ต้องคืนสำเนา ไม่แปะทับของเดิม");
+});
+
+ok("🔑 ทุกเที่ยวได้ผลลัพธ์ 1 แถว เรียงเดิม — ไม่หาย ไม่สลับ", () => {
+  const ds = ["บางกรวย", "คลองสามวา", "พระโขนง", "ธนบุรี", "บางเขน"];
+  const r = P.assignDrivers(ds.map((d) => trip([d])), CREW, { territory: TERR });
+  assert.equal(r.length, ds.length);
+  r.forEach((t, i) => assert.equal(t.stops[0].district, ds[i], "ลำดับเที่ยวต้องไม่สลับ"));
+});
+
+/* ── รถ: ของเดิมต้องไม่เปลี่ยน + รู้จักดินแดนเมื่อส่งตารางมา ── */
+const FLEET = [
+  { id: "t1", name: "3ฒจ1189", vehicle_type: "รถกระบะ", driver_code: "AD020", driver_name: "เบน" },
+  { id: "t2", name: "1ฒผ2518", vehicle_type: "รถกระบะ", driver_code: "AD036", driver_name: "บอม" },
+  { id: "t3", name: "3ฒฎ3015", vehicle_type: "รถกระบะ", driver_code: "AD033", driver_name: "ป๊าป" },
+];
+
+ok("🔑 assignTrucks ไม่ส่งตาราง = พฤติกรรมเดิมเป๊ะ (คันเล็กสุดที่รับไหว)", () => {
+  const big = { id: "t9", name: "6ล้อ", vehicle_type: "6 ล้อใหญ่", driver_code: "", driver_name: "" };
+  const r = P.assignTrucks([Object.assign(trip(["บางกรวย"]), { kg: 100, cbm: 1 })], [big, FLEET[0]]);
+  assert.equal(r[0].truck.id, "t1", "ของเบาต้องได้กระบะ ไม่ใช่ 6 ล้อใหญ่");
+});
+
+ok("🧑‍✈️ assignTrucks ส่งตารางมา = ได้คันของคนที่วิ่งเขตนั้นประจำ", () => {
+  const r = P.assignTrucks([Object.assign(trip(["บางกรวย", "บางกรวย"]), { kg: 100, cbm: 1 })],
+    FLEET, { territory: TERR });
+  assert.equal(r[0].truck.driver_name, "เบน", "บางกรวย 51% เป็นของเบน · ได้ " + r[0].truck.driver_name);
+  assert.ok(r[0].truckWhy && r[0].truckWhy.indexOf("บางกรวย") >= 0, r[0].truckWhy);
+});
+
+ok("🪤 รถไม่พอ ยังคืน null + บอกเหตุเหมือนเดิม (ตารางไม่ทำให้ด่านนี้หลุด)", () => {
+  const r = P.assignTrucks([Object.assign(trip(["บางกรวย"]), { kg: 9999, cbm: 99 })], FLEET, { territory: TERR });
+  assert.equal(r[0].truck, null);
+  assert.ok(r[0].truckNote.indexOf("ไม่มีรถว่างที่รับไหว") >= 0, r[0].truckNote);
+});
+
+ok("🔑 ไฟล์ driver-territory.json ต้องอ่านได้ + มีคนขับที่ยังอยู่ครบ 3 คน", () => {
+  assert.ok(TERR["เขต"] && Object.keys(TERR["เขต"]).length > 30, "ต้องมีเขตพอใช้งาน");
+  ["AD020", "AD033", "AD036"].forEach((c) =>
+    assert.ok(TERR["คนขับ"][c], "ขาดคนขับ " + c + " ในตาราง"));
+  /* 🪤 ชื่อเขตในไฟล์ต้อง normalise แล้ว — ไม่งั้นอ่านยากและชวนแก้มือผิด */
+  Object.keys(TERR["เขต"]).forEach((d) =>
+    assert.equal(d, P.normDistrict(d), "ชื่อเขต '" + d + "' ยังไม่ผ่าน normDistrict"));
+});
+
+ok("🔑 สูตรจับคนขับมีที่เดียว — ห้ามมีสำเนาใน delivery.js / delivery.html", () => {
+  const files = ["delivery.js", "delivery.html"];
+  files.forEach((f) => {
+    const src = fs.readFileSync(path.join(__dirname, f), "utf8");
+    assert.ok(src.indexOf("function assignDrivers") < 0, f + " เขียนสูตรจับคนขับเอง — ต้องเรียกจาก trip-plan.js");
+    assert.ok(src.indexOf("function territoryIndex") < 0, f + " เขียนสูตรสัดส่วนเขตเอง");
+  });
+});
+
+
+
+ok("🔴 ตารางดินแดนต้องไปถึงเบราว์เซอร์จริง + อ่านกลับได้", () => {
+  const { territoryBrowserSource } = require("./delivery-page.js");
+  const win = {};
+  new Function("window", territoryBrowserSource())(win);
+  assert.ok(win.DP_TERRITORY, "ตัวสร้างต้องแปะ window.DP_TERRITORY");
+  assert.ok(win.DP_TERRITORY["เขต"] && Object.keys(win.DP_TERRITORY["เขต"]).length > 30,
+    "ตารางที่ไปถึงจอต้องมีเขตครบ");
+  /* 🪤 ตารางที่จอได้ ต้องเป็นตัวเดียวกับที่เทสใช้ — ไม่ใช่คนละชุด */
+  assert.deepEqual(win.DP_TERRITORY["เขต"], TERR["เขต"], "ตารางฝั่งจอกับฝั่งเทสต้องเหมือนกัน");
+});
+
+ok("🪤 จอต้องส่งตารางให้ตัวจับรถจริง (ไม่งั้นเงียบๆ กลับไปสุ่มคนขับ)", () => {
+  const html = fs.readFileSync(path.join(__dirname, "delivery.html"), "utf8");
+  assert.ok(html.indexOf("PLAN.assignTrucks(r.trips,trucks,{territory:window.DP_TERRITORY})") >= 0,
+    "runPlan ต้องส่ง {territory:window.DP_TERRITORY} เข้า assignTrucks");
+  assert.ok(html.indexOf("t.truckWhy") >= 0, "การ์ดเที่ยวต้องโชว์เหตุผลที่เลือกคนขับคนนี้");
+});
+
+
+ok("🔴 เสียงข้างน้อยไม่ใช่เจ้าของเขต — ห้ามเอา 42% มาอ้างเป็นเหตุผล", () => {
+  /* บางเขน 1,000 ใบ: บอม 42% · ป๊าป 30% · เบน 28% ⇒ ไม่มีใครเกินครึ่ง = ไม่มีเจ้าประจำ */
+  const r = P.assignDrivers([trip(["บางเขน", "บางเขน"])], CREW, { territory: TERR });
+  assert.ok(r[0].driver, "ต้องยังมีคนไปส่ง");
+  assert.equal(r[0].driverWhy, null, "ต่ำกว่าครึ่ง ห้ามขึ้นเหตุผล · ได้: " + r[0].driverWhy);
+  assert.ok(r[0].driverNote.indexOf("ไม่มีเจ้าประจำ") >= 0, r[0].driverNote);
+  assert.ok(r[0].driverNote.indexOf("1000 ใบ") >= 0, "ต้องบอกจำนวนใบให้คนอ่านตัดสินเอง: " + r[0].driverNote);
+});
+
+ok("🔴 เขตที่มีงานน้อยเกิน ห้ามประกาศ 100% (ธนบุรีเหลือ 6 ใบหลังกรออก)", () => {
+  const r = P.assignDrivers([trip(["ธนบุรี", "ธนบุรี"])], CREW, { territory: TERR });
+  assert.equal(r[0].driverWhy, null, "6 ใบ ห้ามอ้างเป็นเจ้าของเขต · ได้: " + r[0].driverWhy);
+  assert.ok(r[0].driverNote.indexOf("ยังบอกไม่ได้ว่าของใคร") >= 0, r[0].driverNote);
+  assert.ok(P.DISTRICT_MIN_JOBS >= 20 && P.DISTRICT_OWNER_MIN_SHARE >= 0.5, "เพดานต้องไม่ถูกลดเงียบๆ");
+});
+
+ok("🔑 ป้ายเหตุผลต้องบอกจำนวนใบเสมอ — 83% จาก 500 ใบ ≠ 100% จาก 3 ใบ", () => {
+  const r = P.assignDrivers([trip(["คลองสามวา", "คลองสามวา"])], CREW, { territory: TERR });
+  assert.ok(/\d+% ของ \d+ ใบ/.test(r[0].driverWhy || ""), "ป้ายต้องมีทั้ง % และจำนวนใบ: " + r[0].driverWhy);
+});
+
+ok("🪤 เขตที่ไม่เคยมีใครไป = บอกตรงๆ ไม่ใช่ปนกับเขตที่ข้อมูลน้อย", () => {
+  const r = P.assignDrivers([trip(["ดาวอังคาร"])], CREW, { territory: TERR });
+  assert.ok(r[0].driverNote.indexOf("ยังไม่เคยมีใครวิ่ง") >= 0, r[0].driverNote);
+});
+
+
+ok("🔴 ทุก <script> ในจอต้องไวยากรณ์ผ่าน (กันหน้าตายเงียบแบบ 25/11)", () => {
+  const { planBrowserSource, territoryBrowserSource } = require("./delivery-page.js");
+  const html = fs.readFileSync(path.join(__dirname, "delivery.html"), "utf8");
+  const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(blocks.length >= 2, "หา <script> ในจอไม่เจอ — จอเปลี่ยนรูปหรือ regex เพี้ยน");
+  blocks.forEach((b, i) => {
+    const code = b.replace(/\/\*__PLAN_MODULE__\*\/[\s\S]*?\/\*__PLAN_MODULE_END__\*\//,
+      planBrowserSource() + EOL + territoryBrowserSource());
+    try { new Function(code); }
+    catch (e) { throw new Error("<script> ก้อนที่ " + (i + 1) + " ไวยากรณ์พัง: " + e.message); }
+  });
+});
+
+ok("🔑 ครบเส้นแบบที่จอทำจริง: planTrips → assignTrucks(territory) → ได้คนขับ + เหตุผล", () => {
+  const { planBrowserSource, territoryBrowserSource } = require("./delivery-page.js");
+  const win = {};
+  new Function("window", planBrowserSource() + EOL + territoryBrowserSource())(win);
+  const mk = (pr, d, dLat, dLng) => ({ pr: pr, district: d, province: "กรุงเทพมหานคร",
+    lat: WH.lat + dLat, lng: WH.lng + dLng, geo: "tambon",
+    items: [{ tracking: "TK" + pr, boxes: 2, weightKg: 40, cbm: 0.3 }] });
+  const stops = [mk("PR179", "บางกรวย", 0.09, 0.14), mk("PR751", "บางกรวย", 0.10, 0.15),
+    mk("PR075", "คลองสามวา", 0.16, 0.42), mk("PR204", "หนองจอก", 0.14, 0.50)];
+  const r = win.DP_PLAN.planTrips(stops, { origin: WH, maxStops: 2 });
+  const trips = win.DP_PLAN.assignTrucks(r.trips, FLEET, { territory: win.DP_TERRITORY });
+  assert.ok(trips.length >= 2, "ควรได้หลายเที่ยว");
+  const bang = trips.filter((t) => t.stops.some((s) => s.district === "บางกรวย"))[0];
+  assert.ok(bang && bang.truck, "เที่ยวบางกรวยต้องได้รถ");
+  assert.equal(bang.truck.driver_name, "เบน", "บางกรวยเป็นเขตของเบน · ได้ " + bang.truck.driver_name);
+  assert.ok(/\d+% ของ \d+ ใบ/.test(bang.truckWhy || ""), "ต้องมีเหตุผลที่ตรวจได้: " + bang.truckWhy);
+});
+
 console.log("\n  " + pass + " ผ่าน · " + fail + " ไม่ผ่าน\n");
 process.exit(fail ? 1 : 0);

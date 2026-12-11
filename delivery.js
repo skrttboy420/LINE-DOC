@@ -10,6 +10,7 @@
 const crypto = require("node:crypto");
 const { pickStateOf, PICK } = require("./warehouse");
 const { recommendVehicle, planTrips, PLAN_DEFAULTS, carrierKindOf } = require("./trip-plan");
+const CB = require("./carrier-branch");
 
 /**
  * @param {object} supabase  Supabase ของบอท (service_role)
@@ -83,6 +84,28 @@ function createDelivery(supabase, warehouse) {
       throw new Error("พิกัดโกดังไม่ถูกต้อง (ต้องอยู่ในไทย)");
     await setSetting("warehouse_origin", { lat: +la.toFixed(7), lng: +ln.toFixed(7), label: clip(label, 60) || "โกดัง PACRED" });
     return getOrigin();
+  }
+
+  /* ── 📦 สมุดสาขาขนส่ง (ภูม 2026-12-11) ───────────────────────────
+     *"ขนส่งบางที่มันก็อยู่โซนเดียวกันติดๆกันเลย จะได้แพลนขนส่งได้ด้วย"*
+     งานขนส่งเดิมไม่มีหมุด ⇒ จัดเส้นทางไม่ได้ ⇒ หน้าวางแผนซ่อนทิ้ง
+     พอปักหมุดสาขาแล้ว มันก็เป็น "จุด" ปกติ เข้าเที่ยวเดียวกับงานเหมาๆ ได้
+     🔑 1 เจ้าหลายสาขาได้ — ระบบเลือก **สาขาที่ใกล้โกดังสุด** ให้เอง (กฎภูม) */
+  async function getCarrierBook() { return CB.cleanBook(await getSetting("carrier_branches")); }
+  async function putCarrierBranch(carrier, name, lat, lng) {
+    const next = CB.putBranch(await getCarrierBook(), carrier, { name: name, lat: lat, lng: lng });
+    await setSetting("carrier_branches", next);
+    return next;
+  }
+  async function removeCarrierBranch(carrier, name) {
+    const next = CB.removeBranch(await getCarrierBook(), carrier, name);
+    await setSetting("carrier_branches", next);
+    return next;
+  }
+  /** รายการบนจอ: เจ้าไหนปักแล้ว/ยังไม่ปัก + ค้างกี่ชิ้น (ยังไม่ปัก + งานเยอะ ขึ้นก่อน) */
+  async function carrierDesk() {
+    const [book, origin, ready] = await Promise.all([getCarrierBook(), getOrigin(), readyJobs()]);
+    return { ok: true, origin: origin, rows: CB.carrierDesk(book, (ready.skipped || {}).otherByCarrier || {}, origin) };
   }
 
   /* ── รถ ─────────────────────────────────────────────────────────── */
@@ -247,14 +270,18 @@ function createDelivery(supabase, warehouse) {
      * 🔑 ขนส่งเอกชน: ทุกลูกค้าที่ใช้เจ้าเดียวกัน = จุดเดียว · ชื่อจุด = "📦 สาขา <ขนส่ง>"
      *    และ **ไม่มีหมุด** (ที่อยู่บนงานคือบ้านที่ขนส่งจะไปส่งต่อ ไม่ใช่จุดที่คนขับไป)
      */
+    /* 📦 ภูม 2026-12-11: กองขนส่งได้หมุดสาขาจากสมุด (ถ้าปักไว้แล้ว)
+       ⇒ คนขับกดนำทางไปสาขาได้เลย · ยังไม่ปัก = null เหมือนเดิมเป๊ะ */
+    const [sBook, sOrigin] = await Promise.all([getCarrierBook(), getOrigin()]);
     const byStop = new Map();
     for (const it of items) {
       const key = String(it.stopKey || "").trim() || String(it.pr || "").trim() || ("TK" + it.tracking);
       if (!byStop.has(key)) {
+        const br = it.carrier ? CB.branchFor(sBook, it.carrier, sOrigin) : null;
         byStop.set(key, {
-          pr: it.carrier ? ("📦 สาขา " + it.carrier) : (String(it.pr || "").trim() || ("TK" + it.tracking)),
-          lat: it.carrier ? null : it.lat,
-          lng: it.carrier ? null : it.lng,
+          pr: it.carrier ? ("📦 สาขา " + it.carrier + (br && br.name ? " · " + br.name : "")) : (String(it.pr || "").trim() || ("TK" + it.tracking)),
+          lat: it.carrier ? (br ? br.lat : null) : it.lat,
+          lng: it.carrier ? (br ? br.lng : null) : it.lng,
           address: it.address || null,
           boxes: 0,
           items: [],
@@ -282,7 +309,13 @@ function createDelivery(supabase, warehouse) {
     const assignedSet = new Set((runs.assigned || []).map((t) => String(t || "").trim()).filter(Boolean));
     const out = [];
     /* 🚚 ที่ไม่ได้เอามาจัดรถ — ไว้ให้จอบอก ไม่ให้หายเงียบ (ภูม 2026-11-24) */
-    const skipped = { other: 0, unknown: [], assigned: 0, assignedUnknown: runs.ok === false };
+    const skipped = { other: 0, unknown: [], assigned: 0, assignedUnknown: runs.ok === false,
+      /* 📦 เจ้าขนส่งที่มีงานค้าง → ชื่อเจ้า: จำนวนชิ้น (ให้หน้าสมุดสาขาเอาไปโชว์
+         ⇒ ไม่ต้องเดาว่ามีกี่เจ้าต้องปัก งานจริงบอกเอง) */
+      otherByCarrier: {}, carrierPlanned: 0 };
+    /* สมุดสาขา + หมุดโกดัง — ใช้ตัดสินว่างานขนส่งชิ้นไหนวางแผนได้แล้ว */
+    const [cBook, cOrigin] = await Promise.all([getCarrierBook(), getOrigin()]);
+    const cDrop = new Map();   // คีย์เจ้า → จุดส่งของเจ้านั้น (ยุบเป็นกองเดียว)
     for (const j of live.jobs || []) {
       const st = pickStateOf(j, true);
       if (st.pick !== PICK.READY) continue;       // 🟢 พร้อมส่ง = จ่ายแล้ว + ถึงไทย
@@ -290,7 +323,39 @@ function createDelivery(supabase, warehouse) {
       /* 🚚 เอาเฉพาะงานที่ "รถเราวิ่งเอง" — เหมาๆ + Pacred Express (ภูม 2026-11-24)
          เจ้าอื่นไปส่ง = นับไว้เฉยๆ · ไม่มีรหัส = จดเลขแทรคไว้ให้คนตามต่อ */
       const kind = carrierKindOf(j.carrier);
-      if (kind === "other") { skipped.other += 1; continue; }
+      /* 📦 ของที่ส่งผ่านขนส่งเอกชน — คนขับเอาไปวางที่ 'สาขา' ไม่ใช่บ้านลูกค้า
+         ปักหมุดสาขาไว้แล้ว = วางแผนได้ (ยุบทุกชิ้นของเจ้าเดียวกันเป็นจุดเดียว)
+         ยังไม่ปัก = ข้ามเหมือนเดิม แต่**จดชื่อเจ้าไว้** ให้หน้าสมุดสาขาบอกว่าต้องปักเจ้าไหน */
+      if (kind === "other") {
+        const cname = String(j.carrier || "").trim();
+        skipped.otherByCarrier[cname] = (skipped.otherByCarrier[cname] || 0) + 1;
+        const br = CB.branchFor(cBook, cname, cOrigin);
+        if (!br) { skipped.other += 1; continue; }
+        const ck = CB.carrierKey(cname);
+        let drop = cDrop.get(ck);
+        if (!drop) {
+          drop = {
+            pr: "📦 สาขา " + cname,
+            tracking: "CARRIER:" + ck,
+            boxes: 0, weightKg: 0, cbm: 0,
+            customer: null,
+            lat: br.lat, lng: br.lng,
+            geo: "carrier",
+            address: cname + (br.name ? " · " + br.name : ""),
+            province: null, district: null,
+            carrier: cname, carrierDrop: true,
+            carrierBranch: br, trackings: [],
+          };
+          cDrop.set(ck, drop);
+          out.push(drop);
+        }
+        drop.boxes += Number(j.boxes) || 1;
+        drop.weightKg += Number(j.weightKg) || 0;
+        drop.cbm += Number(j.cbm) || 0;
+        drop.trackings.push(String(j.tracking || "").trim());
+        skipped.carrierPlanned += 1;
+        continue;
+      }
       if (kind === "unknown") { skipped.unknown.push(String(j.tracking || "").trim()); continue; }
       /* 📋 ออกไปกับคนขับแล้ว = ไม่ใช่งานที่ต้องวางแผน */
       if (assignedSet.has(String(j.tracking || "").trim())) { skipped.assigned += 1; continue; }
@@ -322,7 +387,7 @@ function createDelivery(supabase, warehouse) {
      *    ขอเฉพาะงาน "พร้อมส่ง" รอบนี้ ไม่ใช่ทั้งโกดัง · เก็บแค่ ที่อยู่ + พิกัด
      *    **ไม่เก็บเบอร์โทร/ชื่อผู้รับ** ต่อเข้าหน้าวางแผน (ไม่ได้ใช้ ยิ่งถือน้อยยิ่งดี)
      */
-    const want = out.map((j) => j.tracking).filter(Boolean);
+    const want = out.filter((j) => !j.carrierDrop).map((j) => j.tracking).filter(Boolean);
     if (want.length) {
       const det = await warehouse.jobsFromPacred([], want);
       const byTk = new Map();
@@ -500,6 +565,7 @@ function createDelivery(supabase, warehouse) {
   return {
     isReady, recommendVehicle, planTrips, PLAN_DEFAULTS, TRUCK_TYPES,
     getSetting, setSetting, getOrigin, setOrigin,
+    getCarrierBook, putCarrierBranch, removeCarrierBranch, carrierDesk,
     listTrucks, addTruck, updateTruck, deleteTruck,
     listTrips, getTrip, createTrip, updateTrip, deleteTrip, setStops,
     pingAgeMin, POSITION_FRESH_MIN, POSITION_LIVE_MIN,

@@ -144,6 +144,14 @@ function mountDelivery(app, delivery) {
   api("post", "/delivery/api/origin", async (req) =>
     ({ origin: await delivery.setOrigin(req.body.lat, req.body.lng, req.body.label) }));
 
+  /* 📦 สมุดสาขาขนส่ง (ภูม 2026-12-11) — ปักหมุดสาขาแล้ว งานขนส่งเข้าแผนได้
+     🔑 สาขาไหนใกล้โกดังสุดก็ไปสาขานั้น (ระบบเลือกให้เอง) */
+  api("get", "/delivery/api/carriers", async () => delivery.carrierDesk());
+  api("post", "/delivery/api/carrier/pin", async (req) =>
+    ({ ok: true, book: await delivery.putCarrierBranch(req.body.carrier, req.body.name, req.body.lat, req.body.lng) }));
+  api("post", "/delivery/api/carrier/unpin", async (req) =>
+    ({ ok: true, book: await delivery.removeCarrierBranch(req.body.carrier, req.body.name) }));
+
   /* รถ */
   api("get", "/delivery/api/trucks", async () => ({ trucks: await delivery.listTrucks() }));
   api("post", "/delivery/api/truck/add", async (req) => delivery.addTruck(req.body));

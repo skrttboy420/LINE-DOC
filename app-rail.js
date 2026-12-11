@@ -45,14 +45,23 @@ const MARK = "<!--__APP_RAIL__-->";
       แถบอยู่ต่ำกว่า ⇒ เห็นตัวหนังสือของแผงโผล่ซ้อนแถบ
    เพิ่ม z-index ใหม่ในหน้าไหนเกินค่านี้ = ยาม zMax ใน app-rail.test.js ฟ้อง */
 const Z = 4000;
-const W = 54;
+/* 🎨 ภูม 2026-12-11: *"sidebar ด้านซ้ายทำมาดูแย่มาก จัดให้มันดูเหมือนในระบบ pacred ก็ได้"*
+   ⇒ ทรงเดียวกับ admin-sidebar.tsx ของ pacred: แถวเต็มความกว้าง ไอคอน+ชื่อบรรทัดเดียว
+      (เดิม 54px บีบให้ชื่อตกบรรทัดที่ 9px — เพิ่มแอปที่ 3 เมื่อไหร่ก็อ่านไม่ออก)
+   W     = กางเต็ม (จอ ≥ 900px)
+   W_MD  = ย่อเหลือไอคอน (จอแคบ — ทรงเดิมเป๊ะ ไม่มีตัวหนังสือให้ตก)
+   W_SM  = จอจิ๋ว */
+const W = 196;
+const W_MD = 54;
 const W_SM = 46;
 
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** CSS ของแถบ + ระยะเยื้องของหน้า (คลาสขึ้นต้น arail- ทั้งหมด ⇒ ไม่ชนคลาสเดิมของ 2 หน้า) */
+/** CSS ของแถบ + ระยะเยื้องของหน้า
+    🪤 ยามใน app-rail.test.js: ตัวเลือก CSS ทุกตัว**ต้องขึ้นต้นด้วย .arail** ยกเว้น body กับ .nav
+       (ตัวอื่นจะไปชนสไตล์เดิมของ 2 หน้าที่ฝังแถบนี้) */
 function railCss() {
   return (
     "<style>" +
@@ -62,19 +71,54 @@ function railCss() {
     ".nav{left:" + W + "px !important}" +
     ".arail{position:fixed;top:0;left:0;bottom:0;width:" + W + "px;z-index:" + Z + ";background:var(--card,#fff);" +
     "border-right:1px solid var(--line,#eceef2);display:flex;flex-direction:column;align-items:stretch;" +
-    "padding:8px 0;gap:2px;overflow-y:auto;overscroll-behavior:contain;" +
+    "overflow-y:auto;overscroll-behavior:contain;" +
     "padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}" +
-    ".arail a{position:relative;text-decoration:none;color:var(--faint,#9aa1ad);display:flex;flex-direction:column;" +
-    "align-items:center;justify-content:center;gap:3px;padding:9px 2px;font:700 9px/1.25 inherit;text-align:center}" +
-    ".arail a:focus-visible{outline:2px solid var(--red,#B30000);outline-offset:-2px;border-radius:9px}" +
-    ".arail .arail-i{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;" +
+
+    /* ── หัวแถบ (ที่ pacred เป็นรูปคนใช้ — บอทใช้กุญแจใบเดียวทั้งทีม ไม่มีชื่อคนให้แสดง
+          ⇒ ใส่ชื่อระบบแทน ไม่เดาชื่อคน) ── */
+    ".arail .arail-brand{display:flex;align-items:center;gap:10px;padding:11px 12px;" +
+    "border-bottom:1px solid var(--line,#eceef2);margin-bottom:4px}" +
+    ".arail .arail-mark{width:34px;height:34px;border-radius:9px;flex:0 0 auto;color:#fff;" +
+    "background:var(--red,#B30000);display:flex;align-items:center;justify-content:center}" +
+    ".arail .arail-mark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;" +
     "stroke-linecap:round;stroke-linejoin:round}" +
-    ".arail a.on{color:var(--red,#B30000);background:var(--red-soft,#fdecec)}" +
+    ".arail .arail-bt{min-width:0}" +
+    ".arail .arail-b1{font-size:12.5px;font-weight:700;line-height:1.3;color:var(--ink,#1f2430);" +
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".arail .arail-b2{font-size:10.5px;line-height:1.35;color:var(--muted,#6b7280);" +
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+
+    /* ── หัวข้อกลุ่ม ── */
+    ".arail .arail-grp{font-size:10.5px;font-weight:700;letter-spacing:.3px;" +
+    "color:var(--faint,#9aa1ad);padding:8px 14px 4px}" +
+
+    /* ── แถวเมนู: ไอคอน + ชื่อ บรรทัดเดียว (ทรง pacred: สูง 36px · 13.5px) ── */
+    ".arail a{position:relative;text-decoration:none;color:var(--ink,#374151);display:flex;" +
+    "flex-direction:row;align-items:center;gap:10px;height:36px;padding:0 12px 0 14px;" +
+    "font:400 13.5px/1.3 inherit}" +
+    ".arail a:hover{background:var(--bg,#f7f8fa)}" +
+    ".arail a:focus-visible{outline:2px solid var(--red,#B30000);outline-offset:-2px;border-radius:9px}" +
+    ".arail .arail-i{width:18px;height:18px;display:block;flex:0 0 auto;fill:none;stroke:currentColor;" +
+    "stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}" +
+    ".arail .arail-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".arail a.on{color:var(--red,#B30000);background:var(--red-soft,#fdecec);font-weight:600}" +
     /* ขีดแดงขอบซ้ายบอกว่าอยู่แอปไหน */
-    ".arail a.on:before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;" +
-    "background:var(--red,#B30000)}" +
+    ".arail a.on:before{content:'';position:absolute;left:0;top:5px;bottom:5px;width:3px;" +
+    "border-radius:0 3px 3px 0;background:var(--red,#B30000)}" +
+
+    /* ── จอแคบ: ย่อเหลือไอคอนล้วน (= ทรงเดิมก่อน 11/12 · ชื่ออยู่ที่ title ชี้เมาส์แล้วขึ้น) ── */
+    "@media(max-width:899px){body{padding-left:" + W_MD + "px}.nav{left:" + W_MD + "px !important}" +
+    ".arail{width:" + W_MD + "px;align-items:center;padding-top:6px}" +
+    ".arail .arail-brand{padding:2px 0 8px;justify-content:center;width:100%}" +
+    ".arail .arail-bt{display:none}" +
+    ".arail .arail-grp{display:none}" +
+    ".arail a{width:40px;height:40px;padding:0;gap:0;justify-content:center;border-radius:9px}" +
+    ".arail .arail-l{display:none}" +
+    ".arail a.on:before{display:none}}" +
     "@media(max-width:359px){body{padding-left:" + W_SM + "px}.nav{left:" + W_SM + "px !important}" +
-    ".arail{width:" + W_SM + "px}.arail a{font-size:8px;padding:8px 1px}.arail .arail-i{width:21px;height:21px}}" +
+    ".arail{width:" + W_SM + "px}.arail a{width:36px;height:36px}" +
+    ".arail .arail-mark{width:30px;height:30px}}" +
+
     /* พิมพ์กระดาษ (ศูนย์จัดการมีปุ่มบันทึกเป็นรูป/พิมพ์) — ไม่ต้องมีแถบติดไป */
     "@media print{.arail{display:none}body{padding-left:0}}" +
     "</style>"
@@ -83,15 +127,23 @@ function railCss() {
 
 /** markup ของแถบ — currentId = แอปที่กำลังเปิด (ขึ้นสีแดง) */
 function railHtml(currentId) {
+  const brand =
+    '<div class="arail-brand">' +
+    '<span class="arail-mark"><svg viewBox="0 0 24 24">' +
+    '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5 12 12m0 0 9-4.5M12 12v9"/>' +
+    "</svg></span>" +
+    '<span class="arail-bt"><span class="arail-b1">Pacred</span>' +
+    '<span class="arail-b2">ระบบจัดการขนส่ง</span></span></div>' +
+    '<div class="arail-grp">แอป</div>';
   const items = APPS.map((a) => {
     const on = a.id === currentId ? ' class="on" aria-current="page"' : "";
     return (
       '<a href="' + esc(a.href) + '"' + on + ' title="' + esc(a.title) + '">' +
       '<svg class="arail-i" viewBox="0 0 24 24">' + a.icon + "</svg>" +
-      "<span>" + esc(a.label) + "</span></a>"
+      '<span class="arail-l">' + esc(a.label) + "</span></a>"
     );
   }).join("");
-  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + items + "</nav>";
+  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + brand + items + "</nav>";
 }
 
 /**
@@ -109,4 +161,4 @@ function injectRail(html, currentId, fileLabel) {
   return html.split(MARK).join(railHtml(currentId));
 }
 
-module.exports = { APPS, MARK, W, railHtml, injectRail };
+module.exports = { APPS, MARK, W, W_MD, W_SM, railHtml, injectRail };

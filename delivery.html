@@ -167,10 +167,14 @@
   .runcard .ri .fl.ok{color:var(--green);background:var(--green-soft)}
   .runcard .ri .fl.ru{color:var(--amber);background:var(--amber-soft)}
   .runcard .ri .fl.cr{color:var(--blue);background:#e8f0fb}
-  .runcard .grp{display:flex;align-items:center;gap:7px;margin-top:7px;padding:5px 7px;border-radius:8px;
-    background:#eef3fb;font-size:11.5px;font-weight:800;color:#1e4b8f}
+  /* 🔴 ภูม 2026-12-11: *"มันจะขึ้นว่าส่งที่สาขาขนส่งไหน แต่มันโดนตัดออกไป มันดูยากอะ"*
+     เหตุ: ตัวนับ ("3 ชิ้น · 3 กล่อง · 1 ลูกค้า · ส่งแล้ว 3") เป็น nowrap + flex:0 0 auto
+     ⇒ มันกินที่ก่อนเสมอ แล้วชื่อสาขาที่เหลือโดนบีบจน "ส่งที่สา…"
+     ⇒ ให้ **ชื่อสาขาได้ที่ก่อน** · ตัวนับตกบรรทัดล่างเองเมื่อไม่พอ (flex-wrap) */
+  .runcard .grp{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px;margin-top:7px;padding:6px 7px;
+    border-radius:8px;background:#eef3fb;font-size:11.5px;font-weight:800;color:#1e4b8f}
   .runcard .grp .n{margin-left:auto;font-weight:700;color:var(--muted);white-space:nowrap;flex:0 0 auto}
-  .runcard .grp .gn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .runcard .grp .gn{min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
   .runcard .grp.own{background:#eaf7f1;color:#0f6b4f}
   /* ▾ กางดูแทรคในกอง (ภูม 2026-11-26: *"ทำไมไม่แสดงแทรคกิ้งที่ไปส่งที่ขนส่งด้วย"*) */
   .runcard .grp.fold{cursor:pointer}
@@ -316,6 +320,19 @@
   .knob{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);width:100%}
   .knob input{width:54px;flex:0 0 auto;font-family:inherit;font-size:13px;font-weight:800;text-align:center;color:var(--ink);
     border:1.5px solid var(--line);border-radius:9px;padding:6px 4px;background:#fff}
+  /* 📦 สมุดสาขาขนส่ง — ภูม 2026-12-11 */
+  .cbrow{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;background:#fff}
+  .cbrow.none{border-color:#f0d9a8;background:#fffcf3}
+  .cbtop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cbn{font-weight:800;font-size:13px;min-width:0;overflow-wrap:anywhere}
+  .cbj{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+  .cbb{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px;font-size:11.5px;color:var(--muted)}
+  .cbb.warn{color:#8a6100}
+  .cbb .sp{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .cbb button{flex:0 0 auto;font-family:inherit;font-weight:800;font-size:11px;border-radius:8px;
+    padding:4px 9px;cursor:pointer;border:1.5px solid var(--line);background:#f7f8fa;color:var(--muted)}
+  .cbb button.go{border-color:#cdebe0;background:#eafaf2;color:var(--green)}
+  .cbb button.rm{border-color:#f3d2d0;background:#fdf1f0;color:var(--red)}
 </style>
 </head>
 <body>
@@ -338,6 +355,8 @@
         <button class="tab on" data-v="cust">🗺 ลูกค้า</button>
         <button class="tab" data-v="trip">🚚 เที่ยวส่ง</button>
         <button class="tab" data-v="truck">🚛 รถ</button>
+        <!-- 📦 ภูม 2026-12-11: *"สร้างอีกแทปข้างแทป รถ เป็นงานขนส่งไปเลยดีไหม"* -->
+        <button class="tab" data-v="carrier">📦 ขนส่ง</button>
         <!-- 📋 ภูม 2026-11-25: *"ดึงงานจากหน้า /admin/drivers นี้มาแสดงด้วย อย่างวันนี้มีงานที่มอบหมายไปแล้วด้วยนะ"* -->
         <button class="tab" data-v="runs">📋 มอบหมายแล้ว</button>
       </div>
@@ -401,6 +420,17 @@
           <div class="hint" style="margin-top:7px">ใส่ชื่อแล้วกด + · ประเภท/พิกัด/คนขับ กดแก้ในการ์ดรถได้</div>
         </div>
         <div class="list" id="truckList"><div class="empty">ยังไม่มีรถ — เพิ่มด้านบน</div></div>
+      </div>
+
+      <!-- 📦 สมุดสาขาขนส่ง — ปักหมุดสาขาแล้ว งานขนส่งเข้าแผนได้เหมือนงานเหมาๆ -->
+      <div class="view" id="view-carrier">
+        <div class="trbar">
+          <button class="btn btn-line sm" id="cRefresh" type="button">ดึงใหม่</button>
+          <span class="lbhint">1 เจ้าปักได้หลายสาขา · ระบบไปสาขาที่ใกล้โกดังสุด</span>
+        </div>
+        <div class="sub2">ขนส่งที่ต้องเอาของไปวาง <span id="cN"></span></div>
+        <div class="scroll"><div id="carrierList"><div class="empty">กำลังดึง…</div></div></div>
+        <div class="load"><div class="estrow"><span class="lbhint" id="cFoot">ยังไม่ปักหมุด = งานเจ้านั้นยังเข้าแผนไม่ได้</span></div></div>
       </div>
 
       <!-- 📋 รอบมอบงานคนขับ — ดึงจาก /admin/drivers ของ Pacred (อ่านอย่างเดียว) -->
@@ -1057,6 +1087,7 @@
       document.querySelectorAll(".view").forEach(function(v){v.classList.remove("on")}); $("view-"+b.dataset.v).classList.add("on");
       if(b.dataset.v==="trip"&&!jobs.length&&!route.length)loadJobs();
       if(b.dataset.v==="runs"&&!$("runs").querySelector(".runcard"))loadRuns();
+      if(b.dataset.v==="carrier"&&!cRows.length)loadCarriers();
       if(b.dataset.v!=="runs")clearRunPins();   /* ออกจากแท็บ = เก็บหมุดของรอบ ไม่ให้ค้างทับงานอื่น */
       setTimeout(function(){map.invalidateSize()},60);
     });
@@ -1211,6 +1242,67 @@
       else prompt("ลิงก์คนขับ:",url);
     }).catch(function(e){ btn.disabled=false; btn.textContent=old; toast(errMsg(e)); });
   }
+
+  // ==================== 📦 สมุดสาขาขนส่ง ====================
+  /* ภูม 2026-12-11: *"ไปส่งขนส่งสาขาไหน ให้ดูจากหมุดโกดังเรา สาขาไหนใกล้โกดังสุดก็ไปสาขานั้น"*
+     ระบบเลือกสาขาใกล้สุดให้เอง (carrier-branch.js) — จอแค่ปักกับลบ */
+  var cRows=[], pinC=null;
+  function loadCarriers(){
+    api("/carriers").then(function(r){
+      cRows=(r&&r.rows)||[];
+      var none=cRows.filter(function(x){return !x.pinned}).length;
+      $("cN").textContent=cRows.length+" เจ้า"+(none?" · ยังไม่ปักหมุด "+none:"");
+      $("cFoot").textContent=none?("ยังไม่ปักหมุด "+none+" เจ้า — งานของเจ้านั้นยังเข้าแผนไม่ได้"):"ปักครบแล้ว · งานขนส่งเข้าแผนได้เหมือนงานเหมาๆ";
+      renderCarriers();
+    }).catch(function(e){$("carrierList").innerHTML='<div class="empty">'+esc(errMsg(e))+"</div>"});
+  }
+  function renderCarriers(){
+    if(!cRows.length){$("carrierList").innerHTML='<div class="empty">ยังไม่มีงานที่ต้องส่งผ่านขนส่ง</div>';return}
+    var h=cRows.map(function(c){
+      var head='<div class="cbtop"><span class="cbn">'+esc(c.label)+"</span>"+
+        '<span class="cbj">'+(c.jobs?c.jobs+" ชิ้นรอส่ง":"ไม่มีงานวันนี้")+"</span></div>";
+      var body;
+      if(c.pinned){
+        body=c.branches.map(function(b){
+          var near=c.nearest&&c.nearest.name===b.name;
+          return '<div class="cbb"><span class="sp">'+(near?"📍 ":"· ")+esc(b.name)+
+            (near&&c.nearest.km!=null?" · "+c.nearest.km+" กม. จากโกดัง":"")+(near?" (ไปสาขานี้)":"")+"</span>"+
+            '<button class="go" data-go="'+b.lat+","+b.lng+'">ดูบนแผนที่</button>'+
+            '<button class="rm" data-rm="'+esc(c.label)+"|"+esc(b.name)+'">ลบ</button></div>';
+        }).join("")+'<div class="cbb"><span class="sp"></span><button data-pin="'+esc(c.label)+'">+ เพิ่มสาขา</button></div>';
+      } else {
+        body='<div class="cbb warn"><span class="sp">⚠ ยังไม่ได้ปักหมุดสาขา — งานเจ้านี้ยังเข้าแผนไม่ได้</span>'+
+          '<button class="go" data-pin="'+esc(c.label)+'">ปักหมุดสาขา</button></div>';
+      }
+      return '<div class="cbrow'+(c.pinned?"":" none")+'">'+head+body+"</div>";
+    }).join("");
+    $("carrierList").innerHTML=h;
+  }
+  $("carrierList").addEventListener("click",function(ev){
+    var g=ev.target.closest("[data-go]"); if(g){var p=g.dataset.go.split(",");map.setView([+p[0],+p[1]],15);closePanel();return}
+    var p2=ev.target.closest("[data-pin]"); if(p2){startPinCarrier(p2.dataset.pin);return}
+    var r=ev.target.closest("[data-rm]"); if(r){
+      var a=r.dataset.rm.split("|");
+      if(!confirm("ลบสาขา “"+a[1]+"” ของ "+a[0]+" ?"))return;
+      api("/carrier/unpin",{carrier:a[0],name:a[1]}).then(loadCarriers).catch(function(e){alert(errMsg(e))});
+    }
+  });
+  function startPinCarrier(name){
+    pinC=name; setModeFn(false);
+    map.getContainer().style.cursor="crosshair"; closePanel();
+    setSync("แตะบนแผนที่ตรงสาขาของ "+name, SYNC_OK);
+  }
+  /* 🪤 ใช้คลิกแผนที่ร่วมกับโหมดปักหมุดโกดัง — ต้องเช็ค pinC ก่อน ไม่งั้นไปทับกัน */
+  map.on("click",function(e){
+    if(!pinC)return;
+    var c=pinC; pinC=null;
+    map.getContainer().style.cursor=""; setSync("พร้อมใช้");
+    var nm=prompt("ชื่อสาขาของ "+c+" (เช่น สาขาพระราม 2)","สาขา");
+    if(nm===null)return;
+    api("/carrier/pin",{carrier:c,name:nm,lat:e.latlng.lat,lng:e.latlng.lng})
+      .then(function(){openPanel();loadCarriers()}).catch(function(x){alert(errMsg(x))});
+  });
+  $("cRefresh").addEventListener("click",loadCarriers);
 
   function loadRuns(){
     clearRunPins(); runOpen={};

@@ -42,6 +42,14 @@
 const OWN_TRUCK_CARRIERS = ["PCSF", "PRF", "PCSE", "PRE"];
 
 /** "own" = รถเราวิ่ง · "other" = เจ้าอื่นไปส่ง · "unknown" = ไม่มีรหัส ตัดสินไม่ได้ */
+/* 🗺 "เขตติดกัน" = ห่างกันไม่เกินกี่ กม. — ภูม 2026-12-11
+   *"ถ้าเขตไหนมันอยู่ติดกัน แล้ววันนั้นมีงานที่ต้องไปส่ง ก็จัดให้ไปเส้นทางเดียวกันได้เลย
+     แล้วถ้าเกิด ไอ้ 2 จุดนี่ ห่างกัน 2 เขต ก็ให้ไว้ไปโซนอื่นเลยก็ได้"*
+   📏 วัดจากกลางเขตจริง (delivery_area_geo): บางแค↔ภาษีเจริญ 3.1 · คลองสามวา↔มีนบุรี 4.7 ·
+      ตลิ่งชัน↔บางกรวย 6.7 · มีนบุรี↔ลาดกระบัง 9.9 (ภูมบอกว่า 2 คู่หลังนี้ 'อยู่ใกล้กัน')
+   ⇒ 12 กม. = เส้นแบ่ง 'ติดกัน' กับ 'ข้ามเขตไปแล้ว' · ปรับบนจอได้ (opts.nearKm) */
+const NEAR_KM = 12;
+
 function carrierKindOf(code) {
   const c = String(code == null ? "" : code).trim().toUpperCase();
   if (!c) return "unknown";
@@ -284,33 +292,67 @@ function planTrips(stops, opts) {
     return { trips: [], noPin: all, caps: caps };
   }
 
-  const ring = pinned
-    .map((s) => ({ s: s, a: bearingFrom(origin, s) }))
-    .sort((x, y) => x.a - y.a);
+  /* 🔑 จัดกลุ่มตามกติกาของภูม (11/12): **ต่อจุดที่ติดกันไปเรื่อยๆ**
+     เริ่มจากจุดที่ใกล้โกดังสุด → หยิบจุดที่ใกล้จุดล่าสุดที่สุด → ต่อไปเรื่อยๆ
+     จุดถัดไปไกลเกิน nearKm = ข้ามเขตไปแล้ว ⇒ **ตัดเป็นเที่ยวใหม่ตรงนั้น**
 
-  /* 🪤 **เริ่มกวาดที่ "ช่องว่างกว้างสุด" ไม่ใช่ที่ทิศเหนือ**
-     มุมมันวนครบวง ⇒ ถ้าเริ่มที่เหนือเป๊ะ กองที่คร่อมทิศเหนือ (มุม ~0 กับ ~2π = ที่เดียวกัน)
-     จะถูกผ่าเป็น 2 เที่ยว แล้วรถ 2 คันวิ่งไปซ้อนกันเองโดยไม่มีใครรู้ว่าทำไม */
-  let cut = 0;
-  let widest = -1;
-  for (let i = 0; i < ring.length; i++) {
-    const prev = ring[(i - 1 + ring.length) % ring.length].a;
-    let gap = ring[i].a - prev;
-    if (gap < 0) gap += 2 * Math.PI;
-    if (gap > widest) { widest = gap; cut = i; }
+     🪤 ของเดิมเรียงตาม **มุมจากโกดัง** (ซี่พัด) — เขตที่อยู่ใกล้โกดังมุมเพี้ยนง่ายมาก
+        (ตลิ่งชัน 63° vs บางกรวย 38° ทั้งที่ห่างกันแค่ 6.7 กม.) ⇒ เขตติดกันโดนแยกคนละเที่ยว
+        ซึ่งคือข้อที่ภูมทักว่า *"จัดเขตมาแปลกๆ อะ งง"* */
+  const nearKm = Number(opts && opts.nearKm) > 0 ? Number(opts.nearKm) : NEAR_KM;
+  const left = pinned.slice();
+  const sorted = [];
+  const jumpAt = new Set();   // ดัชนีที่ต้องตัดเที่ยว เพราะกระโดดข้ามเขต
+  let cur = left[0];
+  for (const p of left) if (haversineKm(origin, p) < haversineKm(origin, cur)) cur = p;
+  left.splice(left.indexOf(cur), 1);
+  sorted.push(cur);
+  while (left.length) {
+    let bi = 0, bd = Infinity;
+    for (let k = 0; k < left.length; k++) {
+      const d = haversineKm(cur, left[k]);
+      if (d < bd) { bd = d; bi = k; }
+    }
+    if (bd > nearKm) jumpAt.add(sorted.length);   // จุดนี้เริ่มโซนใหม่
+    cur = left.splice(bi, 1)[0];
+    sorted.push(cur);
   }
-  const sorted = ring.slice(cut).concat(ring.slice(0, cut)).map((x) => x.s);
+
 
   const trips = [];
   let acc = { stops: [], kg: 0, cbm: 0 };
   const close = () => { if (acc.stops.length) trips.push(acc.stops); acc = { stops: [], kg: 0, cbm: 0 }; };
-  for (const s of sorted) {
-    if (!fits(acc, s, caps, origin)) close();
-    acc.stops.push(s);
-    acc.kg += stopKg(s);
-    acc.cbm += stopCbm(s);
+  /* แบ่ง sorted เป็น 'โซน' ตามรอยกระโดด แล้วค่อยซอยแต่ละโซนตามที่รถรับไหว */
+  const zones = [];
+  for (let n = 0; n < sorted.length; n++) {
+    if (n === 0 || jumpAt.has(n)) zones.push([]);
+    zones[zones.length - 1].push(sorted[n]);
   }
-  close();
+
+  /** โซนนี้ต้องใช้กี่เที่ยว (เติมจนเต็มไปเรื่อยๆ) */
+  function tripsNeeded(zone) {
+    let n = 1, a = { stops: [], kg: 0, cbm: 0 };
+    for (const z of zone) {
+      if (!fits(a, z, caps, origin)) { n++; a = { stops: [], kg: 0, cbm: 0 }; }
+      a.stops.push(z); a.kg += stopKg(z); a.cbm += stopCbm(z);
+    }
+    return n;
+  }
+
+  for (const zone of zones) {
+    /* 🪤 เติมจนเต็มแล้วค่อยขึ้นคันใหม่ = คันสุดท้ายเหลือจุดเดียวโดดๆ ได้
+       (โซน 13 จุด ⇒ 12 + 1 — คนขับต้องวิ่งรอบนึงเพื่อกล่องเดียว)
+       ⇒ รู้ก่อนว่าโซนนี้ต้องใช้กี่คัน แล้ว**เกลี่ยจุดให้พอๆ กัน** (13 ⇒ 7 + 6)
+       ของที่รถรับไม่ไหวยังตัดก่อนเสมอ — เกลี่ยไม่ชนะน้ำหนัก/ปริมาตร */
+    const want = Math.ceil(zone.length / tripsNeeded(zone));
+    for (const z of zone) {
+      if (acc.stops.length >= want || !fits(acc, z, caps, origin)) close();
+      acc.stops.push(z);
+      acc.kg += stopKg(z);
+      acc.cbm += stopCbm(z);
+    }
+    close();   /* จบโซน = จบเที่ยว ไม่เอาจุดข้ามเขตมาต่อท้าย */
+  }
 
   return {
     trips: trips.map((g, i) => summarize(g, origin, caps, i + 1)),
@@ -642,4 +684,4 @@ function assignTrucks(trips, trucks, opts) {
   }));
 }
 
-module.exports = { DISTRICT_OWNER_MIN_SHARE, DISTRICT_MIN_JOBS, normDistrict, driverCodeOf, territoryIndex, tripAffinity, driverWhyOf, assignDrivers, OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };
+module.exports = { NEAR_KM, DISTRICT_OWNER_MIN_SHARE, DISTRICT_MIN_JOBS, normDistrict, driverCodeOf, territoryIndex, tripAffinity, driverWhyOf, assignDrivers, OWN_TRUCK_CARRIERS, carrierKindOf, ROAD_FACTOR, estHours, pinsForMap, VEHICLES, OVER_VEHICLE, PLAN_DEFAULTS, COMPASS, recommendVehicle, hasGeo, haversineKm, bearingFrom, compassOf, orderByNearest, routeKm, zoneOf, planTrips, truckCaps, assignTrucks };

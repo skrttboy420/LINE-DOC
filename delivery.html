@@ -401,6 +401,10 @@
           <button class="btn btn-ghost sm full" id="autoPlan"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M8 9V5h8v4"/></svg>จัดรถอัตโนมัติ (ทุกงานที่ยังไม่เข้าเที่ยว)</button>
           <div class="knob">จุดต่อเที่ยวไม่เกิน <input id="maxStops" type="number" min="1" max="60" step="1" value="12">
             <span>จุด · น้ำหนัก/ปริมาตรยึดพิกัดรถที่เลือก</span></div>
+          <!-- 🗺 ภูม 2026-12-11: *"เขตไหนอยู่ติดกัน แล้ววันนั้นมีงานที่ต้องไปส่ง ก็จัดให้ไปเส้นทางเดียวกันได้เลย
+               ถ้าเกิด 2 จุดนี่ห่างกัน 2 เขต ก็ให้ไว้ไปโซนอื่น"* -->
+          <div class="knob">เขตติดกัน = ห่างกันไม่เกิน <input id="nearKm" type="number" min="2" max="60" step="1" value="12">
+            <span>กม. · เกินกว่านี้ = ข้ามเขต แยกเที่ยวให้เอง</span></div>
           <!-- ⏱ ภูม 2026-11-24: *"คิดว่าคนขับไม่วิ่งแทบทั้งวันเลยหรอ ไหนจะรถติดอีก"* -->
           <div class="knob">คนขับวิ่งไม่เกิน <input id="maxHours" type="number" min="1" max="14" step="0.5" value="8">
             <span>ชม./เที่ยว · ที่ <input id="planKmh" type="number" min="5" max="90" step="5" value="25" style="width:52px"> กม./ชม. (รถติดปรับลง)</span></div>
@@ -847,7 +851,7 @@
   /* จำค่าจุดต่อเที่ยวที่ภูมตั้งไว้ (ภูม: *"มันบอกไม่ได้ว่าเที่ยวนึงมีกี่จุด"* ⇒ ตั้งเองได้ แล้วระบบจำให้) */
   try{ var mem=localStorage.getItem("dp_max_stops"); if(mem)$("maxStops").value=mem; }catch(e){}
   $("maxStops").addEventListener("change",function(){ try{localStorage.setItem("dp_max_stops",this.value)}catch(e){} });
-  [["maxHours","dp_max_hours"],["planKmh","dp_plan_kmh"]].forEach(function(p){
+  [["maxHours","dp_max_hours"],["planKmh","dp_plan_kmh"],["nearKm","dp_near_km"]].forEach(function(p){
     try{ var m=localStorage.getItem(p[1]); if(m)$(p[0]).value=m; }catch(e){}
     $(p[0]).addEventListener("change",function(){ try{localStorage.setItem(p[1],this.value)}catch(e){} });
   });
@@ -856,11 +860,12 @@
   function planCaps(){
     var tk=trucks.filter(function(t){return t.id===curTruckId})[0];
     var c=tk?PLAN.truckCaps(tk):null, n=parseInt($("maxStops").value,10);
-    var h=parseFloat($("maxHours").value), v=parseFloat($("planKmh").value);
+    var h=parseFloat($("maxHours").value), v=parseFloat($("planKmh").value), nk=parseFloat($("nearKm").value);
     return {maxStops:(isFinite(n)&&n>0)?n:PLAN.PLAN_DEFAULTS.maxStops,
             maxKg:(c&&c.kg)||0, maxCbm:(c&&c.cbm)||0,
             maxHours:(isFinite(h)&&h>0)?h:PLAN.PLAN_DEFAULTS.maxHours,
-            kmh:(isFinite(v)&&v>0)?v:PLAN.PLAN_DEFAULTS.kmh};
+            kmh:(isFinite(v)&&v>0)?v:PLAN.PLAN_DEFAULTS.kmh,
+            nearKm:(isFinite(nk)&&nk>0)?nk:PLAN.NEAR_KM};
   }
 
   /** งานพร้อมส่งที่ "ยังไม่ถูกจัดเข้าเที่ยวไหนเลย" → รวมเป็นจุดต่อ PR

@@ -884,5 +884,69 @@ ok("🔑 ครบเส้นแบบที่จอทำจริง: planTr
   assert.ok(/\d+% ของ \d+ ใบ/.test(bang.truckWhy || ""), "ต้องมีเหตุผลที่ตรวจได้: " + bang.truckWhy);
 });
 
+console.log("\n🗺 เขตติดกัน = เที่ยวเดียวกัน (กติกาภูม 11/12)");
+
+/* กลางเขตจริงจากตาราง delivery_area_geo ของ Pacred — ไม่ใช่พิกัดสมมติ */
+const WH2 = { lat: 13.7109246, lng: 100.3241082 };          // โกดัง
+const D = {
+  ตลิ่งชัน: { lat: 13.7772, lng: 100.4290 },
+  บางกรวย: { lat: 13.8036, lng: 100.4762 },                   // ห่างตลิ่งชัน 6.7 กม.
+  บางแค: { lat: 13.7158, lng: 100.4093 },
+  ภาษีเจริญ: { lat: 13.7230, lng: 100.4383 },                  // ห่างบางแค 3.1 กม.
+  บางพลี: { lat: 13.6045, lng: 100.7449 },                    // คนละฟากเมือง
+};
+const zAt = (d, i) => ({
+  pr: d + i, zone: d, lat: D[d].lat + i * 0.002, lng: D[d].lng + i * 0.002,
+  items: [{ tracking: d + i }], boxes: 1, weightKg: 50, cbm: 0.1,
+});
+const zTripsOf = (r, zone) => {
+  const out = new Set();
+  r.trips.forEach((t, i) => (t.stops || []).forEach((s) => { if (s.zone === zone) out.add(i + 1); }));
+  return out;
+};
+const together = (r, a, b) => {
+  const A = zTripsOf(r, a), B = zTripsOf(r, b);
+  return A.size > 0 && B.size > 0 && [...A].some((x) => B.has(x));
+};
+
+ok("🔑 เขตติดกัน (6.7 กม.) อยู่เที่ยวเดียวกัน — ตลิ่งชัน ↔ บางกรวย ที่ภูมทัก", () => {
+  const r = P.planTrips([zAt("ตลิ่งชัน", 0), zAt("ตลิ่งชัน", 1), zAt("บางกรวย", 0), zAt("บางกรวย", 1)], { origin: WH2 });
+  assert.ok(together(r, "ตลิ่งชัน", "บางกรวย"), "ต้องอยู่เที่ยวเดียวกัน ได้ " + r.trips.length + " เที่ยว");
+});
+
+ok("🔑 เขตติดกัน (3.1 กม.) อยู่เที่ยวเดียวกัน — บางแค ↔ ภาษีเจริญ", () => {
+  const r = P.planTrips([zAt("บางแค", 0), zAt("ภาษีเจริญ", 0)], { origin: WH2 });
+  assert.equal(r.trips.length, 1);
+});
+
+ok("🔑 ห่างกันคนละฟากเมือง (>30 กม.) = คนละเที่ยว แม้รถยังว่าง — บางแค ↔ บางพลี", () => {
+  const r = P.planTrips([zAt("บางแค", 0), zAt("บางพลี", 0)], { origin: WH2 });
+  assert.equal(r.trips.length, 2, "ของเบาแค่ 2 กล่อง รถว่างมาก แต่ต้องแยกเพราะข้ามเขต");
+  assert.ok(!together(r, "บางแค", "บางพลี"));
+});
+
+ok("ปรับเส้น 'ติดกัน' ได้บนจอ (nearKm) — ตั้งกว้างพอ บางแคกับบางพลีก็รวมกันได้", () => {
+  const stops = [zAt("บางแค", 0), zAt("บางพลี", 0)];
+  assert.equal(P.planTrips(stops, { origin: WH2, nearKm: 60 }).trips.length, 1);
+  assert.equal(P.planTrips(stops, { origin: WH2, nearKm: 2 }).trips.length, 2);
+});
+
+ok("🪤 โซนที่ต้องใช้ 2 คัน = เกลี่ยจุดให้พอๆ กัน ไม่ทิ้งคันสุดท้ายไว้จุดเดียว", () => {
+  /* 13 จุดในเขตเดียว · รถรับได้ 12 จุด ⇒ ต้องได้ 7 + 6 ไม่ใช่ 12 + 1 */
+  const stops = [];
+  for (let i = 0; i < 13; i++) stops.push(Object.assign(zAt("บางแค", i), { cbm: 0.5 }));
+  const r = P.planTrips(stops, { origin: WH2 });
+  assert.equal(r.trips.length, 2);
+  const n = r.trips.map((t) => t.stops.length).sort((a, b) => a - b);
+  assert.ok(n[0] >= 6, "คันที่จุดน้อยสุดต้องไม่โดดเดี่ยว ได้ " + n.join(" + "));
+});
+
+ok("🪤 เขตใกล้โกดังที่มุมเพี้ยน ไม่ถูกแยกอีกแล้ว (ของเดิมเรียงตามมุม = ตลิ่งชัน 63° vs บางกรวย 38°)", () => {
+  const stops = [];
+  for (let i = 0; i < 3; i++) { stops.push(zAt("ตลิ่งชัน", i)); stops.push(zAt("บางกรวย", i)); }
+  const r = P.planTrips(stops, { origin: WH2 });
+  assert.equal(r.trips.length, 1, "6 จุดเบาๆ ในย่านเดียวกัน ต้องได้เที่ยวเดียว");
+});
+
 console.log("\n  " + pass + " ผ่าน · " + fail + " ไม่ผ่าน\n");
 process.exit(fail ? 1 : 0);

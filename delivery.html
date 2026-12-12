@@ -654,6 +654,13 @@
   // ---- map ----
   var map=L.map("map",{zoomControl:true}).setView([13.74,100.45],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  /* 🛣 ชั้นของเส้นถนนจริง (ภูม 2026-12-12) — วางไว้ระหว่างชั้นรูปทรง (400) กับชั้นหมุด (600)
+     🪤 ถ้าวาดรวมชั้นเดียวกับรูปทรง: ป้ายเขต 249 เขตที่วาดทีหลังจะทับเส้นทางจนมองไม่เห็น
+        (เจอจริงบนเว็บ 12-12 — เส้นมีอยู่ 55 จุดแต่โดนกลบ) · bringToFront() ก็ไม่พอ
+        เพราะกดเปิด/เลือกเขตทีไรของใหม่ก็ทับอีก ⇒ แยกชั้นถาวรจบในที่เดียว */
+  map.createPane("roadPane");
+  map.getPane("roadPane").style.zIndex=450;
+  map.getPane("roadPane").style.pointerEvents="none";   /* เส้นไม่ขวางการกดหมุด/เขต */
   var pins=[], pinByPr={}, markers={}, whMarker=null, origin=null;
   /* 📍 โหมดหมุดบนแผนที่ (ภูม 2026-11-25) — false = เฉพาะงานที่ต้องส่ง (ตั้งต้น) · true = สมุดหมุดทั้งเล่ม */
   var pinsAll=false;
@@ -962,12 +969,15 @@
     if(pts.length<2){ clearRoad(); $("roadInfo").textContent=""; return; }
     var seq=++roadSeq;                 /* กดรัวๆ = เอาคำตอบของครั้งล่าสุดเท่านั้น */
     $("roadInfo").textContent="กำลังหาเส้นทางจริง…";
-    api("/route",{points:pts}).then(function(r){
+    /* traffic:true = ขอเวลาที่รวมรถติดจริง (ภูมใส่คีย์ Mapbox ไว้แล้ว 12-12)
+       🪤 ไม่มีคีย์/คีย์พัง = ฝั่งเซิร์ฟเวอร์ตกไป OSRM ให้เอง ไม่ต้องเช็คตรงนี้
+       📏 วัดจริง 3 จุด: เส้นตรง 85.4 กม. · ถนนจริง 119.1 กม. · รวมรถติด ~124 นาที
+          ⇒ เลขเส้นตรงต่ำกว่าความจริง ~40% ใช้วางแผนเวลาคนขับไม่ได้ */
+    api("/route",{points:pts,traffic:true}).then(function(r){
       if(seq!==roadSeq)return;
       if(!r||!r.ok){ $("roadInfo").textContent="หาเส้นทางจริงไม่ได้ — เส้นปะคือระยะตรง"; return; }
       clearRoad();
-      roadLayer=L.polyline(r.line,{color:"#1d4ed8",weight:5,opacity:.8}).addTo(map);
-      roadLayer.bringToBack();
+      roadLayer=L.polyline(r.line,{color:"#1d4ed8",weight:5,opacity:.85,pane:"roadPane"}).addTo(map);
       $("roadInfo").textContent="🛣 ตามถนนจริง "+r.distanceKm+" กม. · ~"+r.durationMin+" นาที"+
         (r.cached?" (จำไว้)":"")+(r.via&&r.via.indexOf("traffic")>=0?" · รวมรถติด":"");
     }).catch(function(){ if(seq===roadSeq)$("roadInfo").textContent=""; });

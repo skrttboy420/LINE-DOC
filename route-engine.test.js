@@ -279,6 +279,39 @@ function stubFetch(handler) {
     assert.ok(/seq!==roadSeq/.test(src), "ต้องทิ้งคำตอบของรอบเก่า");
   });
 
+
+  // ── 🔴 เส้นต้องมองเห็นจริง (ภูม 2026-12-12 — เจอบนเว็บจริงว่าโดนกลบ) ──
+  //
+  // รอบแรกสั่ง bringToBack() ⇒ เส้นถนนจริงไปอยู่ใต้ป้ายเขต 249 เขต
+  // วัดบนเว็บจริง: เส้น "มีอยู่" 55 จุด ตำแหน่งถูกเป๊ะ แต่มองไม่เห็นเลยสักนิด
+  // bringToFront() ก็ไม่พอ — กดเปิด/เลือกเขตทีไร ของใหม่ก็วาดทับอีก
+  // ⇒ แยกชั้น (pane) ถาวร: เส้นถนน 450 · ป้ายเขต 400 · หมุด 600
+
+  await ok("🔴 เส้นถนนต้องอยู่ชั้นของตัวเอง ไม่ปนกับป้ายเขต", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    assert.ok(/createPane\("roadPane"\)/.test(src), "ต้องสร้างชั้นแยก");
+    assert.ok(/getPane\("roadPane"\)\.style\.zIndex=450/.test(src), "ต้องอยู่ที่ 450 (เหนือรูปทรง 400 · ใต้หมุด 600)");
+    assert.ok(/pane:"roadPane"/.test(src), "เส้นถนนต้องวาดลงชั้นนั้น");
+  });
+
+  await ok("🪤 ห้ามกลับไปสั่ง bringToBack กับเส้นถนนอีก", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    const fn = src.match(/function drawRoad\(\)\{[\s\S]*?\n  \}/);
+    assert.ok(fn, "หา drawRoad ไม่เจอ");
+    assert.ok(!/bringToBack/.test(fn[0]), "สั่งแล้วเส้นจะไปอยู่ใต้ป้ายเขต มองไม่เห็น");
+  });
+
+  await ok("🪤 เส้นถนนต้องไม่ขวางการกดหมุด/เขต", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    assert.ok(/getPane\("roadPane"\)\.style\.pointerEvents="none"/.test(src),
+      "ชั้นเส้นอยู่เหนือเขต ⇒ ถ้ารับคลิกด้วยจะไปบังปุ่มของเขต");
+  });
+
+  await ok("จอขอเวลาที่รวมรถติด (ภูมใส่คีย์ Mapbox แล้ว 12-12)", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    assert.ok(/api\("\/route",\{points:pts,traffic:true\}\)/.test(src),
+      "เส้นตรงต่ำกว่าความจริง ~40% ⇒ ต้องขอเวลาที่รวมรถติด");
+  });
   console.log("\n" + (fail ? "❌" : "✅") + " route-engine: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

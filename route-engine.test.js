@@ -312,6 +312,43 @@ function stubFetch(handler) {
     assert.ok(/api\("\/route",\{points:pts,traffic:true\}\)/.test(src),
       "เส้นตรงต่ำกว่าความจริง ~40% ⇒ ต้องขอเวลาที่รวมรถติด");
   });
+
+  // ── 🔴 เส้นขากลับ (ภูม 2026-12-12) ────────────────────────────
+  //
+  // *"มันมีทั้งเส้นขาไป เส้นขากลับเลยอะ แบบนี้มันจะงงเอานะเห็นมั้ย"*
+  // ขากลับวิ่งทับขาไปเกือบทั้งเส้น ⇒ แยกไม่ออกว่าเส้นไหนลำดับไหน
+  // ⇒ วาดแค่ขาส่ง · แต่ยังบอกเลขขากลับ เพราะเลข "~NN กม." ในแผงนับไป-กลับอยู่แล้ว
+
+  await ok("🔴 ไม่ลากเส้นกลับโกดัง (ทั้งเส้นถนนจริงและเส้นปะ)", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    const draw = src.match(/function drawRoad\(\)\{[\s\S]*?\n  \}/);
+    assert.ok(draw, "หา drawRoad ไม่เจอ");
+    /* จุดที่ส่งไปวาด = โกดัง + จุดส่ง เท่านั้น ห้าม push โกดังซ้ำท้าย */
+    const pushes = (draw[0].match(/pts\.push\(/g) || []).length;
+    assert.equal(pushes, 2, "ต้อง push แค่ 2 ที่ (โกดังต้นทาง + วนจุดส่ง)");
+
+    const rr = src.match(/function renderRoute\(\)\{[\s\S]*?\n  \}/);
+    assert.ok(rr, "หา renderRoute ไม่เจอ");
+    const originPush = (rr[0].match(/line\.push\(\[origin\.lat,origin\.lng\]\)/g) || []).length;
+    assert.equal(originPush, 1, "เส้นปะก็ต้องมีโกดังแค่ต้นทาง ไม่ลากกลับ");
+  });
+
+  await ok("🔑 ยังบอกเลขขากลับ (เลขในแผงนับไป-กลับ ⇒ ต้องเทียบกันได้)", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    const draw = src.match(/function drawRoad\(\)\{[\s\S]*?\n  \}/);
+    assert.ok(/var back=\[pts\[pts\.length-1\],\{lat:origin\.lat,lng:origin\.lng\}\]/.test(draw[0]),
+      "ต้องคิดขากลับจากจุดสุดท้าย → โกดัง");
+    assert.ok(/กลับโกดังอีก/.test(draw[0]), "ต้องขึ้นเลขขากลับให้เห็น");
+    assert.ok(/ขาส่งตามถนนจริง/.test(draw[0]), "ต้องบอกชัดว่าเส้นที่วาดคือขาส่ง");
+  });
+
+  await ok("🪤 ขากลับล้ม = ยังบอกขาส่งได้ ไม่พังทั้งบรรทัด", () => {
+    const src = require("fs").readFileSync(__dirname + "/delivery.html", "utf8");
+    const draw = src.match(/function drawRoad\(\)\{[\s\S]*?\n  \}/);
+    assert.ok(/\.catch\(function\(\)\{return null\}\)/.test(draw[0]),
+      "ท่อขากลับต้องมี catch ของตัวเอง");
+    assert.ok(/if\(rb&&rb\.ok\)/.test(draw[0]), "ไม่มีขากลับก็ต้องข้ามไปเฉยๆ");
+  });
   console.log("\n" + (fail ? "❌" : "✅") + " route-engine: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

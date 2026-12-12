@@ -965,21 +965,37 @@
     var pts=[];
     if(origin)pts.push({lat:origin.lat,lng:origin.lng});
     route.forEach(function(s){ if(hasGeo(s))pts.push({lat:s.lat,lng:s.lng}); });
-    if(origin&&pts.length>1)pts.push({lat:origin.lat,lng:origin.lng});   /* วิ่งกลับโกดัง */
+    /* 🚫 ไม่ลากกลับโกดัง — ภูม 2026-12-12: *"มันมีทั้งเส้นขาไป เส้นขากลับเลยอะ
+       แบบนี้มันจะงงเอานะเห็นมั้ย · ขากลับมาโกดังตัดออกก็ได้นะ"*
+       ขากลับวิ่งทับเส้นขาไปเกือบทั้งเส้น ⇒ ดูแล้วแยกไม่ออกว่าเส้นไหนคือลำดับไหน
+       📏 ตัวเลขที่ขึ้นก็เป็น "ขาส่ง" ล้วน ไม่รวมขากลับ (เส้นกับเลขตรงกัน) */
     if(pts.length<2){ clearRoad(); $("roadInfo").textContent=""; return; }
     var seq=++roadSeq;                 /* กดรัวๆ = เอาคำตอบของครั้งล่าสุดเท่านั้น */
     $("roadInfo").textContent="กำลังหาเส้นทางจริง…";
     /* traffic:true = ขอเวลาที่รวมรถติดจริง (ภูมใส่คีย์ Mapbox ไว้แล้ว 12-12)
        🪤 ไม่มีคีย์/คีย์พัง = ฝั่งเซิร์ฟเวอร์ตกไป OSRM ให้เอง ไม่ต้องเช็คตรงนี้
        📏 วัดจริง 3 จุด: เส้นตรง 85.4 กม. · ถนนจริง 119.1 กม. · รวมรถติด ~124 นาที
-          ⇒ เลขเส้นตรงต่ำกว่าความจริง ~40% ใช้วางแผนเวลาคนขับไม่ได้ */
-    api("/route",{points:pts,traffic:true}).then(function(r){
+          ⇒ เลขเส้นตรงต่ำกว่าความจริง ~40% ใช้วางแผนเวลาคนขับไม่ได้
+
+       🔑 ยิง 2 ท่อ: **ขาส่ง** (วาดเส้น + เลข) กับ **ขากลับโกดัง** (เอาแต่เลข)
+          เพราะเลข "~NN กม." ในแผงข้างบนนับไป-กลับอยู่แล้ว (routeKm ของตัวคิด)
+          ถ้าถนนจริงบอกแค่ขาเดียว = จอเดียวมี 2 เลขที่นับคนละแบบ ⇒ งงกว่าเดิม
+          ⇒ บอกครบทั้ง 2 ขา แต่วาดเส้นแค่ขาส่งตามที่ภูมสั่ง
+       🪤 ขากลับล้ม/ไม่มี = ยังบอกขาส่งได้ตามปกติ ห้ามพังทั้งบรรทัด */
+    var back=[pts[pts.length-1],{lat:origin.lat,lng:origin.lng}];
+    Promise.all([
+      api("/route",{points:pts,traffic:true}),
+      api("/route",{points:back,traffic:true}).catch(function(){return null}),
+    ]).then(function(res){
       if(seq!==roadSeq)return;
+      var r=res[0], rb=res[1];
       if(!r||!r.ok){ $("roadInfo").textContent="หาเส้นทางจริงไม่ได้ — เส้นปะคือระยะตรง"; return; }
       clearRoad();
       roadLayer=L.polyline(r.line,{color:"#1d4ed8",weight:5,opacity:.85,pane:"roadPane"}).addTo(map);
-      $("roadInfo").textContent="🛣 ตามถนนจริง "+r.distanceKm+" กม. · ~"+r.durationMin+" นาที"+
-        (r.cached?" (จำไว้)":"")+(r.via&&r.via.indexOf("traffic")>=0?" · รวมรถติด":"");
+      var txt="🛣 ขาส่งตามถนนจริง "+r.distanceKm+" กม. · ~"+r.durationMin+" นาที";
+      if(rb&&rb.ok) txt+=" · กลับโกดังอีก "+rb.distanceKm+" กม. (~"+rb.durationMin+" นาที)";
+      txt+=(r.via&&r.via.indexOf("traffic")>=0?" · รวมรถติด":"");
+      $("roadInfo").textContent=txt;
     }).catch(function(){ if(seq===roadSeq)$("roadInfo").textContent=""; });
   }
 
@@ -987,7 +1003,8 @@
     routeLayers.forEach(function(l){map.removeLayer(l)}); routeLayers=[];
     clearRoad();
     if(!route.length){ if($("roadInfo"))$("roadInfo").textContent=""; return; }
-    var line=[]; if(origin)line.push([origin.lat,origin.lng]); route.forEach(function(s){if(hasGeo(s))line.push([s.lat,s.lng])}); if(origin)line.push([origin.lat,origin.lng]);
+    /* เส้นปะ = ลำดับจุดแบบเส้นตรง · ไม่ลากกลับโกดังเหมือนกัน (ภูม 12-12) */
+    var line=[]; if(origin)line.push([origin.lat,origin.lng]); route.forEach(function(s){if(hasGeo(s))line.push([s.lat,s.lng])});
     if(line.length>1){var pl=L.polyline(line,{color:"#0f766e",weight:4,opacity:.75,dashArray:"7,7"}).addTo(map);routeLayers.push(pl);}
     drawRoad();
     route.forEach(function(s,i){

@@ -189,13 +189,14 @@
   .nav button.on{color:var(--red)}
   .nav button:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:9px}
 
-  .modal{position:fixed;inset:0;z-index:50;background:rgba(20,24,40,.55);display:none;align-items:center;justify-content:center;padding:20px}
+  /* 🪤 position:fixed ไม่สน body padding ⇒ ต้องเริ่มที่ขอบขวาของแถบเมนู (ภูม 12-12) */
+  .modal{position:fixed;inset:0;left:var(--arail-w,0);z-index:50;background:rgba(20,24,40,.55);display:none;align-items:center;justify-content:center;padding:20px}
   .modal.on{display:flex}
   .modal .mc{background:#fff;border-radius:16px;max-width:360px;width:100%;max-height:85vh;overflow:auto;padding:16px}
   .modal .mh{display:flex;align-items:center;margin-bottom:10px;font-weight:800}
   .modal .mh .x{margin-left:auto;color:var(--faint);font-size:20px;cursor:pointer}
   .modal img{width:100%;border-radius:10px;border:1px solid var(--line)}
-  .toast{position:fixed;left:50%;bottom:94px;transform:translateX(-50%) translateY(10px);z-index:60;background:var(--ink);color:#fff;font-size:13px;font-weight:700;padding:10px 16px;border-radius:22px;opacity:0;transition:.22s;pointer-events:none;max-width:88%;text-align:center}
+  .toast{position:fixed;left:calc(var(--arail-w,0px) + (100% - var(--arail-w,0px)) / 2);bottom:94px;transform:translateX(-50%) translateY(10px);z-index:60;background:var(--ink);color:#fff;font-size:13px;font-weight:700;padding:10px 16px;border-radius:22px;opacity:0;transition:.22s;pointer-events:none;max-width:88%;text-align:center}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
   #report{position:fixed;left:-9999px;top:0;width:360px;background:#fff;padding:18px;color:#1f2430;box-sizing:border-box}
 </style>

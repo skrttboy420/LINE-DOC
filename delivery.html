@@ -367,7 +367,8 @@
   .pop b{color:var(--red)}
   .pop .a{color:var(--muted);font-size:12px;margin-top:3px;max-width:220px}
 
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);z-index:2000;background:var(--ink);color:#fff;
+  /* ข้อความเด้ง — กึ่งกลางของ "พื้นที่หน้า" ไม่ใช่กึ่งกลางจอ (ไม่งั้นเยื้องไปทางซ้ายใต้แถบ) */
+  .toast{position:fixed;left:calc(var(--arail-w,0px) + (100% - var(--arail-w,0px)) / 2);bottom:24px;transform:translateX(-50%) translateY(10px);z-index:2000;background:var(--ink);color:#fff;
     font-size:13px;font-weight:700;padding:10px 16px;border-radius:22px;opacity:0;transition:.22s;pointer-events:none;max-width:88%;text-align:center}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
   .scrim{display:none}
@@ -388,7 +389,10 @@
     .panel.open ~ .zonesw{display:none}
   }
   /* 🚚 แผ่นเสนอ "จัดรถอัตโนมัติ" — โชว์ก่อน ยังไม่เก็บอะไร */
-  .psheet{position:fixed;inset:0;z-index:3000;background:rgba(18,22,34,.52);display:none;align-items:flex-end;justify-content:center;padding:0}
+  /* 🪤 ของที่ position:fixed **ไม่สน body padding-left** ⇒ ถ้าปล่อย inset:0 จะไปนอนใต้
+     แถบเมนูซ้าย เนื้อหาฝั่งซ้ายโดนบังหมด (ภูมเจอจริง 12-12 — หัวข้อ/เลข PR/ปุ่มโดนกิน)
+     ⇒ เริ่มที่ขอบขวาของแถบด้วย --arail-w ที่ app-rail ประกาศให้ (พับแถบ = 0 เอง) */
+  .psheet{position:fixed;inset:0;left:var(--arail-w,0);z-index:3000;background:rgba(18,22,34,.52);display:none;align-items:flex-end;justify-content:center;padding:0}
   .psheet.on{display:flex}
   .psheet .box{background:var(--card);width:min(620px,100%);max-height:90dvh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:var(--shadow);overflow:hidden}
   @media(min-width:760px){.psheet{align-items:center;padding:20px}.psheet .box{border-radius:16px;max-height:84dvh}}

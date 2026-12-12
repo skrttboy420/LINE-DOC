@@ -60,13 +60,18 @@ function esc(s) {
 }
 
 /** CSS ของแถบ + ระยะเยื้องของหน้า
+ *
+ *  🔑 **--arail-w** = ความกว้างแถบตอนนั้น (เปลี่ยนตามขนาดจอ · พับแถบ = 0)
+ *     มีไว้ให้ของที่ `position:fixed` ใช้ — ของพวกนั้น**ไม่สน body padding**
+ *     จึงไปนอนใต้แถบเมนู เนื้อหาฝั่งซ้ายโดนบัง (ภูมเจอจริง 2026-12-12 แผ่น "จัดรถให้แล้ว")
+ *     ⇒ ของลอยที่คลุมเต็มจอต้องเขียน `left:var(--arail-w,0)` แทน `left:0`
     🪤 ยามใน app-rail.test.js: ตัวเลือก CSS ทุกตัว**ต้องขึ้นต้นด้วย .arail** ยกเว้น body กับ .nav
        (ตัวอื่นจะไปชนสไตล์เดิมของ 2 หน้าที่ฝังแถบนี้) */
 function railCss() {
   return (
     "<style>" +
     /* เยื้องตัวหน้าให้พ้นแถบ — ทั้ง 2 หน้าตั้ง *{box-sizing:border-box} ไว้แล้ว */
-    "body{padding-left:" + W + "px}" +
+    "body{padding-left:" + W + "px;--arail-w:" + W + "px}" +
     /* แถบล่างของศูนย์จัดการ (fixed left:0 right:0 แล้ว margin auto) ⇒ ขยับขอบซ้ายตามแถบ */
     ".nav{left:" + W + "px !important}" +
     ".arail{position:fixed;top:0;left:0;bottom:0;width:" + W + "px;z-index:" + Z + ";background:var(--card,#fff);" +
@@ -122,7 +127,7 @@ function railCss() {
     "border-radius:0 3px 3px 0;background:var(--red,#B30000)}" +
 
     /* ── จอแคบ: ย่อเหลือไอคอนล้วน (= ทรงเดิมก่อน 11/12 · ชื่ออยู่ที่ title ชี้เมาส์แล้วขึ้น) ── */
-    "@media(max-width:899px){body{padding-left:" + W_MD + "px}.nav{left:" + W_MD + "px !important}" +
+    "@media(max-width:899px){body{padding-left:" + W_MD + "px;--arail-w:" + W_MD + "px}.nav{left:" + W_MD + "px !important}" +
     ".arail{width:" + W_MD + "px;align-items:center;padding-top:6px}" +
     ".arail .arail-brand{padding:2px 0 8px;justify-content:center;width:100%}" +
     ".arail .arail-bt{display:none}" +
@@ -131,7 +136,7 @@ function railCss() {
     "border-radius:9px}" +
     ".arail .arail-l{display:none}" +
     ".arail a.on:before,.arail button.arail-act.on:before{display:none}}" +
-    "@media(max-width:359px){body{padding-left:" + W_SM + "px}.nav{left:" + W_SM + "px !important}" +
+    "@media(max-width:359px){body{padding-left:" + W_SM + "px;--arail-w:" + W_SM + "px}.nav{left:" + W_SM + "px !important}" +
     ".arail{width:" + W_SM + "px}.arail a,.arail button.arail-act{width:36px;height:36px}" +
     ".arail .arail-mark{width:30px;height:30px}}" +
 
@@ -157,14 +162,14 @@ function railCss() {
     ".arail .arail-open svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;" +
     "stroke-linecap:round;stroke-linejoin:round}" +
     /* โหมดพับ — body คุมทั้งหน้า (ยามยอม selector ที่ขึ้นต้นด้วย body) */
-    "body.arail-off{padding-left:0}" +
+    "body.arail-off{padding-left:0;--arail-w:0px}" +
     "body.arail-off .nav{left:0 !important}" +
     "body.arail-off .arail{width:0;border-right:0;overflow:visible;padding:0}" +
     "body.arail-off .arail>*{display:none}" +
     "body.arail-off .arail .arail-open{display:flex}" +
 
     /* พิมพ์กระดาษ (ศูนย์จัดการมีปุ่มบันทึกเป็นรูป/พิมพ์) — ไม่ต้องมีแถบติดไป */
-    "@media print{.arail{display:none}body{padding-left:0}}" +
+    "@media print{.arail{display:none}body{padding-left:0;--arail-w:0px}}" +
     "</style>"
   );
 }

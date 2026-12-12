@@ -194,6 +194,66 @@ it("api() ส่งหัวคีย์เฉพาะตอนมีคีย�
   assert.ok(/if\(KEY\) opt\.headers\["x-delivery-key"\]=KEY;/.test(h), "ยังส่งหัวคีย์เป็นค่าว่างได้");
 });
 
+// ── 🔴 ของลอยต้องไม่โดนแถบเมนูบัง (ภูม 2026-12-12) ────────────────────
+//
+// *"ตามรูปที่ส่งไป เห็นมั้ย ว่ามันถูกตัดออกไปอีกแล้ว"* — แผ่น "จัดรถให้แล้ว"
+// หัวข้อ · เลข PR · ปุ่ม โดนแถบเมนูซ้ายกินไปครึ่งซีก
+// ต้นเหตุ: `position:fixed` **ไม่สน body padding-left** ⇒ inset:0 = ไปนอนใต้แถบ
+// ⇒ app-rail ประกาศ --arail-w ให้ · ของลอยทุกตัวต้องเขียน left:var(--arail-w,0)
+
+it("🔴 แถบประกาศ --arail-w ครบทุกขนาดจอ (รวมตอนพับ)", () => {
+  const out = rail.injectRail(read("delivery.html"), "delivery", "delivery.html");
+  const vals = [...new Set(out.match(/--arail-w:[^;}]*/g) || [])];
+  assert.ok(vals.length >= 4, "ต้องมีทั้งจอใหญ่ · จอกลาง · จอจิ๋ว · ตอนพับ — เจอ " + vals.join(" · "));
+  assert.ok(vals.some((v) => /:0px/.test(v)), "พับแถบแล้วต้องเป็น 0 (ไม่งั้นกล่องเว้นที่ให้แถบที่ไม่มีอยู่)");
+});
+
+/* คัดเฉพาะกฎ CSS ที่ "ลอยคลุมเต็มจอ" — ใช้ร่วมกันทั้งยามจริงและยามทดสอบตัวยาม
+   🪤 **ต้องลบคอมเมนต์ทิ้งก่อน** — คอมเมนต์ที่อธิบายว่า "ต้องใช้ --arail-w" ลอยอยู่เหนือกฎ
+      พอ split("}") มันติดมาด้วย ⇒ ยามเห็นคำว่า --arail-w ในคอมเมนต์แล้วปล่อยผ่าน
+      (เจอจริงตอนลองใส่ของพังกลับ: แก้ .psheet ให้พังแล้วยามยังเขียว) */
+function floatingFullScreenRules(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "").split("}")
+    .filter((r) => /position:fixed/.test(r))
+    .filter((r) => /inset:0/.test(r) || /left:0[;\s]/.test(r))
+    /* แถบเมนูเอง + ของที่ซ่อนนอกจอ (left:-9999px) ไม่ต้องเว้นที่ให้ตัวเอง */
+    .filter((r) => !/\.arail/.test(r) && !/-9999/.test(r));
+}
+
+it("🔴 ของลอยที่คลุมเต็มจอ ต้องเริ่มหลังแถบเมนู", () => {
+  /* .nav ของศูนย์จัดการ app-rail ดันให้เองด้วยกฎ ".nav{left:…px !important}" ⇒ ยกเว้นได้
+     แต่ต้อง**พิสูจน์ว่ายังดันอยู่จริง** ไม่ใช่ยกเว้นลอยๆ (ถอดกฎนั้นเมื่อไร ยามต้องกลับมาฟ้อง) */
+  const railCss = rail.injectRail(read("manager.html"), "manager", "manager.html");
+  const navHandled = /\.nav\{left:\d+px !important\}/.test(railCss);
+  assert.ok(navHandled, "app-rail เลิกดัน .nav แล้ว ⇒ แถบล่างศูนย์จัดการจะไปนอนใต้แถบเมนู");
+
+  for (const file of ["delivery.html", "manager.html"]) {
+    for (const r of floatingFullScreenRules(read(file))) {
+      if (navHandled && /^\s*\.nav\{/.test(r + "{")) continue;   /* app-rail ดันให้แล้ว */
+      assert.ok(/--arail-w/.test(r),
+        file + ": ของลอยนี้จะโดนแถบเมนูบัง — ใส่ left:var(--arail-w,0) ด้วย → " + r.trim().slice(0, 95));
+    }
+  }
+});
+
+it("🔴 ข้อความเด้งต้องอยู่กึ่งกลาง 'พื้นที่หน้า' ไม่ใช่กึ่งกลางจอ", () => {
+  for (const file of ["delivery.html", "manager.html"]) {
+    const m = read(file).match(/\.toast\{[^}]*\}/);
+    assert.ok(m, file + ": หา .toast ไม่เจอ");
+    assert.ok(!/left:50%/.test(m[0]), file + ": left:50% = กึ่งกลางจอ ⇒ ข้อความเยื้องซ้ายไปใต้แถบ");
+    assert.ok(/--arail-w/.test(m[0]), file + ": .toast ต้องคิดระยะจาก --arail-w");
+  }
+});
+
+it("🪤 ยามข้างบนจับได้จริง — ลองป้อนของพังให้ดู", () => {
+  assert.equal(floatingFullScreenRules(".x{position:fixed;inset:0;z-index:9}").length, 1,
+    "ของลอยที่ไม่ได้เว้นที่ให้แถบ ต้องถูกจับ");
+  assert.equal(floatingFullScreenRules(".y{position:fixed;inset:0;left:var(--arail-w,0)}")
+    .filter((r) => !/--arail-w/.test(r)).length, 0, "ตัวที่เว้นที่แล้วต้องไม่โดนฟ้อง");
+  assert.equal(floatingFullScreenRules(".arail{position:fixed;top:0;left:0;bottom:0}").length, 0,
+    "แถบเมนูเองต้องไม่โดนฟ้อง");
+});
+
 /* ── ของจริง: ยกเซิร์ฟเวอร์ขึ้นจริงแล้วยิงดู (ไม่ต่อฐาน — ตัวข้อมูลเป็นตัวหลอก) ──
    เทสนี้คุม "ทางเข้าร่วม" ซึ่งเป็นเรื่องความปลอดภัย ⇒ ดูที่พฤติกรรมจริง ไม่ใช่ดูว่าโค้ดเขียนว่าอะไร */
 async function live() {

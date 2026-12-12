@@ -129,7 +129,11 @@ function injectPlan(html) {
     territoryBrowserSource(),      /* ดินแดนประจำของคนขับ */
     /* 🔗 ที่อยู่เว็บ Pacred — ปุ่ม "ดูงานในระบบ Pacred" ของจุดที่ส่งแล้ว (ภูม 2026-12-12)
        จอบอทมีได้แค่ปุ่มพาไป · สั่งงานจริงทำในระบบ Pacred เท่านั้น */
-    "<script>window.PACRED_BASE=" + JSON.stringify(String(process.env.PACRED_API_URL || "https://pacred.co.th").replace(/\/+$/, "")) + ";<\/script>",
+    /* 🔴 เครื่องหมาย __PLAN_MODULE__ อยู่ **ข้างใน** <script> อยู่แล้ว
+       ⇒ ใส่แท็ก <script> ซ้อนเข้าไปที่นี่ = ไวยากรณ์พังทั้งก้อน · window.DP_PLAN ไม่ถูกตั้ง
+       ⇒ จอ return ตั้งแต่บรรทัดแรก = แผนที่ว่าง + "ดึงงานไม่สำเร็จ" (เจอจริง 12/12)
+       ⇒ ตรงนี้ใส่ได้แค่ **โค้ด JS ล้วน** ห้ามมีแท็ก */
+    "window.PACRED_BASE=" + JSON.stringify(String(process.env.PACRED_API_URL || "https://pacred.co.th").replace(/\/+$/, "")) + ";",
   ].join("\n"));
   if (out === html) {
     throw new Error("delivery.html: หาเครื่องหมาย __PLAN_MODULE__ ไม่เจอ — ปุ่มจัดรถอัตโนมัติจะกดไม่ติด");
@@ -290,4 +294,4 @@ function deliveryLink() {
   return base + "/delivery?key=" + encodeURIComponent(key);
 }
 
-module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource, territoryBrowserSource, nearLibBrowserSource, districtBookBrowserSource };
+module.exports = { mountDelivery, deliveryLink, checkKey, planBrowserSource, territoryBrowserSource, nearLibBrowserSource, districtBookBrowserSource, injectPlan };

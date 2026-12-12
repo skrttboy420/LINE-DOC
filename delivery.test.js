@@ -521,6 +521,50 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
     /* 🔒 ภูม: *"จะทำงานก็ต้องทำในระบบ pacred"* ⇒ ที่นี่มีได้แค่ปุ่มพาไป */
     assert.ok(/target="_blank"/.test(html), "เปิดแท็บใหม่ ไม่ทิ้งแผนที่ที่กำลังดู");
   });
+
+  // ── 🔴 หน้าที่ "ฝังของแล้ว" ต้องรันได้ (ภูม 2026-12-12 เจอจอว่าง + "ดึงงานไม่สำเร็จ") ──
+  //
+  // เทสเดิมตรวจแต่ delivery.html ดิบๆ ⇒ ของที่ฝังตอนเสิร์ฟ (injectPlan) ไม่เคยถูกตรวจเลย
+  // วันที่ใส่แท็ก <script> ซ้อนเข้าไปในก้อนที่เป็น <script> อยู่แล้ว = พังทั้งก้อน
+  // window.DP_PLAN ไม่ถูกตั้ง ⇒ จอ return ตั้งแต่บรรทัดแรก ⇒ แผนที่ว่าง ไม่มี error ให้เห็น
+
+  await ok("🔴 หน้าที่ฝังของแล้ว: ทุก <script> ต้องไวยากรณ์ผ่าน", async () => {
+    const { injectPlan } = require("./delivery-page");
+    const html = injectPlan(readUi());
+    const re = /<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g;
+    let m, i = 0;
+    const bad = [];
+    while ((m = re.exec(html))) {
+      i += 1;
+      if (!m[1].trim()) continue;
+      try { new Function(m[1]); } catch (e) { bad.push("ก้อนที่ " + i + ": " + e.message); }
+    }
+    assert.ok(i >= 2, "ควรมีสคริปต์อย่างน้อย 2 ก้อน (ตัวคิด + จอ)");
+    assert.deepEqual(bad, [], "สคริปต์ที่ฝังแล้วต้องรันได้");
+  });
+
+  await ok("🔴 ตัวคิดต้องถูกตั้งจริงหลังฝัง (ไม่งั้นจอ return ทันที = หน้าว่าง)", async () => {
+    const { injectPlan } = require("./delivery-page");
+    const html = injectPlan(readUi());
+    assert.ok(/window\.DP_PLAN\s*=/.test(html), "ต้องตั้ง window.DP_PLAN");
+    assert.ok(/window\.PACRED_BASE\s*=/.test(html), "ต้องตั้ง window.PACRED_BASE");
+    /* 🪤 ของที่ฝังตรง __PLAN_MODULE__ อยู่ข้างใน <script> อยู่แล้ว = ใส่แท็กซ้อนไม่ได้
+       (เครื่องหมายทั้งคู่ถูกแทนไปแล้วตอนฝัง ⇒ หาไม่เจอเป็นเรื่องปกติ)
+       ⇒ ตรวจที่ผลลัพธ์แทน: แท็กเปิดกับแท็กปิดต้องเท่ากัน */
+    const open = (html.match(/<script\b/gi) || []).length;
+    const close = (html.match(/<\/script>/gi) || []).length;
+    assert.equal(open, close, "แท็ก script เปิด/ปิดไม่เท่ากัน = มีแท็กซ้อนหรือตกหล่น");
+  });
+
+  await ok("🪤 ถ้าใครเผลอใส่แท็กซ้อนอีก ยามต้องจับได้", async () => {
+    /* พิสูจน์ว่ายามข้างบนไม่ใช่ยามหลอก — จำลองของที่พังแล้วต้องจับได้ */
+    const broken = '<script>/*__PLAN_MODULE__*/<script>window.X=1;<\/script>window.DP_PLAN=null;<\/script>';
+    const re = /<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g;
+    const m = re.exec(broken);
+    let threw = false;
+    try { new Function(m[1]); } catch { threw = true; }
+    assert.ok(threw, "ยามต้องจับแท็กซ้อนได้");
+  });
   console.log("\n✅ delivery: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

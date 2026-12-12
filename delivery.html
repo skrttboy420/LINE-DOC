@@ -294,7 +294,12 @@
   .setcard .addtk{padding:11px 12px;border:0}
   .setcard .list{padding:0 12px 11px}
   /* ทางลัดจากแท็บเที่ยวส่ง → ตั้งค่า */
-  .knobjump{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;cursor:pointer;
+  .setbar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line)}
+  .setbar b{font-size:13px;font-weight:800;color:var(--ink)}
+  .setback{display:inline-flex;align-items:center;gap:3px;background:none;border:1px solid var(--line);border-radius:8px;padding:4px 9px 4px 5px;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer}
+  .setback:hover{background:var(--bg);color:var(--ink)}
+  .setback svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .knobjump{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;cursor:pointer;
     border:1px dashed var(--line);border-radius:9px;background:transparent;font:inherit;
     font-size:11.5px;font-weight:700;color:var(--muted);text-align:left}
   .knobjump:hover{border-color:var(--red);color:var(--red);border-style:solid}
@@ -437,9 +442,10 @@
         <button class="tab" data-v="carrier">📦 ขนส่ง</button>
         <!-- 📋 ภูม 2026-11-25: *"ดึงงานจากหน้า /admin/drivers นี้มาแสดงด้วย อย่างวันนี้มีงานที่มอบหมายไปแล้วด้วยนะ"* -->
         <button class="tab" data-v="runs">📋 มอบหมายแล้ว</button>
-        <!-- ⚙️ ภูม 2026-12-12: *"อยากให้เพิ่มหัวข้อ ตั้งค่า มาด้วย ... ทำหน้าตั้งค่าออกมาให้ดูดี จัดแจงให้ดูเป็นระเบียบ"*
-             — รวมของที่ตั้งครั้งเดียวแล้วใช้ยาว (แผนที่ · วิธีจัดรถ · รถ) ไว้ที่เดียว -->
-        <button class="tab" data-v="set">⚙️ ตั้งค่า</button>
+        <!-- ⚙️ ตั้งค่าไม่อยู่ในแถวแท็บแล้ว — ภูม 2026-12-12:
+             *"ให้เอาตั้งค่ามาไว้ sidebar ที่มีศูนย์จัดการ กับ วางแผนจัดส่งไง
+               แกเอาไปไว้หน้าต่างนั้นมันก็ยิ่งแน่นอะดิ"*
+             ⇒ ปุ่มอยู่ในแถบซ้าย (delivery-page.js · RAIL_ITEMS) · หน้ายังเป็น view-set ตัวเดิม -->
       </div>
 
       <!-- ลูกค้า -->
@@ -518,6 +524,13 @@
 
       <!-- ⚙️ ตั้งค่า — แยกเป็นการ์ดตามเรื่อง อ่านไล่ลงมาได้เลย -->
       <div class="view" id="view-set">
+        <!-- ไม่มีปุ่มแท็บของตัวเองแล้ว ⇒ ต้องมีทางกลับในหน้า ไม่งั้นค้างอยู่ในตั้งค่า -->
+        <div class="setbar">
+          <button class="setback" id="setBack" type="button" title="กลับไปหน้าที่ดูอยู่ก่อน">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>กลับ
+          </button>
+          <b>⚙️ ตั้งค่า</b>
+        </div>
         <div class="scroll setwrap">
 
           <div class="setcard">
@@ -1221,10 +1234,18 @@
 
   // ---- tabs ----
   /* สลับแท็บ — แยกเป็นฟังก์ชันเพราะปุ่มทางลัด (knobJump) ต้องสั่งได้ด้วย */
+  var lastTab="cust";   /* ที่ดูอยู่ก่อนเข้าตั้งค่า — ปุ่ม "กลับ" พากลับที่เดิม */
+
   function goTab(v){
-    var btn=document.querySelector('.tab[data-v="'+v+'"]'); if(!btn) return;
-    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")}); btn.classList.add("on");
-    document.querySelectorAll(".view").forEach(function(x){x.classList.remove("on")}); $("view-"+v).classList.add("on");
+    var view=$("view-"+v); if(!view) return;
+    var btn=document.querySelector('.tab[data-v="'+v+'"]');   /* ตั้งค่าไม่มีปุ่มแท็บ = ปกติ */
+    if(btn && v!=="set") lastTab=v;
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")});
+    if(btn) btn.classList.add("on");
+    document.querySelectorAll(".view").forEach(function(x){x.classList.remove("on")}); view.classList.add("on");
+    /* ปุ่ม "ตั้งค่า" ในแถบซ้ายขึ้นแดงตอนอยู่หน้านั้น (แถวแท็บไม่มีตัวไหน on แล้วดูเคว้ง) */
+    var rb=document.querySelector('[data-rail-act="set"]');
+    if(rb) rb.classList.toggle("on",v==="set");
     if(v==="trip"&&!jobs.length&&!route.length)loadJobs();
     if(v==="runs"&&!$("runs").querySelector(".runcard"))loadRuns();
     if(v==="carrier"&&!cRows.length)loadCarriers();
@@ -1234,6 +1255,15 @@
   document.querySelectorAll(".tab").forEach(function(b){
     b.addEventListener("click",function(){ goTab(b.dataset.v); });
   });
+
+  /* ⚙️ ปุ่ม "ตั้งค่า" อยู่ในแถบซ้าย (app-rail.js) — แถบไม่รู้ว่าปุ่มทำอะไร แค่ป่าวประกาศมา */
+  window.addEventListener("arail:action",function(e){
+    if(e && e.detail && e.detail.id==="set"){
+      goTab("set");
+      if(window.innerWidth<=900) openPanel();   /* จอแคบ: แผงซ้ายซ่อนอยู่ ต้องกางให้เห็น */
+    }
+  });
+  $("setBack").addEventListener("click",function(){ goTab(lastTab); });
 
   // ---- panel (mobile) ----
   function openPanel(){$("panel").classList.add("open");$("scrim").classList.add("on")}

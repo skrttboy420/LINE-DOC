@@ -119,6 +119,34 @@ it("จำสถานะพับไว้ในเครื่อง (รี�
   assert.ok(/arail_off/.test(html), "คีย์ที่จำต้องเป็นของแถบเอง ไม่ไปชนคีย์ของหน้า");
 });
 
+// ── ปุ่มของหน้าในแถบ (ภูม 2026-12-12: *"ให้เอาตั้งค่ามาไว้ sidebar"*) ──
+
+it("หน้าที่ส่งรายการมา ได้ปุ่มของตัวเองในแถบ", () => {
+  const html = rail.railHtml("delivery", [
+    { id: "set", label: "ตั้งค่า", title: "ตั้งค่า", icon: '<circle cx="12" cy="12" r="3"/>' },
+  ]);
+  assert.ok(/data-rail-act="set"/.test(html), "ต้องมีปุ่มของหน้า");
+  assert.ok(/arail-act/.test(html), "ปุ่มต้องมีคลาสของตัวเอง");
+  assert.ok(/arail:action/.test(html), "กดแล้วต้องป่าวประกาศให้หน้าไปรับ");
+});
+
+it("🔒 หน้าที่ไม่ส่งรายการ ต้องไม่มีปุ่มที่กดแล้วไม่เกิดอะไร", () => {
+  const html = rail.railHtml("manager");
+  /* 🪤 ห้ามจับแค่ "data-rail-act" เปล่าๆ — สคริปต์ของแถบมี '[data-rail-act]' อยู่ในตัวมันเอง
+     ทุกหน้า ⇒ ยามจะฟ้องหลอก ต้องดู **แอตทริบิวต์จริง** ที่มี =" ตามหลัง */
+  assert.ok(!/data-rail-act="/.test(html), "ศูนย์จัดการไม่ควรมีปุ่มของหน้าอื่น");
+  assert.ok(!/หน้านี้/.test(html), "ไม่ควรมีหัวข้อกลุ่มที่ว่างเปล่า");
+});
+
+it("ปุ่มของหน้าต้องทรงเดียวกับแถวลิงก์ (ไม่งั้นแถบดูเป็น 2 มาตรฐาน)", () => {
+  const css = rail.railHtml("delivery", [{ id: "x", label: "x", icon: "" }])
+    .match(/<style>([\s\S]*?)<\/style>/)[1];
+  const blk = css.match(/\.arail button\.arail-act\{([^}]*)\}/);
+  assert.ok(blk, "หาบล็อกปุ่มไม่เจอ");
+  assert.ok(/height:36px/.test(blk[1]), "สูงต้องเท่าแถวลิงก์");
+  assert.ok(/font:400 13\.5px/.test(blk[1]), "ฟอนต์ต้องเท่าแถวลิงก์");
+});
+
 console.log("📄 หน้าเว็บจริง");
 
 it("manager.html + delivery.html มีเครื่องหมายแถบ", () => {

@@ -19,6 +19,20 @@ const path = require("node:path");
 const { checkKey, cameWithKey, setSession, signInPage, activeKey } = require("./manager-auth");
 const { injectRail } = require("./app-rail");
 
+/* ⚙️ รายการของหน้านี้ในแถบซ้าย — ภูม 2026-12-12:
+   *"ให้เอาตั้งค่ามาไว้ sidebar ที่มีศูนย์จัดการ กับ วางแผนจัดส่งไง"*
+   กดแล้วหน้าเปิดลิ้นชักตั้งค่าเอง (ไม่โหลดหน้าใหม่ — สวิตช์ต้องคุมแผนที่ได้ทันที) */
+const RAIL_ITEMS = [
+  {
+    id: "set",
+    label: "ตั้งค่า",
+    title: "ตั้งค่าการวางแผนจัดส่ง",
+    icon:
+      '<circle cx="12" cy="12" r="3"/>' +
+      '<path d="M12 2.5v2.2M12 19.3v2.2M4.2 7.2l1.9 1.1M17.9 15.7l1.9 1.1M4.2 16.8l1.9-1.1M17.9 8.3l1.9-1.1"/>',
+  },
+];
+
 const NO_KEY_MSG =
   "ยังไม่ได้ตั้ง ADMIN_KEY (หรือ MANAGER_KEY) ที่ Render — หน้าวางแผนจัดส่งถูกปิดไว้";
 
@@ -141,7 +155,9 @@ function mountDelivery(app, delivery) {
       setSession(res);
       return res.redirect(302, "/delivery");
     }
-    res.type("html").send(injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html"));
+    res.type("html").send(
+      injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html", RAIL_ITEMS)
+    );
   });
 
   /* หมุดลูกค้า (ไฟล์ static · จับคู่กับงานด้วยรหัส PR) */

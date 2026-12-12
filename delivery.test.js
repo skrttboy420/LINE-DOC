@@ -434,10 +434,13 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
 
   const readUi = () => fs.readFileSync(path.join(__dirname, "delivery.html"), "utf8");
 
-  await ok("แท็บตั้งค่ามีจริง · แท็บ \"รถ\" ถูกยุบเข้าไปแล้ว", async () => {
+  await ok("หน้าตั้งค่ามีจริง · ไม่อยู่ในแถวแท็บ · แท็บ \"รถ\" ถูกยุบเข้าไปแล้ว", async () => {
     const html = readUi();
-    assert.ok(/data-v="set"/.test(html), "ต้องมีแท็บตั้งค่า");
-    assert.ok(/id="view-set"/.test(html), "ต้องมีหน้าของแท็บตั้งค่า");
+    assert.ok(/id="view-set"/.test(html), "ต้องมีหน้าตั้งค่า");
+    /* ภูม 2026-12-12: *"แกเอาไปไว้หน้าต่างนั้นมันก็ยิ่งแน่นอะดิ"* ⇒ ห้ามกลับไปอยู่แถวแท็บอีก */
+    assert.ok(!/data-v="set"/.test(html), "ตั้งค่าต้องไม่อยู่ในแถวแท็บ (อยู่แถบซ้าย)");
+    assert.ok(/arail:action/.test(html), "ต้องรับปุ่มจากแถบซ้าย");
+    assert.ok(/id="setBack"/.test(html), "ต้องมีทางกลับ ไม่งั้นค้างอยู่ในตั้งค่า");
     assert.ok(!/data-v="truck"/.test(html), "แท็บรถต้องถูกยุบเข้าตั้งค่าแล้ว");
     assert.ok(!/id="view-truck"/.test(html), "หน้าแท็บรถเดิมต้องไม่เหลือค้าง");
   });

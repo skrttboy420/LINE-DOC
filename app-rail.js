@@ -106,17 +106,33 @@ function railCss() {
     ".arail a.on:before{content:'';position:absolute;left:0;top:5px;bottom:5px;width:3px;" +
     "border-radius:0 3px 3px 0;background:var(--red,#B30000)}" +
 
+    /* ── แถวปุ่มของหน้านั้นๆ (ไม่ใช่ลิงก์ข้ามแอป) ──
+       ภูม 2026-12-12: *"ให้เอาตั้งค่ามาไว้ sidebar ที่มีศูนย์จัดการ กับ วางแผนจัดส่งไง
+       แกเอาไปไว้หน้าต่างนั้นมันก็ยิ่งแน่นอะดิ"* ⇒ ของที่ตั้งครั้งเดียวใช้ยาว ย้ายออกจากแถวแท็บ
+       ทรงต้องเท่าแถวลิงก์ทุกค่า ไม่งั้นแถบดูเป็น 2 มาตรฐาน */
+    ".arail button.arail-act{position:relative;text-decoration:none;color:var(--ink,#374151);" +
+    "display:flex;flex-direction:row;align-items:center;gap:10px;height:36px;width:100%;" +
+    "padding:0 12px 0 14px;border:0;background:transparent;cursor:pointer;text-align:left;" +
+    "font:400 13.5px/1.3 inherit}" +
+    ".arail button.arail-act:hover{background:var(--bg,#f7f8fa)}" +
+    ".arail button.arail-act:focus-visible{outline:2px solid var(--red,#B30000);outline-offset:-2px;" +
+    "border-radius:9px}" +
+    ".arail button.arail-act.on{color:var(--red,#B30000);background:var(--red-soft,#fdecec);font-weight:600}" +
+    ".arail button.arail-act.on:before{content:'';position:absolute;left:0;top:5px;bottom:5px;width:3px;" +
+    "border-radius:0 3px 3px 0;background:var(--red,#B30000)}" +
+
     /* ── จอแคบ: ย่อเหลือไอคอนล้วน (= ทรงเดิมก่อน 11/12 · ชื่ออยู่ที่ title ชี้เมาส์แล้วขึ้น) ── */
     "@media(max-width:899px){body{padding-left:" + W_MD + "px}.nav{left:" + W_MD + "px !important}" +
     ".arail{width:" + W_MD + "px;align-items:center;padding-top:6px}" +
     ".arail .arail-brand{padding:2px 0 8px;justify-content:center;width:100%}" +
     ".arail .arail-bt{display:none}" +
     ".arail .arail-grp{display:none}" +
-    ".arail a{width:40px;height:40px;padding:0;gap:0;justify-content:center;border-radius:9px}" +
+    ".arail a,.arail button.arail-act{width:40px;height:40px;padding:0;gap:0;justify-content:center;" +
+    "border-radius:9px}" +
     ".arail .arail-l{display:none}" +
-    ".arail a.on:before{display:none}}" +
+    ".arail a.on:before,.arail button.arail-act.on:before{display:none}}" +
     "@media(max-width:359px){body{padding-left:" + W_SM + "px}.nav{left:" + W_SM + "px !important}" +
-    ".arail{width:" + W_SM + "px}.arail a{width:36px;height:36px}" +
+    ".arail{width:" + W_SM + "px}.arail a,.arail button.arail-act{width:36px;height:36px}" +
     ".arail .arail-mark{width:30px;height:30px}}" +
 
     /* ── ปุ่มพับแถบ (ภูม 2026-12-12: *"sidebar ทำให้มันพับหุบไปด้วยได้ไหม เพราะถ้าเปิดใน
@@ -153,8 +169,14 @@ function railCss() {
   );
 }
 
-/** markup ของแถบ — currentId = แอปที่กำลังเปิด (ขึ้นสีแดง) */
-function railHtml(currentId) {
+/** markup ของแถบ
+ *  currentId = แอปที่กำลังเปิด (ขึ้นสีแดง)
+ *  pageItems = รายการของหน้านั้นเอง (ไม่ใช่ลิงก์ข้ามแอป) — [{id,label,title,icon}]
+ *    กดแล้วยิง window event "arail:action" {detail:{id}} ให้หน้าไปเปิดของมันเอง
+ *    🪤 ไม่ทำเป็นลิงก์ เพราะของพวกนี้อยู่ในหน้าเดียวกัน (เปิดลิ้นชักทับ ไม่โหลดหน้าใหม่)
+ *    🔒 หน้าอื่นไม่ส่ง = ไม่มีกลุ่มนี้เลย (ศูนย์จัดการไม่ขึ้นปุ่มที่กดไม่ได้)
+ */
+function railHtml(currentId, pageItems) {
   const brand =
     '<div class="arail-brand">' +
     '<span class="arail-mark"><svg viewBox="0 0 24 24">' +
@@ -173,6 +195,15 @@ function railHtml(currentId) {
       '<span class="arail-l">' + esc(a.label) + "</span></a>"
     );
   }).join("");
+  const acts = Array.isArray(pageItems) && pageItems.length
+    ? '<div class="arail-grp">หน้านี้</div>' +
+      pageItems.map((it) =>
+        '<button type="button" class="arail-act" data-rail-act="' + esc(it.id) + '"' +
+        ' title="' + esc(it.title || it.label) + '">' +
+        '<svg class="arail-i" viewBox="0 0 24 24">' + it.icon + "</svg>" +
+        '<span class="arail-l">' + esc(it.label) + "</span></button>"
+      ).join("")
+    : "";
   /* ปุ่มเปิดกลับ + ตัวจำสถานะ — ไม่มี framework ในหน้านี้ ใส่สคริปต์สั้นๆ ไปกับแถบเลย */
   const openBtn =
     '<button type="button" class="arail-open" id="arailOpen" title="เปิดแถบเมนู" aria-label="เปิดแถบเมนู">' +
@@ -188,10 +219,15 @@ function railHtml(currentId) {
     "function boot(){try{paint(localStorage.getItem(K)==='1')}catch(e){}" +
     "var x=document.getElementById('arailX'),o=document.getElementById('arailOpen');" +
     "if(x)x.addEventListener('click',function(){set(true)});" +
-    "if(o)o.addEventListener('click',function(){set(false)});}" +
+    "if(o)o.addEventListener('click',function(){set(false)});" +
+    /* ปุ่มของหน้า — แถบไม่รู้ว่าปุ่มทำอะไร แค่ป่าวประกาศ หน้าที่ฝังไปรับเอง */
+    "Array.prototype.forEach.call(document.querySelectorAll('[data-rail-act]'),function(el){" +
+    "el.addEventListener('click',function(){" +
+    "window.dispatchEvent(new CustomEvent('arail:action',{detail:{id:el.getAttribute('data-rail-act')}}));" +
+    "});});}" +
     "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();" +
     "})();<\/script>";
-  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + brand + items + openBtn + "</nav>" + js;
+  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + brand + items + acts + openBtn + "</nav>" + js;
 }
 
 /**
@@ -199,14 +235,14 @@ function railHtml(currentId) {
  * 🪤 หาเครื่องหมายไม่เจอ = โยน error ทันที (ไม่ปล่อยให้หน้าเสิร์ฟออกไปแบบไม่มีแถบเงียบๆ
  *    แล้วภูมงงว่าทำไมเมนูหาย) — แบบเดียวกับตัวฝังเช็คลิสต์ใน manager-page.js
  */
-function injectRail(html, currentId, fileLabel) {
+function injectRail(html, currentId, fileLabel, pageItems) {
   if (!APPS.some((a) => a.id === currentId)) {
     throw new Error("app-rail: ไม่รู้จักแอป '" + currentId + "' — ดูทะเบียน APPS ใน app-rail.js");
   }
   if (html.indexOf(MARK) < 0) {
     throw new Error((fileLabel || "หน้าเว็บ") + ": หาเครื่องหมาย __APP_RAIL__ ไม่เจอ — แถบสลับแอปจะไม่ขึ้น");
   }
-  return html.split(MARK).join(railHtml(currentId));
+  return html.split(MARK).join(railHtml(currentId, pageItems));
 }
 
 module.exports = { APPS, MARK, W, W_MD, W_SM, railHtml, injectRail };

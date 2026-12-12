@@ -19,6 +19,7 @@ const path = require("node:path");
 const { checkKey, cameWithKey, setSession, signInPage, activeKey } = require("./manager-auth");
 const { injectRail } = require("./app-rail");
 const ROUTE = require("./route-engine");
+const { injectPwa, mountPwa } = require("./pwa");
 
 /* ⚙️ รายการของหน้านี้ในแถบซ้าย — ภูม 2026-12-12:
    *"ให้เอาตั้งค่ามาไว้ sidebar ที่มีศูนย์จัดการ กับ วางแผนจัดส่งไง"*
@@ -163,9 +164,10 @@ function mountDelivery(app, delivery) {
       setSession(res);
       return res.redirect(302, "/delivery");
     }
-    res.type("html").send(
-      injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html", RAIL_ITEMS)
-    );
+    res.type("html").send(injectPwa(
+      injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html", RAIL_ITEMS),
+      "/delivery"
+    ));
   });
 
   /* หมุดลูกค้า (ไฟล์ static · จับคู่กับงานด้วยรหัส PR) */
@@ -183,6 +185,23 @@ function mountDelivery(app, delivery) {
     if (k !== "ok") return res.status(k === "no-key" ? 503 : 401).json({ error: k === "no-key" ? NO_KEY_MSG : "คีย์ไม่ถูกต้อง" });
     try { res.type("application/json").send(readFileCached("district-shape.json")); }
     catch (e) { res.json({ "ขอบ": {}, error: "ยังไม่มีไฟล์ขอบเขต (district-shape.json) — รัน node scripts/build-district-geo.mjs" }); }
+  });
+
+  /* 📱 ไฟล์ที่ทำให้ติดตั้งเป็นแอปบนมือถือได้ (ภูม 2026-12-12)
+     🔓 ไม่มีด่านคีย์ — เป็นของหน้าตาล้วน (ชื่อแอป · ไอคอน · ตัวช่วย) ไม่มีข้อมูลงาน
+        และมือถือขอไฟล์พวกนี้ตอนยังไม่มีคุกกี้ ⇒ ใส่ด่าน = ติดตั้งไม่ได้เลย
+     🔒 ข้อมูลจริงทุกเส้นยังผ่าน guard เหมือนเดิม — เปิดแอปมาก็ยังต้องมีคีย์/คุกกี้ */
+  mountPwa(app, {
+    base: "/delivery",
+    name: "วางแผนจัดส่ง · Pacred",
+    short: "จัดส่ง",
+    desc: "แผนที่ · จัดรถ · ตำแหน่งคนขับ ของ Pacred",
+  });
+  mountPwa(app, {
+    base: "/delivery/driver",
+    name: "งานคนขับ · Pacred",
+    short: "งานคนขับ",
+    desc: "งานที่ต้องส่งวันนี้ · แชร์ตำแหน่งให้หัวหน้า",
   });
 
   function guard(req, res) {
@@ -269,7 +288,9 @@ function mountDelivery(app, delivery) {
   });
 
   /* คนขับ: หน้า + ท่อข้อมูล — ไม่ใช้คีย์แอดมิน · ยืนยันด้วยโทเคนของเที่ยว (ดูอย่างเดียว) */
-  app.get("/delivery/driver", (req, res) => { res.type("html").send(readFileCached("driver.html")); });
+  app.get("/delivery/driver", (req, res) => {
+    res.type("html").send(injectPwa(readFileCached("driver.html"), "/delivery/driver"));
+  });
   app.get("/delivery/api/driver/trip", async (req, res) => {
     try { res.json({ trip: await delivery.getTripForDriver(req.query.trip, req.query.t) }); }
     catch (e) { res.status(400).json({ error: (e && e.message) || "เปิดเที่ยวไม่ได้" }); }

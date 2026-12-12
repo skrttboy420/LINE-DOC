@@ -476,6 +476,51 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
     assert.ok(/\.zlab\.dot\{/.test(html), "ปิดชื่อแล้วต้องเหลือจุดให้กด");
     assert.ok(/\.zlab\{[^}]*color:#c2415c/.test(html), "ป้ายเขตต้องเป็นโทนแดง/ชมพู");
   });
+
+  // ── 🔽 พับแผงวางแผน · 🚚 งานทั้งคัน · 📷 รูปปิดงาน (ภูม 2026-12-12) ──
+
+  await ok("พับแผงวางแผนได้ทุกขนาดจอ (ไม่ใช่เฉพาะมือถือ)", async () => {
+    const html = readUi();
+    /* ภูม: *"ถ้าแบบไอแพด มันจะขึ้นคาไว้แบบบนคอมเลย มันเลยจะมองไม่ค่อยเห็นแมพ"* */
+    assert.ok(!/\.menu-btn\{display:none/.test(html), "ปุ่มพับต้องโผล่ทุกขนาดจอ");
+    assert.ok(/body\.panel-off \.panel\{[^}]*width:0/.test(html), "หุบแล้วแผงต้องกว้าง 0");
+    assert.ok(/id="panelOpen"/.test(html), "ต้องมีทางกางคืน");
+    assert.ok(/body\.panel-off \.panel-open\{display:flex\}/.test(html), "ลิ้นชักต้องโผล่ตอนหุบ");
+    assert.ok(/dp_panel_off/.test(html), "ต้องจำสถานะไว้");
+    /* 🪤 Leaflet ไม่รู้ว่ากรอบเปลี่ยนขนาด ⇒ ครึ่งจอเป็นสีเทา */
+    assert.ok(/setPanelOff[\s\S]{0,300}invalidateSize/.test(html), "พับแล้วต้องบอกแผนที่");
+  });
+
+  await ok("กดหมุดรถ = ดูงานทั้งหมดของคนขับคนนั้น", async () => {
+    const html = readUi();
+    assert.ok(/function showDriverAll\(/.test(html), "ต้องมีตัวรวมงานของคนขับ");
+    assert.ok(/data-driver=/.test(html), "ป๊อปอัพหมุดรถต้องมีปุ่ม");
+    assert.ok(/function driverCodeOf\(/.test(html), "ต้องอ่านรหัสคนขับจากชื่อรอบ");
+    /* 🪤 ปุ่มอยู่ในป๊อปอัพที่ Leaflet สร้างทีหลัง ⇒ ผูกตรงปุ่มไม่ติด ต้องดักที่แผนที่ */
+    assert.ok(/map\.getContainer\(\)\.addEventListener\("click"/.test(html), "ต้องดักคลิกที่ตัวแผนที่");
+  });
+
+  await ok("อ่านรหัสคนขับจากชื่อรอบของ Pacred ได้", async () => {
+    const html = readUi();
+    /* 🪤 ฟังก์ชันอยู่บรรทัดเดียว — จับถึงปีกกาปิดท้ายบรรทัด ไม่ใช่ถึง \n (จะติด } มาด้วย) */
+    const m = html.match(/function driverCodeOf\(name\)\{(.*)\}\s*$/m);
+    assert.ok(m, "หาตัวอ่านรหัสไม่เจอ");
+    const f = new Function("name", m[1]);
+    assert.equal(f("2026-12-12-08-AD036"), "AD036");
+    assert.equal(f("2026-12-12-09-AD033"), "AD033");
+    assert.equal(f("2026-12-12-12-ad036"), "AD036", "ตัวพิมพ์เล็กก็ต้องได้");
+    assert.equal(f("รอบไม่มีรหัส"), "", "อ่านไม่ออก = ไม่ขึ้นปุ่ม ดีกว่าปุ่มที่กดแล้วว่าง");
+  });
+
+  await ok("จุดที่ส่งแล้ว: รูปปิดงาน + ปุ่มไประบบ Pacred (จอนี้ดูอย่างเดียว)", async () => {
+    const html = readUi();
+    assert.ok(/function stopPop\(/.test(html), "ต้องมีป๊อปอัพของจุดส่ง");
+    assert.ok(/it\.photos/.test(html), "ต้องเอารูปปิดงานมาแสดง");
+    assert.ok(/window\.PACRED_BASE/.test(html), "ปุ่มต้องชี้ไปเว็บ Pacred");
+    assert.ok(/admin\/forwarders\?all=1&q=/.test(html), "ต้องเปิดงานนั้นตรงๆ ด้วยเลขแทรค");
+    /* 🔒 ภูม: *"จะทำงานก็ต้องทำในระบบ pacred"* ⇒ ที่นี่มีได้แค่ปุ่มพาไป */
+    assert.ok(/target="_blank"/.test(html), "เปิดแท็บใหม่ ไม่ทิ้งแผนที่ที่กำลังดู");
+  });
   console.log("\n✅ delivery: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

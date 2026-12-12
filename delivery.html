@@ -27,10 +27,22 @@
   .top .sub{font-size:11px;opacity:.9;margin-top:1px}
   .top .plan{margin-left:auto;font-size:10.5px;font-weight:800;background:rgba(255,255,255,.17);padding:4px 10px;border-radius:20px;display:flex;align-items:center;gap:5px;white-space:nowrap}
   .top .plan svg{font-size:13px}
-  .menu-btn{display:none;background:rgba(255,255,255,.16);border:0;color:#fff;width:34px;height:34px;border-radius:9px;align-items:center;justify-content:center;cursor:pointer}
+  /* 🔽 ภูม 2026-12-12: *"กรอบแพลนนี้เราทำให้มันสามารถพับหุบด้วยได้ไหม คือถ้าในมือถือมันจะพับได้
+     ... แต่ถ้าแบบไอแพด มันจะขึ้นคาไว้แบบบนคอมเลย มันเลยจะมองไม่ค่อยเห็นแมพ"*
+     ⇒ ปุ่มนี้เคยโผล่เฉพาะจอ ≤720px · ตอนนี้โผล่ทุกขนาด: จอแคบ = ลิ้นชักเหมือนเดิม
+        จอกว้าง = หุบแผงให้กว้าง 0 แล้วแผนที่กินเต็มจอ */
+  .menu-btn{display:flex;background:rgba(255,255,255,.16);border:0;color:#fff;width:34px;height:34px;border-radius:9px;align-items:center;justify-content:center;cursor:pointer}
   .menu-btn svg{font-size:19px}
 
   .body{flex:1 1 auto;display:flex;min-height:0;position:relative}
+  /* หุบแผงบนจอกว้าง — แผนที่ขยายเองเพราะเป็น flex:1 (ต้องเรียก invalidateSize ไม่งั้น Leaflet เทาครึ่งจอ) */
+  body.panel-off .panel{flex-basis:0;width:0;min-width:0;border-right:0;overflow:hidden}
+  body.panel-off .panel>*{display:none}
+  /* ลิ้นชักเล็กๆ ติดขอบซ้ายของแผนที่ไว้กางคืน (ทรงเดียวกับปุ่มเปิดแถบเมนู จะได้ไม่ต้องเรียนรู้ใหม่) */
+  .panel-open{position:absolute;top:50%;left:0;transform:translateY(-50%);width:26px;height:56px;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--card);color:var(--red);box-shadow:2px 0 10px rgba(0,0,0,.16);cursor:pointer;display:none;align-items:center;justify-content:center;z-index:1150;padding:0;font:inherit}
+  .panel-open svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .panel-open:hover{background:var(--red-soft);width:30px}
+  body.panel-off .panel-open{display:flex}
   .panel{flex:0 0 350px;min-width:0;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:1100}
   #map{flex:1 1 auto;min-width:0;min-height:0}
 
@@ -271,7 +283,10 @@
   .zlab.pick i{background:#fff;color:#b30000}
   /* ⚙️ หน้าตั้งค่า — การ์ดเรียงลงมา หัวการ์ดมีไอคอน (ภูม 2026-12-12 "จัดแจงให้ดูเป็นระเบียบ") */
   .setwrap{display:flex;flex-direction:column;gap:10px;padding:11px 12px 16px}
-  .setcard{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  /* 🪤 flex:0 0 auto บังคับ — .setwrap เป็น flex column ⇒ ถ้าไม่ล็อก การ์ดจะถูก "บีบ"
+     ให้พอดีจอ แล้ว overflow:hidden ก็ตัดแถวล่างทิ้งเงียบๆ (ภูม 2026-12-12 เจอตอนกดจริง:
+     การ์ดแผนที่เหลือ 2 แถว · วิธีจัดรถเหลือ 3 แถว) — ต้องยาวตามเนื้อแล้วให้ .setwrap เลื่อนแทน */
+  .setcard{flex:0 0 auto;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
   .seth{display:flex;align-items:center;gap:7px;padding:9px 12px;font-size:12px;font-weight:800;
     color:var(--ink);background:linear-gradient(180deg,#fafbfc,#f4f6f8);border-bottom:1px solid var(--line)}
   .seth .i{width:15px;height:15px;flex:0 0 auto;fill:none;stroke:var(--red);stroke-width:2;
@@ -299,6 +314,10 @@
   .setback{display:inline-flex;align-items:center;gap:3px;background:none;border:1px solid var(--line);border-radius:8px;padding:4px 9px 4px 5px;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer}
   .setback:hover{background:var(--bg);color:var(--ink)}
   .setback svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .popimg{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
+  .popimg img{width:60px;height:60px;object-fit:cover;border-radius:7px;border:1px solid var(--line);display:block}
+  .popgo{display:block;margin-top:7px;text-align:center;background:var(--red);color:#fff;text-decoration:none;border-radius:8px;padding:6px 8px;font-size:11.5px;font-weight:800}
+  .popgo:hover{filter:brightness(1.08)}
     .knobjump{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;cursor:pointer;
     border:1px dashed var(--line);border-radius:9px;background:transparent;font:inherit;
     font-size:11.5px;font-weight:700;color:var(--muted);text-align:left}
@@ -434,6 +453,10 @@
 
   <div class="body">
     <div class="scrim" id="scrim"></div>
+    <!-- 🔽 กางแผงคืนหลังหุบ (โผล่เฉพาะตอนหุบ · ภูม 2026-12-12) -->
+    <button class="panel-open" id="panelOpen" type="button" title="กางแผงวางแผน" aria-label="กางแผงวางแผน">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
     <div class="panel" id="panel">
       <div class="tabs">
         <button class="tab on" data-v="cust">🗺 ลูกค้า</button>
@@ -1210,7 +1233,28 @@
   function timeAgo(iso){ if(!iso)return""; var s=Math.floor((Date.now()-new Date(iso).getTime())/1000); if(s<60)return s+" วิที่แล้ว"; if(s<3600)return Math.floor(s/60)+" นาทีที่แล้ว"; return Math.floor(s/3600)+" ชม.ที่แล้ว"; }
   function agoShort(iso){ if(!iso)return"?"; var s=Math.floor((Date.now()-new Date(iso).getTime())/1000); if(s<90)return"เมื่อกี้"; if(s<3600)return Math.floor(s/60)+" นาที"; return Math.floor(s/3600)+" ชม."; }
   function truckIcon(live,iso){return L.divIcon({className:"",html:'<div class="truck-ic'+(live?"":" old")+'">🚚</div><div class="truck-ago">'+esc(agoShort(iso))+'</div>',iconSize:[30,30],iconAnchor:[15,15]});}
-  function truckPop(p,live){return '<div class="pop"><b style="color:'+(live?"#2563c9":"#9a6b00")+'">🚚 '+esc(p.truck||p.name||"รถ")+'</b><div class="a">'+(p.driver?esc(p.driver)+' · ':'')+esc(p.name||"")+'<br>'+(live?"กำลังวิ่ง · อัปเดต ":"⚠️ เงียบไป ")+esc(timeAgo(p.at))+'</div></div>';}
+  /**
+   * 🚚 รหัสคนขับจากชื่อเที่ยว — ชื่อรอบของ Pacred ลงท้ายด้วยรหัสเสมอ ("2026-12-12-08-AD036")
+   * อ่านไม่ออก = คืน "" แล้วป๊อปอัพไม่ขึ้นปุ่ม (ดีกว่าขึ้นปุ่มที่กดแล้วไม่เจออะไร)
+   */
+  function driverCodeOf(name){ var m=String(name||"").match(/([A-Za-z]{2,}\d+)\s*$/); return m?m[1].toUpperCase():""; }
+
+  /* ภูม 2026-12-12: *"ถ้าภูมิกดหมุดรถคันไหนไป ก็อยากให้แสดงขึ้นมาด้วยว่ารถคันนี้มีไปส่งที่ไหนบ้าง
+     ... รถ AD036 ของบอม มันมีมอบหมายงานไปหลายจุด ถ้าภูมิกดดูงานเดียวมันจะขึ้นหมุดแค่งานนั้น"*
+     ⇒ ปุ่มนี้รวม **ทุกรอบของคนขับคนนั้นในวันที่เลือก** มาปักทีเดียว */
+  function truckPop(p,live){
+    var code=driverCodeOf(p.name);
+    return '<div class="pop"><b style="color:'+(live?"#2563c9":"#9a6b00")+'">🚚 '+esc(p.truck||p.name||"รถ")+'</b>'+
+      '<div class="a">'+(p.driver?esc(p.driver)+' · ':'')+esc(p.name||"")+'<br>'+
+      (live?"กำลังวิ่ง · อัปเดต ":"⚠️ เงียบไป ")+esc(timeAgo(p.at))+'</div>'+
+      (code?'<button class="popgo" type="button" data-driver="'+esc(code)+'">ดูงานทั้งหมดของ '+esc(code)+' ↓</button>':'')+
+      '</div>';
+  }
+  /* ปุ่มอยู่ในป๊อปอัพของ Leaflet (สร้างทีหลัง) ⇒ ดักที่ตัวแผนที่ทีเดียว */
+  map.getContainer().addEventListener("click",function(ev){
+    var btn=ev.target.closest&&ev.target.closest("[data-driver]");
+    if(btn) showDriverAll(btn.dataset.driver);
+  });
   function clearTrucks(){ Object.keys(truckMarks).forEach(function(k){map.removeLayer(truckMarks[k])}); truckMarks={}; }
   function loadPositions(){
     api("/positions").then(function(r){
@@ -1538,12 +1582,81 @@
       items.forEach(function(it){
         if(!hasGeo(it))return;
         var m=L.marker([it.lat,it.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
-          .bindPopup('<div class="pop"><b>'+esc(it.pr||"")+'</b><div class="a">'+esc(it.tracking||"")+
-            (it.address?'<br>'+esc(it.address):'')+'<br>'+(it.done?'ส่งแล้ว':'ยังไม่ส่ง')+' · '+esc(geoTxt(it.geo))+'</div></div>');
+          .bindPopup(stopPop(it),{maxWidth:280,minWidth:200});
         m.addTo(map); runLayers.push(m); pts.push([it.lat,it.lng]);
       });
       if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:14});
     }).catch(function(e){ bd.innerHTML='<div class="empty">ดึงของในรอบไม่ได้ — '+esc(errMsg(e))+'</div>'; });
+  }
+
+  /**
+   * 🚚 งานทั้งหมดของคนขับคนหนึ่งในวันที่เลือก (ภูม 2026-12-12)
+   * รวมทุกรอบของรหัสนั้น ปักหมุดพร้อมกัน แล้วซูมให้เห็นทั้งวัน
+   * 🪤 ไม่เรียก openRun — ตัวนั้นล้างหมุดทุกครั้งที่เปิด (ออกแบบไว้ให้ดูทีละรอบ)
+   */
+  function showDriverAll(code){
+    if(!code) return;
+    goTab("runs");
+    if(window.innerWidth<=720) openPanel();
+    toast("กำลังรวมงานของ "+code+"…");
+    var d=$("runDay").value||"";
+    api("/runs"+(d?("?day="+encodeURIComponent(d)):"")).then(function(r){
+      var all=(r&&r.runs)||[];
+      var mine=all.filter(function(x){ return driverCodeOf(x.name)===code || String(x.driverCode||"").toUpperCase()===code; });
+      if(!mine.length){ toast("วันนี้ไม่มีรอบของ "+code); return; }
+      renderRuns(r);                       /* วาดรายการก่อน แล้วค่อยกางของคนนี้ */
+      clearRunPins();
+      mine.forEach(function(x){ runOpen[x.id]=true; });
+      /* ดึงของทุกรอบพร้อมกัน แล้วปักรวมทีเดียว (ปักทีละรอบ = แผนที่กระตุก + ซูมเด้งหลายรอบ) */
+      Promise.all(mine.map(function(x){
+        return api("/runs?run="+encodeURIComponent(x.id)).then(function(rr){ return (rr&&rr.items)||[]; },function(){ return []; });
+      })).then(function(lists){
+        var pts=[], n=0, done=0;
+        lists.forEach(function(items){
+          items.forEach(function(it){
+            n++; if(it.done)done++;
+            if(!hasGeo(it))return;
+            var m=L.marker([it.lat,it.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
+              .bindPopup(stopPop(it),{maxWidth:280,minWidth:200});
+            m.addTo(map); runLayers.push(m); pts.push([it.lat,it.lng]);
+          });
+        });
+        if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(.22),{maxZoom:14});
+        toast(code+" · "+mine.length+" รอบ · "+n+" ชิ้น · ส่งแล้ว "+done);
+        /* กางการ์ดของรอบพวกนี้ให้เห็นรายการด้วย (ใช้ตัวเดิม ไม่ปักซ้ำเพราะ bd วาดจาก API ของมันเอง) */
+        document.querySelectorAll("#runs .runcard").forEach(function(c){ c.classList.toggle("open",c.classList.contains("open")); });
+      });
+    }).catch(function(e){ toast(errMsg(e)); });
+  }
+
+  /**
+   * 🟢 ป๊อปอัพของจุดส่ง — ภูม 2026-12-12:
+   * *"ถ้าจุดไหนคนขับส่งแล้ว มันจะขึ้นสีเขียวถูกไหม ภูมิอยากให้กดแล้ว แสดงรูปที่คนขับปิดงานด้วย
+   *   แล้วถ้าอยากดูงานก็ทำปุ่มให้ไปดูระบบ pacred"*
+   * 🔒 จอนี้ **ดูอย่างเดียว** — มีได้แค่ปุ่มพาไป ไม่มีปุ่มสั่งงาน (กติกาของภูมตั้งแต่ต้น)
+   */
+  function stopPop(it){
+    var h='<div class="pop"><b>'+esc(it.pr||"")+'</b><div class="a">'+esc(it.tracking||"")+
+      (it.address?'<br>'+esc(it.address):'')+'<br>'+(it.done?'✅ ส่งแล้ว':'ยังไม่ส่ง')+
+      (it.done&&it.doneAt?' · '+esc(timeAgo(it.doneAt)):'')+' · '+esc(geoTxt(it.geo))+
+      (it.note?'<br>📝 '+esc(it.note):'')+'</div>';
+    /* รูปที่คนขับถ่ายตอนปิดงาน — กดเปิดเต็มจอในแท็บใหม่ได้ */
+    var ph=(it.photos||[]).filter(Boolean);
+    if(ph.length){
+      h+='<div class="popimg">'+ph.slice(0,6).map(function(u){
+        return '<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt="รูปปิดงาน" loading="lazy"></a>';
+      }).join("")+'</div>';
+      if(ph.length>6) h+='<div class="a">· อีก '+(ph.length-6)+' รูป</div>';
+    } else if(it.done){
+      h+='<div class="a" style="color:#9a6b00">⚠️ ปิดงานแล้วแต่ไม่มีรูป</div>';
+    }
+    /* 🔗 ไปทำงานต่อในระบบ Pacred (บอทไม่ใช่ที่ทำงาน) */
+    var base=(window.PACRED_BASE||"").replace(/\/+$/,"");
+    if(base&&it.tracking){
+      h+='<a class="popgo" href="'+esc(base+"/admin/forwarders?all=1&q="+encodeURIComponent(it.tracking))+
+         '" target="_blank" rel="noopener">เปิดงานนี้ในระบบ Pacred ↗</a>';
+    }
+    return h+'</div>';
   }
 
   /** 🔗 ลิงก์ให้คนขับของรอบที่มอบในระบบ Pacred ไปแล้ว — ใช้กลไกลิงก์ตัวเดียวกับเที่ยวปกติ */
@@ -1629,7 +1742,27 @@
   }
   $("runRefresh").addEventListener("click",loadRuns);
 
-  $("menuBtn").addEventListener("click",function(){$("panel").classList.contains("open")?closePanel():openPanel()});
+  /* 🔽 ปุ่มเดียวทำ 2 อย่างตามขนาดจอ — ภูม 2026-12-12
+     จอแคบ (≤720px): แผงเป็นลิ้นชักอยู่แล้ว ⇒ เปิด/ปิดลิ้นชัก (เหมือนเดิมทุกอย่าง)
+     จอกว้าง (คอม/ไอแพด): แผงค้างตลอด ⇒ หุบให้แผนที่เต็มจอ แล้วกางคืนที่ลิ้นชักขอบซ้าย
+     🪤 Leaflet ไม่รู้ว่ากรอบเปลี่ยนขนาดเอง ⇒ ต้องบอกหลังอนิเมชันจบ ไม่งั้นแผนที่เทาครึ่งจอ */
+  var PANEL_K="dp_panel_off";
+  function isNarrow(){ return window.matchMedia("(max-width:720px)").matches; }
+  function setPanelOff(off){
+    document.body.classList.toggle("panel-off",off);
+    try{localStorage.setItem(PANEL_K,off?"1":"0")}catch(e){}
+    setTimeout(function(){map.invalidateSize()},260);
+  }
+  $("menuBtn").addEventListener("click",function(){
+    if(isNarrow()){ $("panel").classList.contains("open")?closePanel():openPanel(); return; }
+    setPanelOff(!document.body.classList.contains("panel-off"));
+  });
+  $("panelOpen").addEventListener("click",function(){ setPanelOff(false); });
+  try{ if(localStorage.getItem(PANEL_K)==="1"&&!isNarrow()) document.body.classList.add("panel-off"); }catch(e){}
+  /* หมุนจอ/ย่อหน้าต่างจนข้ามเส้น 720px = คนละโหมด ⇒ ล้างโหมดหุบทิ้ง (ลิ้นชักมีปุ่มของตัวเองอยู่แล้ว) */
+  window.addEventListener("resize",function(){
+    if(isNarrow()&&document.body.classList.contains("panel-off")) document.body.classList.remove("panel-off");
+  });
   $("scrim").addEventListener("click",closePanel);
 
   // ---- load ----

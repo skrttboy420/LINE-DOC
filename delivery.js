@@ -327,7 +327,12 @@ function createDelivery(supabase, warehouse) {
          ปักหมุดสาขาไว้แล้ว = วางแผนได้ (ยุบทุกชิ้นของเจ้าเดียวกันเป็นจุดเดียว)
          ยังไม่ปัก = ข้ามเหมือนเดิม แต่**จดชื่อเจ้าไว้** ให้หน้าสมุดสาขาบอกว่าต้องปักเจ้าไหน */
       if (kind === "other") {
-        const cname = String(j.carrier || "").trim();
+        /* 🚚 ชื่อเจ้าขนส่งที่คนอ่านออก — ภูม 2026-12-12: *"ทำไมดึงชื่อขนส่งมาเป็นเลขอะ
+           แบบนี้ภูมิจะรู้ได้ไงว่าขนส่งที่ไหน"* (ช่อง fshipby ของ Pacred เก็บ **รหัส**)
+           ⇒ ใช้ชื่อที่ท่อส่งมาให้ (carrierName) · ท่อรุ่นเก่ายังไม่ส่ง = ถอยไปใช้รหัสเหมือนเดิม
+           🔑 ตัวตัดสินประเภท (carrierKindOf) ยังใช้ **รหัส** เหมือนเดิม — ห้ามเปลี่ยน
+              ไม่งั้น "เหมาๆ / ด่วน / เจ้าอื่น" แยกผิดทั้งระบบ */
+        const cname = String(j.carrierName || j.carrier || "").trim();
         skipped.otherByCarrier[cname] = (skipped.otherByCarrier[cname] || 0) + 1;
         const br = CB.branchFor(cBook, cname, cOrigin);
         if (!br) { skipped.other += 1; continue; }

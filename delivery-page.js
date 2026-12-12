@@ -127,6 +127,9 @@ function injectPlan(html) {
     districtBookBrowserSource(),   /* สมุดเขต */
     planBrowserSource(),           /* ตัวจัดรถ (ต้องมี 2 อันบนก่อนถึงจะจัดโซนตามเขตได้) */
     territoryBrowserSource(),      /* ดินแดนประจำของคนขับ */
+    /* 🔗 ที่อยู่เว็บ Pacred — ปุ่ม "ดูงานในระบบ Pacred" ของจุดที่ส่งแล้ว (ภูม 2026-12-12)
+       จอบอทมีได้แค่ปุ่มพาไป · สั่งงานจริงทำในระบบ Pacred เท่านั้น */
+    "<script>window.PACRED_BASE=" + JSON.stringify(String(process.env.PACRED_API_URL || "https://pacred.co.th").replace(/\/+$/, "")) + ";<\/script>",
   ].join("\n"));
   if (out === html) {
     throw new Error("delivery.html: หาเครื่องหมาย __PLAN_MODULE__ ไม่เจอ — ปุ่มจัดรถอัตโนมัติจะกดไม่ติด");

@@ -32,6 +32,8 @@ const STAFF_LINE_ID = "0921313786"; // LINE ID ของเจ้าหน้า
 // 🤖 ผู้ช่วยงาน Pacred (ภูม 2026-08-27) — ถามสถานะการอัพข้อมูลในระบบ Pacred ผ่าน API ลับ
 //    ตั้ง env เพิ่ม 2 ตัว:
 //      PACRED_API_URL    = https://pacred.co.th   (โดเมนเว็บ Pacred · ไม่ต้องมี / ท้าย)
+//      MAPBOX_TOKEN      = pk.xxx  (ไม่ใส่ก็ได้ — เส้นทางใช้ OSRM ฟรีเป็นหลักอยู่แล้ว
+//                           ใส่แล้วได้: ตัวสำรองตอน OSRM ล่ม + เวลาที่รวมรถติดจริง)
 //      PACRED_API_SECRET = <secret ตัวเดียวกับที่ตั้งใน Vercel ของ Pacred>
 // ============================================================
 const PACRED_API_URL    = (process.env.PACRED_API_URL || "").replace(/\/+$/, "");

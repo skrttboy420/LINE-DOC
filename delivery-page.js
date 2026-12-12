@@ -18,6 +18,7 @@ const path = require("node:path");
  *    🪤 แถบสลับแอปลิงก์ไป /delivery เปล่าๆ ⇒ ถ้าวันไหนเอาคุกกี้ออก แถบจะพาไปหน้ากรอกคีย์ */
 const { checkKey, cameWithKey, setSession, signInPage, activeKey } = require("./manager-auth");
 const { injectRail } = require("./app-rail");
+const ROUTE = require("./route-engine");
 
 /* ⚙️ รายการของหน้านี้ในแถบซ้าย — ภูม 2026-12-12:
    *"ให้เอาตั้งค่ามาไว้ sidebar ที่มีศูนย์จัดการ กับ วางแผนจัดส่งไง"*
@@ -234,6 +235,14 @@ function mountDelivery(app, delivery) {
   api("post", "/delivery/api/trip/update", async (req) => delivery.updateTrip(req.body.id, req.body));
   api("post", "/delivery/api/trip/delete", async (req) => delivery.deleteTrip(req.body.id));
   api("post", "/delivery/api/trip/stops", async (req) => ({ trip: await delivery.setStops(req.body.id, req.body.stops) }));
+
+  /* 🛣 เส้นทางตามถนนจริง (ภูม 2026-12-12) — OSRM ฟรีเป็นหลัก · Mapbox สำรอง/รถติด
+     🪤 ล้ม = ตอบ ok:false ไม่ใช่ 400 — จอจะได้วาดเส้นปะแบบเดิมต่อได้ ไม่ใช่ขึ้น error ทั้งแผง */
+  api("post", "/delivery/api/route", async (req) =>
+    ROUTE.routePath(req.body && req.body.points, {
+      token: process.env.MAPBOX_TOKEN || "",
+      traffic: !!(req.body && req.body.traffic),
+    }));
 
   /* งานพร้อมส่ง (จากท่อ pacred เดิม — แค่อ่าน) */
   api("get", "/delivery/api/jobs", async () => delivery.readyJobs());

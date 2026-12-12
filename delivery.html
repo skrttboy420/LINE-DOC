@@ -505,6 +505,8 @@
         <div class="load">
           <div class="estrow"><span class="lb" id="loadBoxes">0 กล่อง</span><span class="lbhint">น้ำหนัก/ปริมาตร รวมจากงานที่เลือกอัตโนมัติ</span></div>
           <div id="capInfo"></div>
+          <!-- 🛣 ระยะ+เวลาตามถนนจริง (ภูม 2026-12-12) -->
+          <div class="estrow" style="margin-top:2px"><span class="lbhint" id="roadInfo"></span></div>
         </div>
         <div class="foot" style="flex-direction:column;gap:7px">
           <!-- 🚚 จัดรถอัตโนมัติ — ภูม 2026-11-23: *"ระบบจับมอบหมายให้อัตโนมัติเลย แต่ไม่ได้กดส่งไปเลย"* -->
@@ -944,11 +946,40 @@
        ⇒ เรียงเฉพาะจุดที่มีหมุด แล้วเอาจุดไม่มีหมุดต่อท้ายตามลำดับที่กดเพิ่ม */
     route=PLAN.orderByNearest(route,origin);
   }
+  /* 🛣 เส้นทางตามถนนจริง — ภูม 2026-12-12:
+     *"ตอนนี้เส้นทางมันยังเป็นเส้นตรง เส้นปะอยู่ ถ้าให้ขึ้นแบบ gps ตามถนนจริงเลยได้หรือป่าว
+       จะได้คำนวณระยะเวลาในการเดินทางคร่าวๆได้ด้วย"*
+     🔑 วาดเส้นปะก่อนเสมอ (ได้เห็นทันที) แล้วค่อยทับด้วยเส้นถนนจริงเมื่อได้คำตอบ
+        ⇒ หาเส้นทางไม่ได้/ช้า = ยังเห็นเส้นปะแบบเดิม ไม่ใช่แผนที่ว่าง */
+  var roadLayer=null, roadSeq=0;
+  function clearRoad(){ if(roadLayer){map.removeLayer(roadLayer);roadLayer=null;} }
+
+  function drawRoad(){
+    var pts=[];
+    if(origin)pts.push({lat:origin.lat,lng:origin.lng});
+    route.forEach(function(s){ if(hasGeo(s))pts.push({lat:s.lat,lng:s.lng}); });
+    if(origin&&pts.length>1)pts.push({lat:origin.lat,lng:origin.lng});   /* วิ่งกลับโกดัง */
+    if(pts.length<2){ clearRoad(); $("roadInfo").textContent=""; return; }
+    var seq=++roadSeq;                 /* กดรัวๆ = เอาคำตอบของครั้งล่าสุดเท่านั้น */
+    $("roadInfo").textContent="กำลังหาเส้นทางจริง…";
+    api("/route",{points:pts}).then(function(r){
+      if(seq!==roadSeq)return;
+      if(!r||!r.ok){ $("roadInfo").textContent="หาเส้นทางจริงไม่ได้ — เส้นปะคือระยะตรง"; return; }
+      clearRoad();
+      roadLayer=L.polyline(r.line,{color:"#1d4ed8",weight:5,opacity:.8}).addTo(map);
+      roadLayer.bringToBack();
+      $("roadInfo").textContent="🛣 ตามถนนจริง "+r.distanceKm+" กม. · ~"+r.durationMin+" นาที"+
+        (r.cached?" (จำไว้)":"")+(r.via&&r.via.indexOf("traffic")>=0?" · รวมรถติด":"");
+    }).catch(function(){ if(seq===roadSeq)$("roadInfo").textContent=""; });
+  }
+
   function renderRoute(){
     routeLayers.forEach(function(l){map.removeLayer(l)}); routeLayers=[];
-    if(!route.length)return;
+    clearRoad();
+    if(!route.length){ if($("roadInfo"))$("roadInfo").textContent=""; return; }
     var line=[]; if(origin)line.push([origin.lat,origin.lng]); route.forEach(function(s){if(hasGeo(s))line.push([s.lat,s.lng])}); if(origin)line.push([origin.lat,origin.lng]);
     if(line.length>1){var pl=L.polyline(line,{color:"#0f766e",weight:4,opacity:.75,dashArray:"7,7"}).addTo(map);routeLayers.push(pl);}
+    drawRoad();
     route.forEach(function(s,i){
       if(!hasGeo(s))return;            /* ไม่มีหมุด = ไม่ปักลงแผนที่ (เลขจุดยังตรงกับรายการซ้ายมือ) */
       var m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:"",html:'<div class="stopnum">'+(i+1)+'</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:900}).bindPopup('<div class="pop"><b style="color:#0f766e">จุดที่ '+(i+1)+' · '+esc(s.pr||"")+'</b><div class="a">'+s.items.length+' แทรค · '+stopBoxes(s)+' กล่อง'+(s.address?'<br>'+esc(s.address):'')+'</div></div>');

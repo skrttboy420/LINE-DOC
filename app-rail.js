@@ -119,6 +119,34 @@ function railCss() {
     ".arail{width:" + W_SM + "px}.arail a{width:36px;height:36px}" +
     ".arail .arail-mark{width:30px;height:30px}}" +
 
+    /* ── ปุ่มพับแถบ (ภูม 2026-12-12: *"sidebar ทำให้มันพับหุบไปด้วยได้ไหม เพราะถ้าเปิดใน
+          มือถือมันจะกินพื้นที่หน้าจอ ทำให้ดูแมพยาก"*) ──
+       พับแล้ว = แถบหายไปเลย เหลือปุ่มกลมลอยมุมซ้ายบนไว้กดเปิดกลับ (ไม่ใช่ย่อเป็นไอคอน
+       เพราะบนมือถือ 46px ก็ยังกินพื้นที่แผนที่) · จำสถานะไว้ในเครื่อง */
+    ".arail .arail-x{position:absolute;top:13px;right:8px;width:28px;height:28px;border:0;padding:0;" +
+    "border-radius:8px;background:transparent;color:var(--muted,#6b7280);cursor:pointer;display:flex;" +
+    "align-items:center;justify-content:center;font:inherit}" +
+    ".arail .arail-x:hover{background:var(--bg,#f7f8fa);color:var(--ink,#1f2430)}" +
+    ".arail .arail-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;" +
+    "stroke-linecap:round;stroke-linejoin:round}" +
+    /* ปุ่มเปิดกลับ — ลอยอยู่นอกแถบ แต่ยังเป็นลูกของ .arail (ยามบังคับให้ทุกตัวเลือกขึ้นต้นด้วย .arail) */
+    /* 🪤 เคยวางไว้มุมซ้ายบน (top:8 left:8) — ไปทับหัวข้อของทั้ง 2 หน้าพอดี (เห็นตอนกดจริง)
+       ⇒ ย้ายมาเป็นลิ้นชักเล็กๆ ติดขอบซ้ายกลางจอ: ไม่ทับอะไร นิ้วโป้งเอื้อมถึงบนมือถือ */
+    ".arail .arail-open{position:fixed;top:50%;left:0;transform:translateY(-50%);width:26px;height:56px;" +
+    "border:1px solid var(--line,#eceef2);border-left:0;border-radius:0 10px 10px 0;" +
+    "background:var(--card,#fff);color:var(--red,#B30000);box-shadow:2px 0 10px rgba(0,0,0,.16);" +
+    "cursor:pointer;display:none;align-items:center;justify-content:center;z-index:" + (Z + 1) + ";" +
+    "padding:0;font:inherit}" +
+    ".arail .arail-open:hover{background:var(--red-soft,#fdecec);width:30px}" +
+    ".arail .arail-open svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;" +
+    "stroke-linecap:round;stroke-linejoin:round}" +
+    /* โหมดพับ — body คุมทั้งหน้า (ยามยอม selector ที่ขึ้นต้นด้วย body) */
+    "body.arail-off{padding-left:0}" +
+    "body.arail-off .nav{left:0 !important}" +
+    "body.arail-off .arail{width:0;border-right:0;overflow:visible;padding:0}" +
+    "body.arail-off .arail>*{display:none}" +
+    "body.arail-off .arail .arail-open{display:flex}" +
+
     /* พิมพ์กระดาษ (ศูนย์จัดการมีปุ่มบันทึกเป็นรูป/พิมพ์) — ไม่ต้องมีแถบติดไป */
     "@media print{.arail{display:none}body{padding-left:0}}" +
     "</style>"
@@ -133,7 +161,9 @@ function railHtml(currentId) {
     '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5 12 12m0 0 9-4.5M12 12v9"/>' +
     "</svg></span>" +
     '<span class="arail-bt"><span class="arail-b1">Pacred</span>' +
-    '<span class="arail-b2">ระบบจัดการขนส่ง</span></span></div>' +
+    '<span class="arail-b2">ระบบจัดการขนส่ง</span></span>' +
+    '<button type="button" class="arail-x" id="arailX" title="พับแถบเมนู" aria-label="พับแถบเมนู">' +
+    '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button></div>' +
     '<div class="arail-grp">แอป</div>';
   const items = APPS.map((a) => {
     const on = a.id === currentId ? ' class="on" aria-current="page"' : "";
@@ -143,7 +173,25 @@ function railHtml(currentId) {
       '<span class="arail-l">' + esc(a.label) + "</span></a>"
     );
   }).join("");
-  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + brand + items + "</nav>";
+  /* ปุ่มเปิดกลับ + ตัวจำสถานะ — ไม่มี framework ในหน้านี้ ใส่สคริปต์สั้นๆ ไปกับแถบเลย */
+  const openBtn =
+    '<button type="button" class="arail-open" id="arailOpen" title="เปิดแถบเมนู" aria-label="เปิดแถบเมนู">' +
+    '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>';
+  const js =
+    /* 🪤 เครื่องมือ/เทสบางตัวรันสคริปต์ในหน้าแบบไม่มี DOM — เช็คก่อน ไม่งั้นล้มทั้งก้อน */
+    "<script>(function(){if(typeof document==='undefined')return;var K='arail_off';" +
+    "function paint(off){document.body.classList.toggle('arail-off',off);}" +
+    "function set(off){try{localStorage.setItem(K,off?'1':'0')}catch(e){}paint(off);" +
+    /* 🪤 แผนที่ Leaflet ต้องรู้ว่ากรอบเปลี่ยนขนาด ไม่งั้นครึ่งจอเป็นสีเทา (เจอตอนย่อแผงซ้าย) */
+    "setTimeout(function(){window.dispatchEvent(new Event('resize'));" +
+    "if(window.DP_MAP&&window.DP_MAP.invalidateSize)window.DP_MAP.invalidateSize();},260);}" +
+    "function boot(){try{paint(localStorage.getItem(K)==='1')}catch(e){}" +
+    "var x=document.getElementById('arailX'),o=document.getElementById('arailOpen');" +
+    "if(x)x.addEventListener('click',function(){set(true)});" +
+    "if(o)o.addEventListener('click',function(){set(false)});}" +
+    "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();" +
+    "})();<\/script>";
+  return railCss() + '<nav class="arail" aria-label="สลับแอป">' + brand + items + openBtn + "</nav>" + js;
 }
 
 /**

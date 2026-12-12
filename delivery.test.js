@@ -429,6 +429,50 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
     assert.equal((await d.listTripPositions({ freshMin: 48 * 60 })).length, 1);
   });
 
+
+  // ── ⚙️ หน้าตั้งค่า (ภูม 2026-12-12: *"ทำหน้าตั้งค่าออกมาให้ดูดี จัดแจงให้ดูเป็นระเบียบ"*) ──
+
+  const readUi = () => fs.readFileSync(path.join(__dirname, "delivery.html"), "utf8");
+
+  await ok("แท็บตั้งค่ามีจริง · แท็บ \"รถ\" ถูกยุบเข้าไปแล้ว", async () => {
+    const html = readUi();
+    assert.ok(/data-v="set"/.test(html), "ต้องมีแท็บตั้งค่า");
+    assert.ok(/id="view-set"/.test(html), "ต้องมีหน้าของแท็บตั้งค่า");
+    assert.ok(!/data-v="truck"/.test(html), "แท็บรถต้องถูกยุบเข้าตั้งค่าแล้ว");
+    assert.ok(!/id="view-truck"/.test(html), "หน้าแท็บรถเดิมต้องไม่เหลือค้าง");
+  });
+
+  await ok("🪤 ของที่ย้ายมาต้องอยู่ **ในหน้าตั้งค่า** จริง ไม่ใช่แค่ยังอยู่ในไฟล์", async () => {
+    const html = readUi();
+    const i = html.indexOf('id="view-set"');
+    assert.ok(i > 0, "หาหน้าตั้งค่าไม่เจอ");
+    const body = html.slice(i);
+    for (const id of ["maxStops", "maxHours", "maxHops", "hopKm", "nearKm", "planKmh", "tkName", "tkAdd", "truckList"]) {
+      assert.ok(body.includes('id="' + id + '"'), id + " ต้องอยู่ในหน้าตั้งค่า");
+    }
+  });
+
+  await ok("สวิตช์ในหน้าตั้งค่าครบ 3 ตัว และกดได้จริง", async () => {
+    const html = readUi();
+    for (const id of ["setPins", "setZone", "setZoneLab"]) {
+      assert.ok(html.includes('id="' + id + '"'), "ต้องมีสวิตช์ " + id);
+      assert.ok(new RegExp('\\$\\("' + id + '"\\)\\.addEventListener').test(html), id + " ต้องผูกปุ่มไว้");
+    }
+  });
+
+  await ok("🪤 ย้ายที่อยู่แล้ว id ต้องไม่เปลี่ยน (ตัวคิดอ่านจาก id เดิม)", async () => {
+    const html = readUi();
+    assert.ok(/\$\("maxStops"\)\.value/.test(html), "planCaps ต้องยังอ่าน maxStops ได้");
+    assert.ok(/id="knobJump"/.test(html), "แท็บเที่ยวส่งต้องมีทางลัดไปตั้งค่า");
+    assert.ok(/function goTab\(/.test(html), "ต้องมีตัวสลับแท็บที่สั่งจากที่อื่นได้");
+  });
+
+  await ok("ปิดชื่อเขตแล้วหมุดยังกดได้ (โหมดจุด) · โทนแดงตามที่ภูมขอ", async () => {
+    const html = readUi();
+    assert.ok(/zoneLabOn/.test(html), "ต้องมีสวิตช์เปิด/ปิดชื่อเขต");
+    assert.ok(/\.zlab\.dot\{/.test(html), "ปิดชื่อแล้วต้องเหลือจุดให้กด");
+    assert.ok(/\.zlab\{[^}]*color:#c2415c/.test(html), "ป้ายเขตต้องเป็นโทนแดง/ชมพู");
+  });
   console.log("\n✅ delivery: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

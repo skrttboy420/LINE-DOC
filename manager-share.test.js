@@ -196,7 +196,11 @@ async function serve(manager) {
       /* รันสคริปต์ที่ฝังเช็คลิสต์มา ในกล่องปลอดภัย แล้วดูว่าได้ของครบ */
       const sandbox = { window: {} };
       vm.createContext(sandbox);
-      new vm.Script(inline[0]).runInContext(sandbox);
+      /* 🪤 เดิมเจาะจง inline[0] — พอแถบสลับแอปเริ่มฝังสคริปต์ของตัวเองมาก่อน (12/12)
+         ก้อนแรกก็ไม่ใช่เช็คลิสต์อีกต่อไป ⇒ หาก้อนที่ยิง MGR_CHK ออกมาจริง */
+      const chkSrc = inline.find((src) => src.includes("MGR_CHK"));
+      assert.ok(chkSrc, "ไม่เจอสคริปต์เช็คลิสต์ในหน้า");
+      new vm.Script(chkSrc).runInContext(sandbox);
       assert.ok(sandbox.window.MGR_CHK, "สคริปต์ไม่ได้ยิง window.MGR_CHK ออกมา");
       assert.equal(sandbox.window.MGR_CHK.CHECKLIST.length, CHECKLIST.length);
       assert.equal(sandbox.window.MGR_CHK.itemState("shelf", {}, { shelf: "x" }), "issue");

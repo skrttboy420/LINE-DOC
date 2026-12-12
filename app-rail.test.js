@@ -49,7 +49,16 @@ it("ตัวเลือก CSS นอกวง arail มีแค่ body ก�
     .split("}")
     .map((b) => b.split("{")[0].trim())
     .filter(Boolean);
-  const outside = sels.filter((sl) => !/(^|[\s,])\.arail/.test(sl) && sl !== "body" && sl !== ".nav");
+  /* ยอมได้ 3 แบบ (ที่เหลือ = ไปชนสไตล์เดิมของหน้าที่ฝังแถบ):
+       1. มี .arail อยู่ในตัวเลือก (วงของแถบเอง)
+       2. body / .nav เปล่าๆ — 2 ตัวที่จงใจเยื้องให้พ้นแถบ
+       3. body.arail-xxx … — โหมดของแถบเอง (เช่นพับแถบ) ที่ต้องคุมทั้งหน้า
+          คลาสนี้แถบเป็นคนตั้ง ไม่มีหน้าไหนใช้ ⇒ ชนไม่ได้ · ส่วนที่ตามหลังต้องเป็น .nav หรือ .arail เท่านั้น */
+  const okSel = (sl) =>
+    /(^|[\s,])\.arail/.test(sl) ||
+    sl === "body" || sl === ".nav" ||
+    /^body\.arail-[\w-]+( +(\.nav|\.arail[\w-]*))?$/.test(sl);
+  const outside = sels.filter((sl) => !okSel(sl));
   assert.deepEqual(outside, [], "ตัวเลือกนอกวง arail จะไปชนสไตล์เดิมของหน้า: " + outside.join(" · "));
 });
 
@@ -78,6 +87,36 @@ it("ฝังแล้วเครื่องหมายหายไป ไม
   const out = rail.injectRail("<body>" + rail.MARK + "</body>", "manager", "ไฟล์ทดสอบ");
   assert.ok(!out.includes(rail.MARK));
   assert.ok(out.includes('class="arail"'));
+});
+
+// ── พับแถบ (ภูม 2026-12-12: *"sidebar ทำให้มันพับหุบไปด้วยได้ไหม ... ถ้าเปิดในมือถือมันจะกินพื้นที่"*) ──
+
+it("มีทั้งปุ่มพับและปุ่มเปิดกลับ (ไม่งั้นพับแล้วเปิดคืนไม่ได้)", () => {
+  const html = rail.railHtml("delivery");
+  assert.ok(/id="arailX"/.test(html), "ต้องมีปุ่มพับบนหัวแถบ");
+  assert.ok(/id="arailOpen"/.test(html), "ต้องมีปุ่มเปิดกลับ ไม่งั้นพับแล้วติดเลย");
+  assert.ok(/arail-open/.test(html), "ปุ่มเปิดกลับต้องมีคลาสของตัวเอง");
+});
+
+it("โหมดพับซ่อนทั้งแถบ แต่ยังปล่อยปุ่มเปิดกลับไว้", () => {
+  const css = rail.railHtml("delivery").match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.ok(/body\.arail-off\s*\{[^}]*padding-left:0/.test(css), "พับแล้วหน้าต้องเลื่อนมาชิดซ้าย");
+  assert.ok(/body\.arail-off \.arail\s*\{[^}]*width:0/.test(css), "พับแล้วแถบต้องกว้าง 0");
+  assert.ok(/body\.arail-off \.arail>\*\s*\{[^}]*display:none/.test(css), "พับแล้วต้องซ่อนเนื้อในแถบ");
+  assert.ok(/body\.arail-off \.arail \.arail-open\s*\{[^}]*display:flex/.test(css), "ปุ่มเปิดกลับต้องโผล่ตอนพับ");
+});
+
+it("🪤 ปุ่มเปิดกลับต้องไม่ไปจอดมุมซ้ายบน (ทับหัวข้อของหน้า — เจอตอนกดจริง)", () => {
+  const css = rail.railHtml("delivery").match(/<style>([\s\S]*?)<\/style>/)[1];
+  const blk = css.match(/\.arail \.arail-open\{([^}]*)\}/);
+  assert.ok(blk, "หาบล็อกปุ่มเปิดกลับไม่เจอ");
+  assert.ok(!/top:\s*([0-9]|1[0-5])px/.test(blk[1]), "ชิดบนเกินไป = ทับหัวข้อ/ปุ่มเมนูของหน้า");
+});
+
+it("จำสถานะพับไว้ในเครื่อง (รีหน้าแล้วไม่เด้งกลับ)", () => {
+  const html = rail.railHtml("delivery");
+  assert.ok(/localStorage/.test(html), "ต้องจำสถานะพับไว้");
+  assert.ok(/arail_off/.test(html), "คีย์ที่จำต้องเป็นของแถบเอง ไม่ไปชนคีย์ของหน้า");
 });
 
 console.log("📄 หน้าเว็บจริง");

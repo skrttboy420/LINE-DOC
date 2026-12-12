@@ -254,15 +254,54 @@
   .zonesw.on .sw{background:var(--red,#b30000)}
   .zonesw.on .sw::after{transform:translateX(13px)}
   .zonesw .n{color:var(--muted);font-weight:600}
-  /* ป้ายชื่อเขตบนแผนที่ — เขตที่มีงานวันนั้นเป็นสีแบรนด์ ที่เหลือเทาจาง */
+  /* 📍 หมุด/ป้ายเขตบนแผนที่ — ภูม 2026-12-12: *"หมุดเขตทำเป็นหมุดสีชมพู หรือ แดงไปได้ไหม"*
+     ⇒ โทนแดงทั้งชุด · เขตที่มีงานวันนั้นเข้มกว่า · ปิดชื่อได้ในหน้าตั้งค่าเหลือแค่จุด */
   .zlab{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;cursor:pointer;
-    background:rgba(255,255,255,.9);border:1px solid #d3d9e3;border-radius:7px;padding:1px 6px;
-    font-size:10.5px;font-weight:800;color:#5a6479;line-height:1.5;transition:.12s}
-  .zlab:hover{border-color:#9aa4b8;color:#1b2335;background:#fff}
+    background:rgba(255,241,243,.94);border:1px solid #f0b8c2;border-radius:7px;padding:1px 6px;
+    font-size:10.5px;font-weight:800;color:#c2415c;line-height:1.5;transition:.12s}
+  .zlab:hover{border-color:#b30000;color:#b30000;background:#fff}
+  /* โหมดปิดชื่อ = จุดกลมแดงเล็กๆ ยังกดได้เหมือนเดิม */
+  .zlab.dot{padding:0;width:11px;height:11px;border-radius:50%;background:#e06c84;border-color:#c2415c;
+    overflow:hidden;text-indent:-99px}
+  .zlab.dot.has{background:#b30000;border-color:#8a0000;width:13px;height:13px}
+  .zlab.dot i{display:none}
   .zlab.has{background:#fff2f2;border-color:#f0bcbc;color:#b30000}
   .zlab.pick{background:#b30000;border-color:#b30000;color:#fff}
   .zlab i{font-style:normal;margin-left:4px;padding:0 4px;border-radius:5px;background:#b30000;color:#fff;font-size:9.5px}
   .zlab.pick i{background:#fff;color:#b30000}
+  /* ⚙️ หน้าตั้งค่า — การ์ดเรียงลงมา หัวการ์ดมีไอคอน (ภูม 2026-12-12 "จัดแจงให้ดูเป็นระเบียบ") */
+  .setwrap{display:flex;flex-direction:column;gap:10px;padding:11px 12px 16px}
+  .setcard{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  .seth{display:flex;align-items:center;gap:7px;padding:9px 12px;font-size:12px;font-weight:800;
+    color:var(--ink);background:linear-gradient(180deg,#fafbfc,#f4f6f8);border-bottom:1px solid var(--line)}
+  .seth .i{width:15px;height:15px;flex:0 0 auto;fill:none;stroke:var(--red);stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .sethint{padding:8px 12px 0;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .setrow{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;user-select:none;
+    border-top:1px solid var(--line)}
+  .setrow:first-of-type{border-top:0}
+  .setrow:hover{background:var(--bg)}
+  .setlb{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.35}
+  .setlb small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);margin-top:1px}
+  .setrow .sw{width:34px;height:20px;border-radius:10px;background:#cbd2dc;position:relative;
+    transition:.18s;flex:0 0 auto}
+  .setrow .sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
+    background:#fff;transition:.18s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .setrow.on .sw{background:var(--red)}
+  .setrow.on .sw::after{transform:translateX(14px)}
+  .setcard .knob{padding:8px 12px;border-top:1px solid var(--line)}
+  .setcard .knob:first-of-type{border-top:0}
+  .setcard .addtk{padding:11px 12px;border:0}
+  .setcard .list{padding:0 12px 11px}
+  /* ทางลัดจากแท็บเที่ยวส่ง → ตั้งค่า */
+  .knobjump{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;cursor:pointer;
+    border:1px dashed var(--line);border-radius:9px;background:transparent;font:inherit;
+    font-size:11.5px;font-weight:700;color:var(--muted);text-align:left}
+  .knobjump:hover{border-color:var(--red);color:var(--red);border-style:solid}
+  .knobjump .i{width:13px;height:13px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .knobjump .sum{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
   .zpop b{font-size:13px}
   .zpop .near{margin-top:5px;font-size:11.5px;color:var(--muted);line-height:1.65}
   .zpop .near s{text-decoration:none;color:#0f766e;font-weight:700;cursor:pointer}
@@ -394,11 +433,13 @@
       <div class="tabs">
         <button class="tab on" data-v="cust">🗺 ลูกค้า</button>
         <button class="tab" data-v="trip">🚚 เที่ยวส่ง</button>
-        <button class="tab" data-v="truck">🚛 รถ</button>
         <!-- 📦 ภูม 2026-12-11: *"สร้างอีกแทปข้างแทป รถ เป็นงานขนส่งไปเลยดีไหม"* -->
         <button class="tab" data-v="carrier">📦 ขนส่ง</button>
         <!-- 📋 ภูม 2026-11-25: *"ดึงงานจากหน้า /admin/drivers นี้มาแสดงด้วย อย่างวันนี้มีงานที่มอบหมายไปแล้วด้วยนะ"* -->
         <button class="tab" data-v="runs">📋 มอบหมายแล้ว</button>
+        <!-- ⚙️ ภูม 2026-12-12: *"อยากให้เพิ่มหัวข้อ ตั้งค่า มาด้วย ... ทำหน้าตั้งค่าออกมาให้ดูดี จัดแจงให้ดูเป็นระเบียบ"*
+             — รวมของที่ตั้งครั้งเดียวแล้วใช้ยาว (แผนที่ · วิธีจัดรถ · รถ) ไว้ที่เดียว -->
+        <button class="tab" data-v="set">⚙️ ตั้งค่า</button>
       </div>
 
       <!-- ลูกค้า -->
@@ -439,40 +480,18 @@
         <div class="foot" style="flex-direction:column;gap:7px">
           <!-- 🚚 จัดรถอัตโนมัติ — ภูม 2026-11-23: *"ระบบจับมอบหมายให้อัตโนมัติเลย แต่ไม่ได้กดส่งไปเลย"* -->
           <button class="btn btn-ghost sm full" id="autoPlan"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M8 9V5h8v4"/></svg>จัดรถอัตโนมัติ (ทุกงานที่ยังไม่เข้าเที่ยว)</button>
-          <!-- ⚙️ ทุกช่องมีค่าตั้งต้นอยู่แล้ว — กดปุ่มข้างบนได้เลยโดยไม่ต้องแตะอะไรตรงนี้ -->
-          <div class="knobhd closed" id="knobHd"><svg class="i" viewBox="0 0 24 24" style="font-size:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span class="t">ปรับวิธีจัดรถ</span><span class="sum" id="knobSum"></span><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
-          <div class="knobbox closed" id="knobBox">
-          <div class="knob">จุดต่อเที่ยวไม่เกิน <input id="maxStops" type="number" min="1" max="60" step="1" value="12">
-            <span>จุด · น้ำหนัก/ปริมาตรยึดพิกัดรถที่เลือก</span></div>
-          <!-- 🗺 ภูม 2026-12-11: *"ถ้าเขตไหนมันอยู่ติดกัน … ก็จัดให้ไปเส้นทางเดียวกันได้เลย"*
-               รอบ 2: *"ดูเขตในแมพว่ามีเขตไหนในกรุงเทพที่อยุ่โซนนอกติดกัน ก็พ่วงไปได้ … อย่าใช้แค่วิธีเดียว"*
-               ⇒ ระบบดู **ขอบเขตจริงบนแมพ** เป็นหลัก · 2 ช่องนี้คือตัวผ่อน/บีบ -->
-          <div class="knob">พ่วงเขตที่ห่างกันได้ไม่เกิน <input id="maxHops" type="number" min="1" max="4" step="1" value="2">
-            <span>ต่อ · 1 = ต้องขอบชนกันเท่านั้น · 2 = ข้ามได้ 1 เขต</span></div>
-          <div class="knob">แต่ต้องไม่ไกลเกิน <input id="hopKm" type="number" min="5" max="60" step="1" value="20">
-            <span>กม. · ขอบชนกันอยู่แล้วผ่อนให้ถึง 25 กม.</span></div>
-          <div class="knob">ที่อยู่ไม่มีชื่อเขต = ใกล้กันไม่เกิน <input id="nearKm" type="number" min="2" max="60" step="1" value="12">
-            <span>กม. · ใช้เฉพาะงานที่ระบบดูไม่ออกว่าอยู่เขตไหน</span></div>
-          <!-- ⏱ ภูม 2026-11-24: *"คิดว่าคนขับไม่วิ่งแทบทั้งวันเลยหรอ ไหนจะรถติดอีก"* -->
-          <div class="knob">คนขับวิ่งไม่เกิน <input id="maxHours" type="number" min="1" max="14" step="0.5" value="8">
-            <span>ชม./เที่ยว · ที่ <input id="planKmh" type="number" min="5" max="90" step="5" value="25" style="width:52px"> กม./ชม. (รถติดปรับลง)</span></div>
-          </div>
+          <!-- ⚙️ ของเดิมอยู่ตรงนี้ ย้ายไปแท็บ "ตั้งค่า" แล้ว (ภูม 2026-12-12) — เหลือทางลัด + สรุปค่าที่ใช้อยู่ -->
+          <button type="button" class="knobjump" id="knobJump" title="เปิดแท็บตั้งค่าเพื่อปรับ">
+            <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+            <span class="sum" id="knobSum"></span>
+            <svg class="i cv" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
           <div style="display:flex;gap:8px;width:100%">
             <button class="btn btn-line sm full" id="autoRoute"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>จัดเส้นทาง</button>
             <button class="btn btn-teal sm full" id="saveTrip"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>บันทึก</button>
           </div>
           <button class="btn btn-line sm full" id="driverLink"><svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>ลิงก์ให้คนขับเปิดในมือถือ</button>
         </div>
-      </div>
-
-      <!-- รถ -->
-      <div class="view" id="view-truck">
-        <div class="addtk">
-          <div class="h" style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px">เพิ่มรถใหม่</div>
-          <div class="row"><input id="tkName" placeholder="ชื่อ/ทะเบียน เช่น กระบะ 1"><button id="tkAdd"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-          <div class="hint" style="margin-top:7px">ใส่ชื่อแล้วกด + · ประเภท/พิกัด/คนขับ กดแก้ในการ์ดรถได้</div>
-        </div>
-        <div class="list" id="truckList"><div class="empty">ยังไม่มีรถ — เพิ่มด้านบน</div></div>
       </div>
 
       <!-- 📦 สมุดสาขาขนส่ง — ปักหมุดสาขาแล้ว งานขนส่งเข้าแผนได้เหมือนงานเหมาๆ -->
@@ -495,6 +514,50 @@
         <div class="sub2">รอบที่มอบให้คนขับ <span id="runN"></span></div>
         <div class="scroll"><div id="runs"><div class="empty">กด “ดึงใหม่” เพื่อดูรอบของวันนี้</div></div></div>
         <div class="load"><div class="estrow"><span class="lbhint">ดูอย่างเดียว · สั่งงานจริงทำในระบบ Pacred</span></div></div>
+      </div>
+
+      <!-- ⚙️ ตั้งค่า — แยกเป็นการ์ดตามเรื่อง อ่านไล่ลงมาได้เลย -->
+      <div class="view" id="view-set">
+        <div class="scroll setwrap">
+
+          <div class="setcard">
+            <div class="seth"><svg class="i" viewBox="0 0 24 24"><path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</div>
+            <div class="setrow" id="setPins"><span class="setlb">หมุดลูกค้าทั้งหมด<small>ปิด = เห็นเฉพาะงานที่ต้องส่ง</small></span><span class="sw"></span></div>
+            <div class="setrow" id="setZone"><span class="setlb">ชั้นเขต<small>หมุดเขต + กดแล้วขึ้นเส้นปะรอบเขตนั้น</small></span><span class="sw"></span></div>
+            <div class="setrow" id="setZoneLab"><span class="setlb">ชื่อเขตบนแผนที่<small>ปิดไว้ถ้าชื่อบังงานจนดูยาก — หมุดเขตยังอยู่</small></span><span class="sw"></span></div>
+          </div>
+
+          <div class="setcard">
+            <div class="seth"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M8 9V5h8v4"/></svg>วิธีจัดรถอัตโนมัติ</div>
+            <div class="sethint">ทุกช่องมีค่าตั้งต้นอยู่แล้ว — ไม่แตะก็กดจัดรถได้เลย</div>
+            <div class="knob">จุดต่อเที่ยวไม่เกิน <input id="maxStops" type="number" min="1" max="60" step="1" value="12">
+              <span>จุด · น้ำหนัก/ปริมาตรยึดพิกัดรถที่เลือก</span></div>
+            <!-- 🗺 ภูม 2026-12-11: *"ถ้าเขตไหนมันอยู่ติดกัน … ก็จัดให้ไปเส้นทางเดียวกันได้เลย"*
+                 รอบ 2: *"ดูเขตในแมพว่ามีเขตไหนในกรุงเทพที่อยุ่โซนนอกติดกัน ก็พ่วงไปได้ … อย่าใช้แค่วิธีเดียว"*
+                 ⇒ ระบบดู **ขอบเขตจริงบนแมพ** เป็นหลัก · 2 ช่องนี้คือตัวผ่อน/บีบ -->
+            <div class="knob">พ่วงเขตที่ห่างกันได้ไม่เกิน <input id="maxHops" type="number" min="1" max="4" step="1" value="2">
+              <span>ต่อ · 1 = ต้องขอบชนกันเท่านั้น · 2 = ข้ามได้ 1 เขต</span></div>
+            <div class="knob">แต่ต้องไม่ไกลเกิน <input id="hopKm" type="number" min="5" max="60" step="1" value="20">
+              <span>กม. · ขอบชนกันอยู่แล้วผ่อนให้ถึง 25 กม.</span></div>
+            <div class="knob">ที่อยู่ไม่มีชื่อเขต = ใกล้กันไม่เกิน <input id="nearKm" type="number" min="2" max="60" step="1" value="12">
+              <span>กม. · ใช้เฉพาะงานที่ระบบดูไม่ออกว่าอยู่เขตไหน</span></div>
+            <!-- ⏱ ภูม 2026-11-24: *"คิดว่าคนขับไม่วิ่งแทบทั้งวันเลยหรอ ไหนจะรถติดอีก"* -->
+            <div class="knob">คนขับวิ่งไม่เกิน <input id="maxHours" type="number" min="1" max="14" step="0.5" value="8">
+              <span>ชม./เที่ยว · ที่ <input id="planKmh" type="number" min="5" max="90" step="5" value="25" style="width:52px"> กม./ชม. (รถติดปรับลง)</span></div>
+
+          </div>
+
+          <div class="setcard">
+            <div class="seth"><svg class="i" viewBox="0 0 24 24"><path d="M3 17h2l1.5-5h11L19 17h2"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg>รถของเรา</div>
+                    <div class="addtk">
+            <div class="h" style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px">เพิ่มรถใหม่</div>
+            <div class="row"><input id="tkName" placeholder="ชื่อ/ทะเบียน เช่น กระบะ 1"><button id="tkAdd"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+            <div class="hint" style="margin-top:7px">ใส่ชื่อแล้วกด + · ประเภท/พิกัด/คนขับ กดแก้ในการ์ดรถได้</div>
+                    </div>
+                    <div class="list" id="truckList"><div class="empty">ยังไม่มีรถ — เพิ่มด้านบน</div></div>
+          </div>
+
+        </div>
       </div>
     </div>
     <div id="map"></div>
@@ -910,25 +973,17 @@
     $(p[0]).addEventListener("change",function(){ try{localStorage.setItem(p[1],this.value)}catch(e){} });
   });
 
-  /* ⚙️ กล่อง "ปรับวิธีจัดรถ" — ภูม 2026-12-11: *"จำเป็นหรอที่ต้องกรอกๆเนี่ย"*
-     ⇒ ไม่จำเป็นเลย ทุกช่องมีค่าตั้งต้น · พับเก็บไว้ ตั้งต้นปิด แล้วสรุปค่าที่ใช้อยู่ให้อ่านบนหัว */
-  (function(){
-    var hd=$("knobHd"), bx=$("knobBox"), closed=true;
-    try{ closed = localStorage.getItem("dp_knobs_closed")!=="0"; }catch(e){}
-    function sum(){
-      $("knobSum").textContent = " · "+$("maxStops").value+" จุด/เที่ยว · ไม่เกิน "+$("maxHours").value+" ชม. · พ่วงได้ "+$("maxHops").value+" เขต";
-    }
-    function paint(){ hd.classList.toggle("closed",closed); bx.classList.toggle("closed",closed); sum(); }
-    hd.addEventListener("click",function(){
-      closed=!closed;
-      try{localStorage.setItem("dp_knobs_closed",closed?"1":"0")}catch(e){}
-      paint();
-    });
-    ["maxStops","maxHours","maxHops","hopKm","nearKm","planKmh"].forEach(function(id){
-      $(id).addEventListener("change",sum);
-    });
-    paint();
-  })();
+  /* ⚙️ ค่าที่ใช้จัดรถย้ายไปแท็บ "ตั้งค่า" แล้ว (ภูม 2026-12-12) — ตรงนี้เหลือบรรทัดสรุป + ทางลัด
+     ทุกช่องยัง id เดิม ⇒ ตัวคิด (planCaps) อ่านเหมือนเดิมทุกตัว ไม่ต้องแก้ */
+  function knobSum(){
+    var el=$("knobSum"); if(!el) return;
+    el.textContent = $("maxStops").value+" จุด/เที่ยว · ไม่เกิน "+$("maxHours").value+" ชม. · พ่วงได้ "+$("maxHops").value+" เขต";
+  }
+  ["maxStops","maxHours","maxHops","hopKm","nearKm","planKmh"].forEach(function(id){
+    var el=$(id); if(el) el.addEventListener("change",knobSum);
+  });
+  $("knobJump").addEventListener("click",function(){ goTab("set"); });
+  knobSum();
 
   /** พิกัดที่ใช้ตัดเที่ยว — รถที่เลือกไว้ชนะ · ไม่เลือกรถ = ตัวคิดใช้พิกัดคันใหญ่สุด */
   function planCaps(){
@@ -1165,16 +1220,19 @@
   });
 
   // ---- tabs ----
+  /* สลับแท็บ — แยกเป็นฟังก์ชันเพราะปุ่มทางลัด (knobJump) ต้องสั่งได้ด้วย */
+  function goTab(v){
+    var btn=document.querySelector('.tab[data-v="'+v+'"]'); if(!btn) return;
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")}); btn.classList.add("on");
+    document.querySelectorAll(".view").forEach(function(x){x.classList.remove("on")}); $("view-"+v).classList.add("on");
+    if(v==="trip"&&!jobs.length&&!route.length)loadJobs();
+    if(v==="runs"&&!$("runs").querySelector(".runcard"))loadRuns();
+    if(v==="carrier"&&!cRows.length)loadCarriers();
+    if(v!=="runs")clearRunPins();   /* ออกจากแท็บ = เก็บหมุดของรอบ ไม่ให้ค้างทับงานอื่น */
+    setTimeout(function(){map.invalidateSize()},60);
+  }
   document.querySelectorAll(".tab").forEach(function(b){
-    b.addEventListener("click",function(){
-      document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")}); b.classList.add("on");
-      document.querySelectorAll(".view").forEach(function(v){v.classList.remove("on")}); $("view-"+b.dataset.v).classList.add("on");
-      if(b.dataset.v==="trip"&&!jobs.length&&!route.length)loadJobs();
-      if(b.dataset.v==="runs"&&!$("runs").querySelector(".runcard"))loadRuns();
-      if(b.dataset.v==="carrier"&&!cRows.length)loadCarriers();
-      if(b.dataset.v!=="runs")clearRunPins();   /* ออกจากแท็บ = เก็บหมุดของรอบ ไม่ให้ค้างทับงานอื่น */
-      setTimeout(function(){map.invalidateSize()},60);
-    });
+    b.addEventListener("click",function(){ goTab(b.dataset.v); });
   });
 
   // ---- panel (mobile) ----
@@ -1185,6 +1243,7 @@
     pinsAll=!pinsAll;
     try{localStorage.setItem("dp_pins_all",pinsAll?"1":"0")}catch(e){}
     renderPins();
+    if(typeof paintSetSwitches==="function") paintSetSwitches();
   });
 
   /* ── 🗺 ชั้นเขต (ภูม 2026-12-11 รอบ 2) ─────────────────────────────────
@@ -1196,7 +1255,11 @@
      🪤 เส้นขอบ 270 KB โหลดทีหลัง (ตอนกดครั้งแรก) ไม่ถ่วงตอนเปิดหน้า
      🪤 ป้ายเขตซ่อนตอนซูมออกไกล — 249 ป้ายพร้อมกันอ่านไม่ออก */
   var zoneOn=false, zoneShapes=null, zoneLabels=[], zoneDraw=[], zonePick="", zoneBusy=false;
+  /* 🏷 ภูม 2026-12-12: *"ทำให้มีปุ่มสวิตเปิดชื่อเขตก็ได้ ตอนนี้มันกลายเป็นชื่อเขตบังไปหมดเลย"*
+     ปิดชื่อ = เหลือจุดกลมแดง (ยังกดดูเส้นขอบได้) · ตั้งต้นเปิด เพราะคนที่ยังไม่ชินต้องเห็นชื่อก่อน */
+  var zoneLabOn=true;
   try{ zoneOn = localStorage.getItem("dp_zone_on")==="1"; }catch(e){}
+  try{ zoneLabOn = localStorage.getItem("dp_zone_lab")!=="0"; }catch(e){}
   var ZOOM_MIN=10;   /* ซูมต่ำกว่านี้ = ซ่อนป้าย */
 
   function zoneRows(){ return (window.DP_NEAR&&window.DP_NEAR["เขต"])||{}; }
@@ -1227,11 +1290,12 @@
     var rows=zoneRows(), ids=Object.keys(rows);
     if(!ids.length){ $("zoneswN").textContent="· ยังไม่มีสมุดเขต"; return; }
     var cnt=zoneJobCount(), hasN=0;
-    if(map.getZoom()<ZOOM_MIN){ $("zoneswN").textContent="· ซูมเข้าเพื่อดูชื่อเขต"; return; }
+    /* ซูมออกมากๆ ชื่อจะทับกันจนอ่านไม่ออก ⇒ ซ่อนชื่อ — แต่โหมด "จุด" เล็กพอที่จะโชว์ได้ตลอด */
+    if(zoneLabOn && map.getZoom()<ZOOM_MIN){ $("zoneswN").textContent="· ซูมเข้าเพื่อดูชื่อเขต"; return; }
     ids.forEach(function(id){
       var d=rows[id], n=cnt[d["ชื่อ"]]||0;
       if(n) hasN++;
-      var cls="zlab"+(n?" has":"")+(id===zonePick?" pick":"");
+      var cls="zlab"+(zoneLabOn?"":" dot")+(n?" has":"")+(id===zonePick?" pick":"");
       var m=L.marker([d.lat,d.lng],{
         icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],
           html:'<div class="'+cls+'">'+esc(d["ชื่อ"])+(n?'<i>'+n+'</i>':'')+'</div>'}),
@@ -1294,10 +1358,34 @@
     },30);
   }
 
-  $("zonesw").addEventListener("click",function(){
-    zoneOn=!zoneOn;
+  function setZoneOn(v){
+    zoneOn=v;
     try{localStorage.setItem("dp_zone_on",zoneOn?"1":"0")}catch(e){}
-    renderZones();
+    renderZones(); paintSetSwitches();
+  }
+  $("zonesw").addEventListener("click",function(){ setZoneOn(!zoneOn); });
+
+  /* ⚙️ สวิตช์ชุดเดียวกันในหน้าตั้งค่า — กดที่ไหนก็เป็นค่าเดียวกัน (ไม่มีสถานะซ้อน) */
+  function paintSetSwitches(){
+    var a=$("setPins"), z=$("setZone"), l=$("setZoneLab");
+    if(a) a.classList.toggle("on",pinsAll);
+    if(z) z.classList.toggle("on",zoneOn);
+    if(l){ l.classList.toggle("on",zoneLabOn); l.style.opacity = zoneOn ? "" : ".45"; }
+  }
+  $("setPins").addEventListener("click",function(){
+    pinsAll=!pinsAll;
+    try{localStorage.setItem("dp_pins_all",pinsAll?"1":"0")}catch(e){}
+    renderPins(); paintSetSwitches();
+  });
+  $("setZone").addEventListener("click",function(){ setZoneOn(!zoneOn); });
+  /* 🪤 วาดทันทีตอนผูกปุ่ม — ไม่รอ bootstrap เพราะถ้าโหลดข้อมูลล้ม สวิตช์จะค้างเป็นปิดทั้งชุด
+     ทั้งที่ค่าที่จำไว้เปิดอยู่ (เจอตอนกดจริงบนเซิร์ฟเวอร์ทดสอบที่ไม่มีข้อมูล) */
+  paintSetSwitches();
+  $("setZoneLab").addEventListener("click",function(){
+    if(!zoneOn){ toast("เปิดชั้นเขตก่อน"); return; }   /* ปิดชั้นเขตอยู่ = ไม่มีอะไรให้ซ่อนชื่อ */
+    zoneLabOn=!zoneLabOn;
+    try{localStorage.setItem("dp_zone_lab",zoneLabOn?"1":"0")}catch(e){}
+    renderZones(); paintSetSwitches();
   });
   map.on("zoomend",function(){ if(zoneOn) renderZones(); });
   /* ▾ พับ/กาง "เส้นทางเที่ยวนี้" — จำสถานะไว้ */
@@ -1529,6 +1617,7 @@
     setSync("พร้อมใช้",SYNC_OK);
     renderPins(); drawOrigin(); fitAll(); buildTripSel(); buildTruckSel(); renderTrucks(); renderStops(); renderJobs();
     renderZones();   /* 🗺 ชั้นเขต — จำสถานะเปิด/ปิดไว้ในเครื่อง */
+    paintSetSwitches();
     setTimeout(function(){map.invalidateSize()},200);
   }).catch(function(e){setSync("เชื่อมไม่ได้",SYNC_BAD);toast(errMsg(e));});
 })();

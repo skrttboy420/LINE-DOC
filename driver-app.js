@@ -22,6 +22,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { mountPwa, injectPwa } = require("./pwa");
+const express = require("express");
 
 const COOKIE = "drv_s";
 const MAX_AGE_SEC = 60 * 24 * 60 * 60;            // 60 วัน — คนขับไม่ต้องขอลิงก์ใหม่บ่อยๆ
@@ -150,6 +151,28 @@ function mountDriverApp(app, deps) {
       staff: { name: staff.nickname || staff.name, code },
       runs: detail,
     });
+  });
+
+  /**
+   * 📍 คนขับยืนหน้าบ้านลูกค้าแล้วกดปักหมุด (ภูม 2026-11-25 · ยกมาใช้ในแอปนี้ 2026-12-14)
+   *
+   * 🔑 **ไม่เก็บหมุดไว้ที่เราเอง** — ยิงเข้าตัวเขียนเดิมของ Pacred ตัวเดียวกับปุ่มในเว็บ
+   *    ⇒ หมุดมีแหล่งเดียว · ที่อยู่ลูกค้าได้พิกัดจริงไปใช้รอบหน้าด้วย
+   * 🔒 ด่านทั้งหมด (อยู่ในรอบที่กำลังวิ่ง · ลูกค้ารายเดียว · ในกรอบไทย) ตรวจฝั่ง Pacred
+   *    ที่นี่ไม่ตัดสินเอง จะได้ไม่มีกติกา 2 ชุดที่เถียงกัน
+   */
+  app.post("/delivery/api/me/pin", express.json({ limit: "64kb" }), async (req, res) => {
+    const staff = await who(req, res);
+    if (!staff) return;
+    const b = req.body || {};
+    const trackings = Array.isArray(b.trackings) ? b.trackings.filter(Boolean).map(String) : [];
+    if (!trackings.length) return res.status(400).json({ error: "ไม่รู้ว่าปักหมุดให้แทรคไหน" });
+    const r = await warehouse.pinInPacred({
+      trackings, lat: b.lat, lng: b.lng, accuracyM: b.accuracyM,
+      via: "แอปคนขับ · " + (staff.code || staff.login || ""),
+    });
+    if (!r.ok) return res.status(400).json({ error: r.error || "ปักหมุดไม่สำเร็จ" });
+    res.json({ ok: true, lat: r.lat, lng: r.lng, rows: r.rows });
   });
 
   /** ลิงก์ไปทำงานจริงในระบบ Pacred (ปุ่มเหลือง) — โดเมนมาจาก env ที่เดียว */

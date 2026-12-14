@@ -61,6 +61,20 @@
   .b.nav{background:#eef0f4;color:#3d4450}
   .b.go{background:var(--amber);color:#3d2c00;box-shadow:0 2px 0 #d9a406}
   .b.go:active{transform:translateY(1px);box-shadow:none}
+  .b.pin{width:100%;margin-top:8px;background:#fff4e5;color:#9a5b00;border:1px solid #ffd9a8}
+  .b.pin:disabled{opacity:.6}
+  .pinok{margin-top:9px;font-size:11.5px;color:var(--faint);display:flex;align-items:center;gap:5px}
+  .pinok svg{width:13px;height:13px}
+  .sheet{position:fixed;inset:0;background:rgba(15,20,30,.5);display:grid;place-items:end center;z-index:50;
+    padding:0 0 env(safe-area-inset-bottom)}
+  .sheet .in{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px 22px}
+  .sheet h3{margin:0 0 8px;font-size:15.5px}
+  .sheet p{margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.7}
+  .sheet a.chk{display:block;font-size:12.5px;color:#2563c9;margin:-4px 0 14px;text-decoration:none}
+  .sheet .row{display:flex;gap:9px}
+  .sheet button{flex:1;border:0;border-radius:12px;padding:13px;font-size:14px;font-weight:800;font-family:inherit}
+  .sheet .no{background:#eef0f4;color:#3d4450}
+  .sheet .yes{background:var(--green);color:#fff}
   .jdone{margin-top:9px;background:#e8f6ef;color:#0f7a52;border-radius:10px;padding:9px 10px;font-size:12px;
     font-weight:700;display:flex;align-items:center;gap:6px}
   .jdone svg{width:14px;height:14px;stroke-width:2.6}
@@ -108,10 +122,13 @@
     pin: '<svg class="i" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>'
   };
 
-  /* 🗺 นำทาง — ใช้หมุดจริงถ้ามี · ไม่มีก็ค้นด้วยที่อยู่ (ดีกว่าไม่มีปุ่มให้กด) */
-  function navUrl(it) {
-    if (it.lat && it.lng) return "https://www.google.com/maps/dir/?api=1&destination=" + it.lat + "," + it.lng;
-    if (it.address) return "https://www.google.com/maps/search/" + encodeURIComponent(it.address);
+  /* 🗺 นำทาง — 🔴 ใช้หมุด **เฉพาะที่คนขับปักเอง** (geo==="driver")
+     ระบบยังมีหมุด "กลางตำบล/อำเภอ/จังหวัด" ไว้วาดแผนที่ภาพรวม — เอามานำทาง = พาไปกลางตำบล
+     ไม่ใช่บ้านลูกค้า ⇒ ที่ไม่มีหมุดคนขับ ให้ Google ค้นจากที่อยู่แทน (แม่นกว่าจุดกลางเขต) */
+  function hasRealPin(s) { return !!(s.lat && s.lng && s.geo === "driver"); }
+  function navUrl(s) {
+    if (hasRealPin(s)) return "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lng;
+    if (s.address) return "https://www.google.com/maps/search/" + encodeURIComponent(s.address);
     return "";
   }
   function hhmm(iso) {
@@ -130,7 +147,7 @@
         var key = it.stopKey || (it.pr + "|" + (it.address || ""));
         if (!map[key]) {
           map[key] = { key: key, runId: run.id, runName: run.name, pr: it.pr, address: it.address,
-            lat: it.lat, lng: it.lng, carrier: it.carrier, trackings: [], boxes: 0,
+            lat: it.lat, lng: it.lng, geo: it.geo, carrier: it.carrier, trackings: [], boxes: 0,
             done: true, doneAt: null, notes: [] };
           order.push(key);
         }
@@ -166,12 +183,18 @@
         (s.notes.length ? '<div class="note">📝 ' + esc(s.notes.join(" · ")) + "</div>" : "") +
         "</div>";
     }
+    /* 📍 ยังไม่มีหมุดจริง = ชวนให้ปักตอนไปถึง (ครั้งหน้าจะนำทางตรงบ้านได้เลย) */
+    var pinRow = hasRealPin(s)
+      ? '<div class="pinok">' + IC.pin + "ปักหมุดหน้าบ้านนี้ไว้แล้ว</div>"
+      : '<button type="button" class="b pin" data-pin="' + esc(s.key) + '">' + IC.pin +
+        "ถึงแล้ว · ปักหมุดหน้าบ้าน</button>";
     return '<div class="job">' + head +
       '<div class="jbtns">' +
-        (nav ? '<a class="b nav" target="_blank" rel="noopener" href="' + nav + '">' + IC.nav + "นำทาง</a>" : "") +
+        (nav ? '<a class="b nav" target="_blank" rel="noopener" href="' + nav + '">' + IC.nav +
+          (hasRealPin(s) ? "นำทาง" : "ค้นที่อยู่") + "</a>" : "") +
         '<a class="b go" target="_blank" rel="noopener" href="' + PACRED + "/admin/drivers/" + s.runId + '">' +
           IC.cam + "ถ่ายรูปปิดงาน</a>" +
-      "</div></div>";
+      "</div>" + pinRow + "</div>";
   }
 
   function render(d) {
@@ -186,6 +209,7 @@
       { weekday: "short", day: "numeric", month: "short", year: "2-digit" }) : "";
 
     var stops = stopsOf(d.runs);
+    STOPS = stops;
     var open = stops.filter(function (s) { return !s.done; });
     var done = stops.filter(function (s) { return s.done; });
 
@@ -232,6 +256,75 @@
     .then(function (b) { if (b && b.base) PACRED = b.base; })
     .catch(function () {})
     .then(load);
+
+  /* ── 📍 ปักหมุดหน้าบ้าน ─────────────────────────────────────
+     ลำดับจงใจให้เหมือนปุ่มในเว็บ Pacred: ขอตำแหน่ง → ให้ดูก่อน → ค่อยยืนยัน
+     (กดลั่นครั้งเดียวแล้วทับที่อยู่ลูกค้า = รอบหน้าพาไปผิดบ้านถาวร) */
+  var STOPS = [];
+  var pinStop = null, pinFix = null;
+
+  /* 🪤 แยก 2 ตัว: removeSheet ลบจอ · closeSheet ลบ+ล้างค่า
+     (เดิมตัวเดียว ⇒ showSheet เรียกเพื่อลบจอเก่า แล้วล้าง pinStop ทิ้งก่อนจะได้ใช้) */
+  function removeSheet() { var el = $("sheet"); if (el) el.remove(); }
+  function closeSheet() { removeSheet(); pinStop = null; pinFix = null; }
+
+  function askPin(key) {
+    var s = STOPS.filter(function (x) { return x.key === key; })[0];
+    if (!s) return;
+    if (!navigator.geolocation) return alert("เครื่องนี้ขอตำแหน่งไม่ได้");
+    pinStop = s;
+    var btn = document.querySelector('[data-pin="' + key + '"]');
+    if (btn) { btn.disabled = true; btn.textContent = "กำลังหาตำแหน่ง…"; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (btn) { btn.disabled = false; btn.innerHTML = IC.pin + "ถึงแล้ว · ปักหมุดหน้าบ้าน"; }
+      pinFix = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6),
+        acc: Math.round(pos.coords.accuracy || 0) };
+      showSheet();
+    }, function (err) {
+      if (btn) { btn.disabled = false; btn.innerHTML = IC.pin + "ถึงแล้ว · ปักหมุดหน้าบ้าน"; }
+      alert("ขอตำแหน่งไม่ได้ (" + (err && err.message ? err.message : "ไม่ทราบสาเหตุ") + ")\n" +
+        "เปิดสิทธิ์ตำแหน่งให้เบราว์เซอร์ก่อนครับ");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function showSheet() {
+    removeSheet();
+    var d = document.createElement("div");
+    d.className = "sheet"; d.id = "sheet";
+    d.innerHTML = '<div class="in">' +
+      "<h3>ปักหมุดให้ " + esc(pinStop.pr || "") + "?</h3>" +
+      "<p>" + esc(pinStop.address || "") + "<br>" +
+      "ตำแหน่งที่เครื่องจับได้ คลาดเคลื่อนราว " + pinFix.acc + " เมตร</p>" +
+      '<a class="chk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/' +
+        pinFix.lat + "," + pinFix.lng + '">เปิด Google Maps ดูก่อนว่าใช่บ้านนี้ไหม →</a>' +
+      '<div class="row"><button type="button" class="no" id="pinNo">ยกเลิก</button>' +
+      '<button type="button" class="yes" id="pinYes">ยืนยันปักหมุดตรงนี้</button></div></div>';
+    document.body.appendChild(d);
+    d.addEventListener("click", function (e) { if (e.target === d) closeSheet(); });
+    $("pinNo").addEventListener("click", closeSheet);
+    $("pinYes").addEventListener("click", savePin);
+  }
+
+  function savePin() {
+    var btn = $("pinYes"), s = pinStop, fix = pinFix;
+    if (!s || !fix) return;
+    btn.disabled = true; btn.textContent = "กำลังบันทึก…";
+    fetch("/delivery/api/me/pin", {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ trackings: s.trackings, lat: fix.lat, lng: fix.lng, accuracyM: fix.acc }),
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.error) { btn.disabled = false; btn.textContent = "ยืนยันปักหมุดตรงนี้"; return alert(r.error); }
+      closeSheet(); load();
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = "ยืนยันปักหมุดตรงนี้";
+      alert("บันทึกไม่สำเร็จ (" + e.message + ")");
+    });
+  }
+
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-pin]") : null;
+    if (b) askPin(b.getAttribute("data-pin"));
+  });
 
   $("btnReload").addEventListener("click", load);
   /* กลับมาที่แอป = โหลดใหม่ (คนขับปิดงานในเว็บ Pacred แล้วสลับกลับมา ต้องเห็นว่าเขียวแล้ว) */

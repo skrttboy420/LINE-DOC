@@ -104,6 +104,8 @@ const manager = createManager(supabase);
 /* 🚚 Delivery Planner (ภูม 2026-11-22) — วางแผนจัดส่ง · ดึงงานพร้อมส่งผ่านท่อโกดังเดิม · ไม่แตะ Pacred */
 const { createDelivery } = require("./delivery");
 const { mountDelivery, deliveryLink } = require("./delivery-page");
+/* 🚚 แอปคนขับ — งานของตัวเองวันนี้ · เปิดด้วยลิงก์ส่วนตัว (ภูม 2026-12-14) */
+const { mountDriverApp } = require("./driver-app");
 const delivery = createDelivery(supabase, warehouse);
 /* 📋 ตรวจนับสต็อก (ภูม 2026-11-27) — เดินยิงรัวทุกกล่อง แล้วระบบเทียบกับที่ควรมี
    🔒 ไม่แก้อะไรในระบบ Pacred — บันทึกว่าเห็นอะไรจริง แล้วให้คนตัดสินต่อ */
@@ -232,6 +234,18 @@ function staffAdminLink() {
   const key = String(process.env.ADMIN_KEY || "").trim();
   if (!base || !key) return "";
   return base + "/admin?key=" + encodeURIComponent(key);
+}
+
+/**
+ * 🔗 ลิงก์ส่วนตัวของแอปหนึ่งตัว (ภูม 2026-12-14)
+ *
+ * ภูม: *"พอเข้าจากบอทจะได้เอาลิงค์มาเปิดใน google chome แล้วกดติดตั้งลงในเครื่องไปเลย"*
+ * 🔒 ลิงก์นี้ = กุญแจของคนคนเดียว — ส่งในแชทส่วนตัวเท่านั้น ห้ามส่งเข้ากลุ่ม
+ */
+function appLinkFor(href, token) {
+  const base = String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, "");
+  if (!base || !token) return "";
+  return base + href + "?t=" + encodeURIComponent(token);
 }
 
 /**
@@ -1926,6 +1940,55 @@ async function handleEvent(event) {
   }
 
   // ============================================================
+  // [0.4] 🚚 แอปของฉัน (ภูม 2026-12-14) — พิมพ์ "งานของฉัน" → ได้ลิงก์ส่วนตัว
+  //
+  // ภูม: *"ให้แอดบอทไลน์ภูมิไป แล้วออกรหัสเชิญให้ก่อน แล้วก็สามารถเข้าจากบอทได้"*
+  // 🔒 ตอบในแชทส่วนตัวเท่านั้น — ลิงก์นี้เปิดงานของคนคนนั้นได้เลย
+  // ============================================================
+  if (!state && /^(งานของฉัน|งานฉัน|แอปของฉัน|แอปคนขับ|ลิงก์ของฉัน|ลิงค์ของฉัน)$/.test(keyword)) {
+    const { appsOf } = require("./app-access");
+    const me = await staffRegistry.whoIs(userId);
+    if (!me || !me.active) {
+      return lineClient.replyMessage(event.replyToken, { type: "text",
+        text: "ยังไม่ได้ผูกบัญชีกับบอท — ขอรหัสเชิญจากหัวหน้า แล้วพิมพ์รหัสนั้นในแชทนี้ได้เลย" });
+    }
+    /* 🔒 ในกลุ่ม = ทุกคนในกลุ่มกดลิงก์ของคนเดียวได้ ⇒ ไม่ส่ง */
+    if (!event.source || event.source.type !== "user") {
+      return lineClient.replyMessage(event.replyToken, { type: "text",
+        text: "🔒 ลิงก์ส่วนตัวส่งในกลุ่มไม่ได้ — ทักแชทส่วนตัวกับบอทแล้วพิมพ์ งานของฉัน อีกครั้งครับ" });
+    }
+    const mine = appsOf(me);
+    if (mine.length === 0) {
+      return lineClient.replyMessage(event.replyToken, { type: "text",
+        text: "บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าแอปไหนเลย — แจ้งหัวหน้าให้เปิดสิทธิ์ให้ก่อนครับ" });
+    }
+    const token = await staffRegistry.appTokenFor(userId);
+    const links = token ? mine.map((a) => ({ app: a, url: appLinkFor(a.href, token) })).filter((x) => x.url) : [];
+    if (links.length === 0) {
+      return lineClient.replyMessage(event.replyToken, { type: "text",
+        text: "ออกลิงก์ไม่สำเร็จ — แจ้งทีมระบบ (อาจยังไม่ได้ตั้ง RENDER_EXTERNAL_URL)" });
+    }
+    return lineClient.replyMessage(event.replyToken, {
+      type: "flex", altText: "ลิงก์แอปของฉัน",
+      contents: {
+        type: "bubble",
+        body: { type: "box", layout: "vertical", spacing: "sm", contents: [
+          { type: "text", text: "📱 แอปของฉัน", weight: "bold", size: "lg" },
+          { type: "text", text: (me.nickname || me.name || "") + (me.code ? " · " + me.code : ""),
+            size: "xs", color: "#999999" },
+          { type: "separator", margin: "md" },
+          { type: "text", text: "กดลิงก์ → เปิดใน Chrome → กดเมนู แล้วเลือก ติดตั้งแอป เพื่อเก็บไว้ในเครื่อง",
+            size: "xs", color: "#666666", wrap: true, margin: "md" },
+          ...links.map((x) => ({ type: "button", style: "primary", height: "sm", color: PR_RED,
+            margin: "sm", action: { type: "uri", label: x.app.label, uri: x.url } })),
+          { type: "text", text: "🔒 ลิงก์นี้ของคุณคนเดียว อย่าส่งต่อ", size: "xxs", color: "#B30000",
+            wrap: true, margin: "md" },
+        ] },
+      },
+    });
+  }
+
+  // ============================================================
   // [0.5] ผู้ช่วยงาน Pacred (ภูม 2026-08-27) — พิมพ์ "อัพล่าสุด" / "แทรคค้าง"
   //       → ไปถามระบบ Pacred (API ลับ) แล้วตอบสรุปในไลน์
   // ============================================================
@@ -2371,6 +2434,9 @@ mountManager(app, manager);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery);
+
+// 🚚 แอปคนขับ (ภูม 2026-12-14) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
+mountDriverApp(app, { staffRegistry, warehouse });
 
 app.use(express.json());
 

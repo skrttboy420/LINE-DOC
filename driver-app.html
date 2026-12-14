@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>งานคนขับ · Pacred</title>
+<style>
+  :root{
+    --red:#B30000; --ink:#1f2430; --muted:#6b7280; --faint:#9aa1ad; --line:#eceef2;
+    --bg:#f4f5f7; --card:#fff; --green:#17a66a; --teal:#0f766e; --amber:#FFC107;
+    --font:"Noto Sans Thai","Sarabun",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);font-size:15px;
+    display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+  /* ── หัว ── */
+  .top{flex:0 0 auto;background:linear-gradient(135deg,#7d0000,#B30000 60%,#cf1818);color:#fff;
+    padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 13px max(16px,env(safe-area-inset-right));
+    box-shadow:0 2px 12px rgba(179,0,0,.28)}
+  .top .hi{font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .top .hs{font-size:12px;opacity:.93;margin-top:4px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .chip{background:rgba(255,255,255,.18);padding:2px 9px;border-radius:20px;font-weight:700;font-size:11px}
+  .reload{background:rgba(255,255,255,.17);border:0;color:#fff;border-radius:10px;padding:7px 9px;display:grid;place-items:center}
+  .reload svg{width:16px;height:16px}
+  .reload.busy svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ── ความคืบหน้า ── */
+  .prog{flex:0 0 auto;background:#fff;padding:11px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+  .pnum{font-size:12.5px;font-weight:800;color:var(--green);min-width:34px}
+  .bar{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .35s}
+  .ptxt{font-size:11.5px;color:var(--muted)}
+
+  /* ── รายการ ── */
+  .list{flex:1 1 auto;overflow:auto;min-height:0;padding-bottom:calc(14px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+  .sect{font-size:11.5px;font-weight:700;color:var(--muted);padding:13px 16px 6px;letter-spacing:.2px}
+  .job{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 12px 10px;padding:12px;
+    box-shadow:0 1px 2px rgba(20,24,40,.05)}
+  .job.done{background:#f6fbf8;border-color:#d7eee3}
+  .jtop{display:flex;gap:11px}
+  .seq{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;
+    display:grid;place-items:center;font-size:14px}
+  .seq.ok{background:var(--green)}
+  .seq svg{width:15px;height:15px;stroke-width:2.6}
+  .jmain{min-width:0;flex:1}
+  .jname{font-weight:800;font-size:14.5px;line-height:1.3;word-break:break-word}
+  .jmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .pr{font-weight:800;color:var(--red)}
+  .jaddr{font-size:12.5px;color:#3d4450;margin-top:6px;display:flex;gap:5px;line-height:1.55}
+  .jaddr svg{width:13px;height:13px;flex:0 0 auto;margin-top:3px;color:var(--faint)}
+  .jtrk{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--faint);margin-top:4px;word-break:break-all}
+  .jbtns{display:flex;gap:8px;margin-top:11px}
+  .b{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;
+    padding:12px 8px;font-size:13px;font-weight:800;text-decoration:none;border:0}
+  .b svg{width:15px;height:15px}
+  .b.nav{background:#eef0f4;color:#3d4450}
+  .b.go{background:var(--amber);color:#3d2c00;box-shadow:0 2px 0 #d9a406}
+  .b.go:active{transform:translateY(1px);box-shadow:none}
+  .jdone{margin-top:9px;background:#e8f6ef;color:#0f7a52;border-radius:10px;padding:9px 10px;font-size:12px;
+    font-weight:700;display:flex;align-items:center;gap:6px}
+  .jdone svg{width:14px;height:14px;stroke-width:2.6}
+  .note{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+  .msg{margin:26px 16px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.8}
+  .msg .e{font-size:40px;margin-bottom:8px}
+  .err{margin:12px;background:#fff4f4;border:1px solid #ffd4d4;color:#8c0000;border-radius:12px;
+    padding:11px 13px;font-size:12.5px;line-height:1.7}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="hi">
+      <span id="hiName">งานวันนี้</span>
+      <button class="reload" id="btnReload" aria-label="โหลดใหม่">
+        <svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>
+      </button>
+    </div>
+    <div class="hs" id="hiSub"><span>กำลังโหลด…</span></div>
+  </div>
+
+  <div class="prog">
+    <span class="pnum" id="pNum">—</span>
+    <span class="bar"><i id="pBar"></i></span>
+    <span class="ptxt" id="pTxt"></span>
+  </div>
+
+  <div class="list" id="list">
+    <div class="msg"><div class="e">⏳</div>กำลังโหลดงานของคุณ…</div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var PACRED = "https://pacred.co.th";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
+
+  var IC = {
+    nav: '<svg class="i" viewBox="0 0 24 24"><path d="M3 11l19-9-9 19-2-8-8-2Z"/></svg>',
+    cam: '<svg class="i" viewBox="0 0 24 24"><path d="M3 8h3l2-2h8l2 2h3v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    chk: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 7"/></svg>',
+    pin: '<svg class="i" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>'
+  };
+
+  /* 🗺 นำทาง — ใช้หมุดจริงถ้ามี · ไม่มีก็ค้นด้วยที่อยู่ (ดีกว่าไม่มีปุ่มให้กด) */
+  function navUrl(it) {
+    if (it.lat && it.lng) return "https://www.google.com/maps/dir/?api=1&destination=" + it.lat + "," + it.lng;
+    if (it.address) return "https://www.google.com/maps/search/" + encodeURIComponent(it.address);
+    return "";
+  }
+  function hhmm(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+  }
+
+  /* 🏠 ยุบเป็น "จุดส่ง" ด้วย stopKey ของระบบ — บ้านเดียวกันหลายแทรค = จุดเดียว
+     (ตัวตัดสินเดียวกับหน้า /admin/drivers · ไม่คิดสูตรเอง) */
+  function stopsOf(runs) {
+    var map = Object.create(null), order = [];
+    (runs || []).forEach(function (run) {
+      (run.items || []).forEach(function (it) {
+        var key = it.stopKey || (it.pr + "|" + (it.address || ""));
+        if (!map[key]) {
+          map[key] = { key: key, runId: run.id, runName: run.name, pr: it.pr, address: it.address,
+            lat: it.lat, lng: it.lng, carrier: it.carrier, trackings: [], boxes: 0,
+            done: true, doneAt: null, notes: [] };
+          order.push(key);
+        }
+        var s = map[key];
+        s.trackings.push(it.tracking);
+        s.boxes += Number(it.boxes || 0);
+        if (!it.done) s.done = false;
+        if (it.doneAt && (!s.doneAt || it.doneAt > s.doneAt)) s.doneAt = it.doneAt;
+        if (it.note) s.notes.push(it.note);
+      });
+    });
+    return order.map(function (k) { return map[k]; });
+  }
+
+  function cardHtml(s, seq) {
+    var nav = navUrl(s);
+    var head =
+      '<div class="jtop">' +
+        '<span class="seq ' + (s.done ? "ok" : "") + '">' + (s.done ? IC.chk : seq) + "</span>" +
+        '<div class="jmain">' +
+          '<div class="jname">' + esc(s.pr || "ไม่ทราบลูกค้า") + "</div>" +
+          '<div class="jmeta">' + s.boxes + " กล่อง · " + s.trackings.length + " แทรค" +
+            (s.carrier ? " · " + esc(s.carrier) : " · รถเราไปส่งเอง") + "</div>" +
+          (s.address ? '<div class="jaddr">' + IC.pin + "<span>" + esc(s.address) + "</span></div>" : "") +
+          '<div class="jtrk">' + esc(s.trackings.slice(0, 3).join(" · ")) +
+            (s.trackings.length > 3 ? " +" + (s.trackings.length - 3) : "") + "</div>" +
+        "</div>" +
+      "</div>";
+
+    if (s.done) {
+      return '<div class="job done">' + head +
+        '<div class="jdone">' + IC.chk + "<span>ส่งแล้ว" + (hhmm(s.doneAt) ? " " + hhmm(s.doneAt) + " น." : "") + "</span></div>" +
+        (s.notes.length ? '<div class="note">📝 ' + esc(s.notes.join(" · ")) + "</div>" : "") +
+        "</div>";
+    }
+    return '<div class="job">' + head +
+      '<div class="jbtns">' +
+        (nav ? '<a class="b nav" target="_blank" rel="noopener" href="' + nav + '">' + IC.nav + "นำทาง</a>" : "") +
+        '<a class="b go" target="_blank" rel="noopener" href="' + PACRED + "/admin/drivers/" + s.runId + '">' +
+          IC.cam + "ถ่ายรูปปิดงาน</a>" +
+      "</div></div>";
+  }
+
+  function render(d) {
+    var list = $("list");
+    if (!d.ok) {
+      list.innerHTML = '<div class="err">⚠️ ' + esc(d.error || "โหลดงานไม่สำเร็จ") +
+        "<br><br>ลองกดปุ่มโหลดใหม่มุมขวาบนอีกครั้ง ถ้ายังไม่ได้แจ้งหัวหน้า</div>";
+      return;
+    }
+    $("hiName").textContent = "งานวันนี้ · " + (d.staff && d.staff.name ? d.staff.name : "");
+    var dayTxt = d.day ? new Date(d.day + "T00:00:00+07:00").toLocaleDateString("th-TH",
+      { weekday: "short", day: "numeric", month: "short", year: "2-digit" }) : "";
+
+    var stops = stopsOf(d.runs);
+    var open = stops.filter(function (s) { return !s.done; });
+    var done = stops.filter(function (s) { return s.done; });
+
+    $("hiSub").innerHTML = "<span>" + esc(dayTxt) + "</span>" +
+      '<span class="chip">' + stops.length + " จุด</span>" +
+      (open.length ? '<span class="chip">เหลือ ' + open.length + "</span>" : '<span class="chip">ครบแล้ว 🎉</span>');
+
+    var pct = stops.length ? Math.round((done.length / stops.length) * 100) : 0;
+    $("pNum").textContent = done.length + "/" + stops.length;
+    $("pBar").style.width = pct + "%";
+    $("pTxt").textContent = "ส่งแล้ว " + done.length + " จุด";
+
+    if (!stops.length) {
+      list.innerHTML = '<div class="msg"><div class="e">🌤</div>วันนี้ยังไม่มีงานมอบให้คุณ<br>' +
+        (d.note ? esc(d.note) : "ถ้าคิดว่าน่าจะมี ลองกดโหลดใหม่มุมขวาบน") + "</div>";
+      return;
+    }
+    var html = "";
+    if (open.length) {
+      html += '<div class="sect">⬜ ยังไม่ส่ง (' + open.length + ")</div>";
+      open.forEach(function (s, i) { html += cardHtml(s, i + 1); });
+    }
+    if (done.length) {
+      html += '<div class="sect">✅ ส่งแล้ววันนี้ (' + done.length + ")</div>";
+      done.forEach(function (s) { html += cardHtml(s, 0); });
+    }
+    list.innerHTML = html;
+  }
+
+  var busy = false;
+  function load() {
+    if (busy) return;
+    busy = true;
+    $("btnReload").classList.add("busy");
+    fetch("/delivery/api/me/jobs", { credentials: "same-origin" })
+      .then(function (r) { return r.status === 401 ? { ok: false, error: "ลิงก์ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากบอทไลน์" } : r.json(); })
+      .then(render)
+      .catch(function (e) { render({ ok: false, error: "เน็ตมีปัญหา (" + e.message + ")" }); })
+      .then(function () { busy = false; $("btnReload").classList.remove("busy"); });
+  }
+
+  fetch("/delivery/api/me/base", { credentials: "same-origin" })
+    .then(function (r) { return r.json(); })
+    .then(function (b) { if (b && b.base) PACRED = b.base; })
+    .catch(function () {})
+    .then(load);
+
+  $("btnReload").addEventListener("click", load);
+  /* กลับมาที่แอป = โหลดใหม่ (คนขับปิดงานในเว็บ Pacred แล้วสลับกลับมา ต้องเห็นว่าเขียวแล้ว) */
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

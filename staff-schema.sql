@@ -66,3 +66,27 @@ alter table public.bot_invite enable row level security;
 -- 🧹 เผื่อเคยเปิด policy ไว้ตอนลองของ — ถอดออกให้หมด
 drop policy if exists bot_staff_anon  on public.bot_staff;
 drop policy if exists bot_invite_anon on public.bot_invite;
+
+-- ── ④ ลิงก์ส่วนตัว + สิทธิ์เข้าแอป (ภูม 2026-12-14) ──────────────────
+--
+-- ภูม: *"ให้แอดบอทไลน์ภูมิไป แล้วออกรหัสเชิญให้ก่อน แล้วก็สามารถเข้าจากบอทได้
+--        พอเข้าจากบอทจะได้เอาลิงค์มาเปิดใน google chome แล้วกดติดตั้งลงในเครื่องไปเลย"*
+--
+-- 🔑 app_token = ลิงก์ส่วนตัวถาวรของคนนั้น (ไม่ใช่ลิงก์ของเที่ยว)
+--    ทำไมต้องถาวร: คนขับกด "ติดตั้งลงเครื่อง" ครั้งเดียว แล้วเปิดได้ทุกวัน
+--    ⇒ ลิงก์ของเที่ยว (`?trip=123`) ติดตั้งแล้ว **พรุ่งนี้เปิดมาเจอเที่ยวเมื่อวาน**
+--    🔒 เปลี่ยนโทเคน = ลิงก์เก่าใช้ไม่ได้ทันที (คนลาออก/ทำมือถือหาย)
+--
+-- 🚪 apps = เข้าแอปไหนได้บ้าง — ว่าง = ไม่ได้สักแอป (ต้องติ๊กให้ก่อน)
+--    ชื่อแอปอยู่ใน app-access.js ที่เดียว (driver · delivery · manager · warehouse3d)
+alter table public.bot_staff add column if not exists app_token text;
+alter table public.bot_staff add column if not exists apps      text[] not null default '{}';
+
+-- โทเคนห้ามซ้ำ (คนละคนได้ลิงก์เดียวกัน = เห็นงานของกันและกัน)
+create unique index if not exists idx_bot_staff_token
+  on public.bot_staff (app_token) where app_token is not null;
+
+comment on column public.bot_staff.app_token is
+  'ลิงก์ส่วนตัวถาวร (/delivery/me?t=…) — ติดตั้งเป็นแอปในเครื่องได้ · เปลี่ยนค่า = ลิงก์เก่าตาย';
+comment on column public.bot_staff.apps is
+  'เข้าแอปไหนได้บ้าง — driver · delivery · manager · warehouse3d (ทะเบียนอยู่ใน app-access.js)';

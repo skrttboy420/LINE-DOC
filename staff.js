@@ -185,6 +185,16 @@ function defaultNotifyFor(department, position) {
 // ── ตัวช่วยเล็กๆ ────────────────────────────────────────────────────
 const nowIso = () => new Date().toISOString();
 
+/* 🚪 ทะเบียนแอป + กติกาสิทธิ์ อยู่ที่ app-access.js ที่เดียว (ภูม 2026-12-14) */
+const { cleanApps, defaultAppsFor } = require("./app-access");
+
+/**
+ * 🔗 โทเคนลิงก์ส่วนตัว — 32 ตัวอักษรจากสุ่มเข้ารหัส
+ * 🔒 ต้องเป็น randomBytes ไม่ใช่ Math.random: ลิงก์นี้ = กุญแจเข้าแอป
+ *    เดาได้เมื่อไหร่ = เปิดงานของคนอื่นได้
+ */
+const newToken = () => require("node:crypto").randomBytes(24).toString("base64url");
+
 /** อ่านไม่ได้เพราะคีย์ยังเป็น anon = บอกตรงๆ (ไม่ใช่ "ไม่มีพนักงาน") */
 function explainDbError(err) {
   if (!err) return null;
@@ -289,6 +299,10 @@ function createStaffRegistry(supabase, pacredGet) {
       roles: person.roles || [],
       active: true,
       notify: defaultNotifyFor(person.department, person.position),   // เดาจากตำแหน่งก่อน · ภูมติ๊กทับได้
+      /* 🚪 สิทธิ์เข้าแอป — เดาจากตำแหน่งแบบ "ขาดไว้ก่อน" · ภูมติ๊กเพิ่มเองที่หน้าจัดการ */
+      apps: defaultAppsFor(person.department, person.position),
+      /* 🔗 ลิงก์ส่วนตัวถาวร — ออกให้ตั้งแต่ผูกไลน์ จะได้ส่งให้ได้ทันที */
+      app_token: newToken(),
       synced_at: nowIso(),
     };
     const { error: insErr } = await supabase.from("bot_staff").upsert(row, { onConflict: "line_user_id" });
@@ -383,6 +397,54 @@ function createStaffRegistry(supabase, pacredGet) {
     return clean;
   }
 
+  // ── 🔗 ลิงก์ส่วนตัว + สิทธิ์เข้าแอป (ภูม 2026-12-14) ────────────────
+  /**
+   * โทเคนของคนนี้ — ไม่มีก็ออกให้เลย (คนที่ผูกไลน์ไว้ก่อนรอบนี้ยังไม่มี)
+   * 🔒 ลาออกแล้วไม่ออกให้ (ลิงก์ใหม่ของคนที่ไม่ควรเข้าแล้ว)
+   */
+  async function appTokenFor(lineUserId) {
+    const staff = await whoIs(lineUserId);
+    if (!staff || !staff.active) return null;
+    if (staff.app_token) return staff.app_token;
+    const token = newToken();
+    const { error } = await supabase
+      .from("bot_staff").update({ app_token: token }).eq("line_user_id", lineUserId);
+    if (error) { console.error("[staff.appTokenFor]", explainDbError(error)); return null; }
+    return token;
+  }
+
+  /**
+   * ลิงก์นี้คือใคร — ด่านของทุกหน้าที่เปิดด้วยลิงก์ส่วนตัว
+   * 🔒 คืน null เมื่อ: โทเคนสั้นผิดปกติ · หาไม่เจอ · ลาออกแล้ว
+   */
+  async function byAppToken(token) {
+    const t = String(token || "").trim();
+    if (t.length < 20) return null;                 // สั้นผิดปกติ = ไม่ต้องถามฐาน
+    const { data, error } = await supabase
+      .from("bot_staff").select("*").eq("app_token", t).maybeSingle();
+    if (error) { console.error("[staff.byAppToken]", explainDbError(error)); return null; }
+    if (!data || !data.active) return null;
+    return data;
+  }
+
+  /** ออกลิงก์ใหม่ = ลิงก์เก่าตายทันที (มือถือหาย · ส่งผิดคน) */
+  async function resetAppToken(lineUserId) {
+    const token = newToken();
+    const { error } = await supabase
+      .from("bot_staff").update({ app_token: token }).eq("line_user_id", lineUserId);
+    if (error) throw new Error(explainDbError(error));
+    return token;
+  }
+
+  /** ติ๊กสิทธิ์เข้าแอปให้คนหนึ่ง (ชื่อแอปมั่วถูกตัดทิ้งโดย cleanApps) */
+  async function setApps(lineUserId, apps) {
+    const clean = cleanApps(apps);
+    const { error } = await supabase
+      .from("bot_staff").update({ apps: clean }).eq("line_user_id", lineUserId);
+    if (error) throw new Error(explainDbError(error));
+    return clean;
+  }
+
   /** ถอดคนออกจากบอท (เช่น ผูกผิดคน) */
   async function unlink(lineUserId) {
     const { error } = await supabase.from("bot_staff").delete().eq("line_user_id", lineUserId);
@@ -405,6 +467,7 @@ function createStaffRegistry(supabase, pacredGet) {
   }
 
   return {
+    appTokenFor, byAppToken, resetAppToken, setApps,
     CATEGORIES, CATEGORY_KEYS, SENSITIVE, defaultNotifyFor,
     whoIs, gate, issueInvite, redeemInvite, INVITE_RE,
     syncFromPacred, recipientsFor, listLinked, setNotify, unlink,

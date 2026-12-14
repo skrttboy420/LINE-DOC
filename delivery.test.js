@@ -565,6 +565,68 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
     try { new Function(m[1]); } catch { threw = true; }
     assert.ok(threw, "ยามต้องจับแท็กซ้อนได้");
   });
+
+  // ── 📋 แถวรายการในรอบ (ภูม 2026-12-14 เลือกแบบ ①) ────────────────────
+  //
+  // *"แทรคก็แสดงมาให้ไม่ครบ · กรอบก็ดูบวมๆไม่กระชับ"*  เจอ 2 ต้นเหตุ:
+  //  ① แถวยัด 4 อย่างบรรทัดเดียว ⇒ แทรค (ยาวจริงถึง 21 ตัว) โดนบีบเหลือ ~9 ตัว
+  //  ② 🔑 **คลาส .tk ถูกใช้ 3 ความหมาย** — การ์ดรถ · แทรคในรายการจุด · แทรคในรายการรอบ
+  //     เลขแทรคเลยได้ border 1px + padding 11px ของการ์ดรถมาด้วย = กล่องบวมๆ ในรูป
+  //     ⇒ เปลี่ยนชื่อการ์ดรถเป็น .trkcard · วัดบนจอจริง: แถวสูง 303px → 167px
+
+  await ok("🔴 แถวรายการในรอบเป็น 2 บรรทัด — แทรคมีบรรทัดของตัวเอง", async () => {
+    const html = readUi();
+    assert.ok(/function runRow\(/.test(html), "ต้องมีตัววาดแถวตัวกลาง (เดิมเขียน HTML ซ้ำ 2 ที่)");
+    const fn = html.slice(html.indexOf("function runRow("));
+    const body = fn.slice(0, fn.indexOf("\n  }") + 4);
+    assert.ok(/class="r1"/.test(body), "ต้องมีบรรทัดบน (.r1)");
+    assert.ok(/<div class="tk">/.test(body), "แทรคต้องเป็น div ของตัวเอง ไม่ใช่ span ในแถวเดียว");
+  });
+
+  await ok("🔴 ทั้งกองขนส่งและของรถเราเอง วาดด้วย runRow ตัวเดียวกัน", async () => {
+    const html = readUi();
+    const calls = (html.match(/return runRow\(/g) || []).length;
+    assert.equal(calls, 2, "ต้องเรียก runRow ทั้ง 2 ทาง — เจอ " + calls + " ที่");
+    /* 🪤 ห้ามจับทั้งไฟล์ — ".sitem" (รายการจุดในเที่ยวส่ง) ก็มี span.tk แต่เป็นคนละเรื่อง
+       ⇒ ดูเฉพาะ **แถวในรอบ** คือที่ที่ประกอบ <div class="ri"> ขึ้นเอง
+       ยามรอบก่อนนับตัว runRow เองด้วย (มันก็ประกอบแถวนั่นแหละ ซึ่งเป็นหน้าที่มัน)
+       ตัดตัว runRow ออกก่อนนับ เหลือแต่ "คนอื่นที่ยังประกอบเอง" ซึ่งคือสิ่งที่ยามนี้กัน */
+    const start = html.indexOf("function runRow(");
+    const outside = html.slice(0, start) + html.slice(html.indexOf("\n  }", start) + 4);
+    const hand = (outside.match(/'<div class="ri">/g) || []).length;
+    assert.equal(hand, 0,
+      "มีแถวในรอบที่ประกอบ HTML เองอยู่ " + hand + " ที่ — ต้องเรียก runRow ทั้งหมด " +
+      "(ไม่งั้นแก้ที่เดียว อีกที่ค้างรูปเก่า)");
+  });
+
+  await ok("🔴 ชื่อคลาสห้ามชนกัน — การ์ดรถต้องไม่ใช่ .tk", async () => {
+    const html = readUi();
+    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+    /* กฎที่เริ่มด้วย .tk ตรงๆ (ไม่ใช่ ".xxx .tk") = กฎของการ์ด ที่จะรั่วไปโดนเลขแทรคทุกที่ */
+    const bare = css.split("}").filter((r) => /(^|\n)\s*\.tk[\s{.,]/.test(r));
+    assert.equal(bare.length, 0,
+      "มีกฎ CSS จับ .tk ตรงๆ " + bare.length + " กฎ ⇒ เลขแทรคจะได้สไตล์นั้นไปด้วย: " +
+      bare.map((r) => r.trim().slice(0, 45)).join(" | "));
+    assert.ok(/\.trkcard\{/.test(css), "การ์ดรถต้องใช้ชื่อ .trkcard");
+    assert.ok(!/d\.className="tk"/.test(html), "ตัวสร้างการ์ดรถยังตั้งคลาสเป็น tk");
+  });
+
+  await ok("🔴 แทรคต้องไม่ถูกซ่อนด้วย … (ของเดิมใช้ text-overflow:ellipsis)", async () => {
+    const html = readUi();
+    const rule = html.match(/\.runcard \.ri \.tk\{[^}]*\}/);
+    assert.ok(rule, "หา CSS ของแทรคในรายการรอบไม่เจอ");
+    assert.ok(!/text-overflow:\s*ellipsis/.test(rule[0]), "ยังตัดแทรคด้วย … อยู่");
+    assert.ok(/overflow-wrap:\s*anywhere/.test(rule[0]), "แทรคยาวต้องตกบรรทัด ไม่ใช่ล้นกรอบ");
+  });
+
+  await ok("🪤 ยามจับได้จริง — ลองป้อนกฎ .tk ที่รั่ว", async () => {
+    const bad = "  .tk{border:1px solid #eee;padding:11px}";
+    assert.equal(bad.split("}").filter((r) => /(^|\n)\s*\.tk[\s{.,]/.test(r)).length, 1,
+      "ยามต้องจับกฎที่จับ .tk ตรงๆ ได้");
+    const fine = "  .runcard .ri .tk{color:#666}";
+    assert.equal(fine.split("}").filter((r) => /(^|\n)\s*\.tk[\s{.,]/.test(r)).length, 0,
+      "กฎที่เจาะจงอยู่แล้วต้องไม่โดนฟ้อง");
+  });
   console.log("\n✅ delivery: " + pass + " pass, " + fail + " fail\n");
   process.exit(fail ? 1 : 0);
 })();

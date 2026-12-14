@@ -170,11 +170,21 @@
   .runcard.open .cv{transform:rotate(180deg)}
   .runcard .bd{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:7px}
   .runcard.open .bd{display:block}
-  .runcard .ri{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:11.5px;border-bottom:1px solid #f6f7f9}
+  /* 📋 แถวรายการในรอบ — **2 บรรทัด** (ภูม 2026-12-14 เลือกแบบ ①)
+     *"แทรคก็แสดงมาให้ไม่ครบ · กรอบก็ดูบวมๆไม่กระชับ"*
+     🪤 ของเดิมยัด 4 อย่างในบรรทัดเดียว (PR · แทรค · กล่อง · ป้าย) แล้วให้แทรคเป็นตัวยืดหด
+        ⇒ โดนบีบจนเหลือ ~9 ตัวอักษร ทั้งที่ **แทรคจริงยาวถึง 21 ตัว** (KY4001196816608-52/76)
+        วัดแล้ว: แผงแคบกว่า 340px เริ่มตัด · 290px ตัดหมดทุกแถว (จอภูมอยู่แถวนั้น)
+     ⇒ บรรทัดบน = ลูกค้า · กล่อง · ป้าย  ·  บรรทัดล่าง = แทรคเต็ม ไม่ตัดอีกต่อไป */
+  .runcard .ri{padding:5px 0;font-size:11.5px;border-bottom:1px solid #f6f7f9}
   .runcard .ri:last-child{border-bottom:0}
-  .runcard .ri .pr{font-weight:800;min-width:62px}
-  .runcard .ri .tk{font-family:ui-monospace,monospace;color:var(--muted);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
-  .runcard .ri .fl{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:8px;white-space:nowrap}
+  .runcard .ri .r1{display:flex;align-items:center;gap:6px}
+  .runcard .ri .pr{font-weight:800}
+  .runcard .ri .bx{color:var(--muted);font-size:11px}
+  /* แทรค: ตัวพิมพ์ดีดบรรทัดเต็ม · ยาวเกินก็ตัดคำลงบรรทัดใหม่ ไม่ซ่อนด้วย … */
+  .runcard .ri .tk{font-family:ui-monospace,monospace;color:var(--muted);font-size:11px;
+    letter-spacing:-.2px;margin-top:1px;overflow-wrap:anywhere}
+  .runcard .ri .fl{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:8px;white-space:nowrap;margin-left:auto}
   .runcard .ri .fl.no{color:#fff;background:var(--danger)}
   .runcard .ri .fl.ok{color:var(--green);background:var(--green-soft)}
   .runcard .ri .fl.ru{color:var(--amber);background:var(--amber-soft)}
@@ -230,13 +240,16 @@
   .addtk .row{display:flex;gap:7px}
   .addtk input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:9px;padding:9px 10px;font-family:inherit;font-size:14px}
   .addtk button{flex:0 0 auto;border:0;border-radius:9px;background:var(--teal);color:#fff;width:42px;display:grid;place-items:center;cursor:pointer;font-size:20px}
-  .tk{border:1px solid var(--line);border-radius:12px;padding:11px;margin:10px 14px}
-  .tk .th{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
-  .tk .th .del{margin-left:auto;color:var(--faint);cursor:pointer;font-size:16px}
-  .tk .grid{display:flex;gap:7px;margin-top:9px}
-  .tk .grid>div{flex:1;min-width:0}
-  .tk label{font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px}
-  .tk input,.tk select{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 8px;font-family:inherit;font-size:13px;background:#fff;min-width:0}
+  /* 🚚 การ์ดรถ 1 คัน — ชื่อเดิมคือ .tk ซึ่งชนกับ "เลขแทรค" อีก 2 ที่ในหน้าเดียวกัน
+     (เลขแทรคเลยได้กรอบ+padding ของการ์ดรถไปด้วย = กล่องบวมๆ ที่ภูมเห็น 12-14)
+     ⇒ เปลี่ยนเป็น .trkcard · .tk เหลือความหมายเดียว = เลขแทรค */
+  .trkcard{border:1px solid var(--line);border-radius:12px;padding:11px;margin:10px 14px}
+  .trkcard .th{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+  .trkcard .th .del{margin-left:auto;color:var(--faint);cursor:pointer;font-size:16px}
+  .trkcard .grid{display:flex;gap:7px;margin-top:9px}
+  .trkcard .grid>div{flex:1;min-width:0}
+  .trkcard label{font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px}
+  .trkcard input,.trkcard select{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 8px;font-family:inherit;font-size:13px;background:#fff;min-width:0}
 
   .setmode{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:1300;background:var(--ink);color:#fff;
     font-size:12.5px;font-weight:700;padding:9px 15px;border-radius:22px;box-shadow:var(--shadow);display:none;align-items:center;gap:9px}
@@ -767,7 +780,7 @@
     var el=$("truckList"); el.innerHTML="";
     if(!trucks.length){el.innerHTML='<div class="empty">ยังไม่มีรถ — เพิ่มด้านบน</div>';buildTruckSel();return;}
     trucks.forEach(function(t){
-      var d=document.createElement("div"); d.className="tk";
+      var d=document.createElement("div"); d.className="trkcard";
       d.innerHTML='<div class="th">🚚 <span>'+esc(t.name||"รถ")+'</span><span class="del" data-del="'+esc(t.id)+'">✕</span></div>'+
         '<div class="grid"><div><label>ประเภท</label><select data-f="vehicle_type">'+typeOpts(t.vehicle_type)+'</select></div>'+
         '<div><label>น้ำหนัก(กก.)</label><input data-f="cap_kg" type="number" value="'+esc(t.cap_kg==null?"":t.cap_kg)+'"></div>'+
@@ -1578,6 +1591,22 @@
    * *"กดดูได้ว่ารอบส่งนี้มีของ PR อะไร แทรคไหนบ้าง … พอกดไปแล้วก็ขึ้นแมพให้เห็นว่ามีไปส่งจุดไหนบ้าง
    *   ส่วนจุดไหนที่ยังไม่เคยปักหมุด จะได้ให้คนขับปักหมุดมาไว้ด้วยเลย"*
    */
+  /**
+   * 📋 แถวรายการ 1 ชิ้นในรอบ — **ที่เดียว** ของทั้งกองขนส่งและของที่รถเราไปส่ง
+   * (ภูม 2026-12-14 เลือกแบบ ① *"เอาแบบ ① ดูดีกว่านะ"*)
+   *
+   * บรรทัดบน: ลูกค้า · กี่กล่อง · ป้ายสถานะ (ชิดขวา)
+   * บรรทัดล่าง: เลขแทรคเต็ม — ยาวแค่ไหนก็ไม่โดนตัด
+   *
+   * 🪤 เดิมเขียน HTML ซ้ำ 2 ที่ ⇒ แก้ที่เดียวอีกที่ค้างรูปเก่า · รวมมาไว้ตรงนี้
+   */
+  function runRow(it, flagHtml){
+    return '<div class="ri">'+
+      '<div class="r1"><span class="pr">'+esc(it.pr||"—")+'</span>'+
+      '<span class="bx">· '+(it.boxes||0)+' กล่อง</span>'+(flagHtml||'')+'</div>'+
+      '<div class="tk">'+esc(it.tracking||"")+'</div></div>';
+  }
+
   function openRun(x,bd){
     clearRunPins();
     bd.innerHTML='<div class="empty">กำลังดึงของในรอบ…</div>';
@@ -1607,10 +1636,7 @@
           '<span class="gn">📦 ส่งที่สาขา '+esc(name)+'</span>'+
           '<span class="n">'+g.n+' ชิ้น · '+g.boxes+' กล่อง · '+nPr+' ลูกค้า'+(g.done?' · ส่งแล้ว '+g.done:'')+'</span></div>';
         html+='<div class="gbd" data-g="'+gi+'">'+g.rows.map(function(it){
-          return '<div class="ri"><span class="pr">'+esc(it.pr||"—")+'</span>'+
-                 '<span class="tk">'+esc(it.tracking||"")+'</span>'+
-                 '<span>'+(it.boxes||0)+' กล่อง</span>'+
-                 (it.done?'<span class="fl ok">ส่งแล้ว</span>':'')+'</div>';
+          return runRow(it, it.done?'<span class="fl ok">ส่งแล้ว</span>':'');
         }).join("")+'</div>';
       });
       /* ของที่รถเราเองไปส่งถึงบ้าน — แจงรายชิ้นเหมือนเดิม (อันนี้ต้องมีหมุดจริง) */
@@ -1622,9 +1648,7 @@
           var fl = it.done ? '<span class="fl ok">ส่งแล้ว</span>'
                  : (!hasGeo(it) ? '<span class="fl no">ยังไม่มีหมุด</span>'
                  : (it.geo!=="driver" ? '<span class="fl ru">หมุดคร่าวๆ</span>' : ''));
-          return '<div class="ri"><span class="pr">'+esc(it.pr||"—")+'</span>'+
-                 '<span class="tk">'+esc(it.tracking||"")+'</span>'+
-                 '<span>'+(it.boxes||0)+' กล่อง</span>'+fl+'</div>';
+          return runRow(it, fl);
         }).join("");
       }
       bd.innerHTML=html;

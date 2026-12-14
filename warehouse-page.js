@@ -55,13 +55,15 @@ function readPage(file) {
  * @param {object} warehouse ตัวที่ createWarehouse() คืนมา
  * @param {(req:object)=>string} whoOf คนที่กดคือใคร (ไว้ลงประวัติ)
  */
-function mountWarehouse(app, warehouse, whoOf, count) {
+function mountWarehouse(app, warehouse, whoOf, count, session) {
   const express = require("express");
   const json = express.json({ limit: "64kb" });
 
-  function guard(req, res) {
+  async function guard(req, res) {
+    /* 🚪 ลิงก์ส่วนตัวของพนักงานโกดัง **หรือ** กุญแจเดิม (ภูม 2026-12-14) */
+    if (session) return !!(await session.apiGuard(req, res, "warehouse3d"));
     const k = checkKey(req);
-    if (k === "no-key")  { res.status(503).json({ error: NO_KEY_MSG }); return false; }
+    if (k === "no-key") { res.status(503).json({ error: NO_KEY_MSG }); return false; }
     if (k === "bad-key") { res.status(401).json({ error: "คีย์ไม่ถูกต้อง" }); return false; }
     return true;
   }
@@ -93,7 +95,12 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /* ── หน้าเว็บ ──────────────────────────────────────────────── */
 
-  const servePage = (file) => (req, res) => {
+  const servePage = (file) => async (req, res) => {
+    if (session) {
+      const who2 = await session.pageGuard(req, res, "warehouse3d", { cleanUrl: req.path });
+      if (!who2) return;
+      return res.type("html").send(readPage(file));
+    }
     const k = checkKey(req);
     if (k === "no-key")  return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
     if (k === "bad-key") return res.status(401).type("text/plain; charset=utf-8")
@@ -129,7 +136,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ภาพรวมทั้งโกดัง (ผัง + ของที่วาง + สถานะสด) */
   app.get("/warehouse/api/view", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireTables(res))) return;
       /* 🔗 ลิงก์หน้า 'ยิงเก็บเข้าชั้น' ของ Pacred — จอ 3D เอาไปทำปุ่ม (ภูม 2026-11-17)
@@ -141,7 +148,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** สถานะของแทรคเดียว — หน้าคีย์ตำแหน่งใช้เตือนตอนพิมพ์ */
   app.get("/warehouse/api/job", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       const t = String(req.query.tracking || "").trim();
       if (!t) return res.status(400).json({ error: "ไม่ได้ใส่เลขแทรค" });
@@ -172,7 +179,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** 🔎 ค้นหาในชั้นวาง */
   app.get("/warehouse/api/find", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireTables(res))) return;
       const rows = await warehouse.find(req.query.q);
@@ -219,7 +226,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
    * body: { slot, wh, kind: "small"|"nocode", name, note }  ·  { slot, wh, drop: true } = เอาออก
    */
   app.post("/warehouse/api/cage", json, async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireTables(res))) return;
       const b = req.body || {};
@@ -232,7 +239,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ประวัติการย้ายของแทรคนี้ */
   app.get("/warehouse/api/history", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireTables(res))) return;
       res.json({ rows: await warehouse.history(req.query.tracking, req.query.limit) });
@@ -251,7 +258,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** สถานะตอนนี้ — รอบที่เปิดอยู่ + ผลเทียบสด */
   app.get("/warehouse/api/count/now", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       const open = await count.openSession(req.query.wh);
@@ -262,7 +269,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
   });
 
   app.post("/warehouse/api/count/open", json, async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       res.json(await count.open({ wh: req.body && req.body.wh, by: who(req), note: req.body && req.body.note }));
@@ -272,7 +279,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
   });
 
   app.post("/warehouse/api/count/scan", json, async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       const b = req.body || {};
@@ -285,7 +292,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ยิงพลาดต้องแก้ได้ — ไม่งั้นพนักงานจะเลี่ยงไม่ใช้ */
   app.post("/warehouse/api/count/undo", json, async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       res.json(await count.undoLast({ wh: req.body && req.body.wh, by: who(req) }));
@@ -293,7 +300,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
   });
 
   app.post("/warehouse/api/count/close", json, async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       res.json(await count.close({ wh: req.body && req.body.wh, by: who(req) }));
@@ -302,7 +309,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ประวัติรอบนับ */
   app.get("/warehouse/api/count/list", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       res.json({ rows: await count.list({ wh: req.query.wh, limit: req.query.limit }) });
@@ -311,7 +318,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ผลของรอบใดรอบหนึ่ง (ดูย้อนหลัง) */
   app.get("/warehouse/api/count/report", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       res.json(await count.report(req.query.id));
@@ -320,7 +327,7 @@ function mountWarehouse(app, warehouse, whoOf, count) {
 
   /** ไฟล์สรุปส่งพี่ป๊อป — CSV เปิดด้วย Excel (BOM ให้ภาษาไทยไม่เพี้ยน) */
   app.get("/warehouse/api/count/export", async (req, res) => {
-    if (!guard(req, res)) return;
+    if (!(await guard(req, res))) return;
     try {
       if (!(await requireCountTables(res))) return;
       const { session, result } = await count.report(req.query.id);
@@ -345,8 +352,8 @@ function mountWarehouse(app, warehouse, whoOf, count) {
   });
 
   /** ผังเปล่า (ไม่ต้องมีฐาน) — ไว้เช็คว่าหน้าเปิดได้ก่อนลง SQL */
-  app.get("/warehouse/api/layout", (req, res) => {
-    if (!guard(req, res)) return;
+  app.get("/warehouse/api/layout", async (req, res) => {
+    if (!(await guard(req, res))) return;
     res.json(LAYOUT.buildLayout());
   });
 

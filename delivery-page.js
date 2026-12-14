@@ -143,46 +143,50 @@ function injectPlan(html) {
   return out;
 }
 
-function mountDelivery(app, delivery) {
+function mountDelivery(app, delivery, session) {
   const express = require("express");
   const json = express.json({ limit: "2mb" });
 
   /* หน้าเว็บ */
-  app.get("/delivery", (req, res) => {
-    const k = checkKey(req);
-    if (k === "no-key") return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
-    if (k === "bad-key") {
-      /* ใส่คีย์มาแล้วผิด = เตือน · ไม่ได้ใส่มาเลย = หน้ากรอกคีย์ (ไม่ใช่หน้า error เปล่าๆ) */
-      const tried = !!String(req.query.key || req.get("x-delivery-key") || "").trim();
-      return res
-        .status(tried ? 401 : 200)
-        .type("html")
-        .send(signInPage(tried, { title: "วางแผนจัดส่ง", emoji: "🚚", next: "/delivery" }));
-    }
-    /* 🔑 เข้าด้วย ?key=… ถูก ⇒ แลกเป็นคุกกี้ แล้วเด้งไป /delivery เปล่าๆ */
-    if (cameWithKey(req)) {
-      setSession(res);
-      return res.redirect(302, "/delivery");
+  app.get("/delivery", async (req, res) => {
+    /* 🚪 ด่านใหม่ (ภูม 2026-12-14): ลิงก์ส่วนตัวของพนักงาน **หรือ** กุญแจเดิมของภูม
+       🪤 ยังไม่ได้ต่อ session (เช่น เทสเก่า) = ใช้ด่านกุญแจเดิมเหมือนเดิมทุกอย่าง */
+    let allowIds = null;
+    if (session) {
+      const who = await session.pageGuard(req, res, "delivery", {
+        cleanUrl: "/delivery",
+        /* ไม่มีลิงก์ส่วนตัว = ให้หน้ากรอกคีย์เดิมขึ้นมา (ภูมยังเข้าทางเดิมได้) */
+        signInPage: () => signInPage(false, { title: "วางแผนจัดส่ง", emoji: "🚚", next: "/delivery" }),
+      });
+      if (!who) return;                       // ตอบไปแล้ว (เด้ง/ปฏิเสธ)
+      allowIds = session.railIdsFor(who);
+    } else {
+      const k = checkKey(req);
+      if (k === "no-key") return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
+      if (k === "bad-key") {
+        const tried = !!String(req.query.key || req.get("x-delivery-key") || "").trim();
+        return res.status(tried ? 401 : 200).type("html")
+          .send(signInPage(tried, { title: "วางแผนจัดส่ง", emoji: "🚚", next: "/delivery" }));
+      }
+      if (cameWithKey(req)) { setSession(res); return res.redirect(302, "/delivery"); }
     }
     res.type("html").send(injectPwa(
-      injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html", RAIL_ITEMS),
+      injectRail(injectPlan(readFileCached("delivery.html")), "delivery", "delivery.html", RAIL_ITEMS, allowIds),
       "/delivery"
     ));
   });
 
   /* หมุดลูกค้า (ไฟล์ static · จับคู่กับงานด้วยรหัส PR) */
-  app.get("/delivery/api/pins", (req, res) => {
-    const k = checkKey(req);
-    if (k !== "ok") return res.status(k === "no-key" ? 503 : 401).json({ error: k === "no-key" ? NO_KEY_MSG : "คีย์ไม่ถูกต้อง" });
+  app.get("/delivery/api/pins", async (req, res) => {
+    if (!(await guard(req, res))) return;
     try { res.type("application/json").send(readFileCached("delivery-pins.json")); }
     catch (e) { res.json({ count: 0, pins: [], error: "ยังไม่มีไฟล์หมุด (delivery-pins.json)" }); }
   });
 
   /* 🗺 เส้นขอบเขต (ไฟล์ static ~270 KB) — โหลดตอนคนเปิดชั้น "เขต" บนแผนที่เท่านั้น
      ภูม: *"เวลากดก็จะมีเส้นปะตามเขตที่เรากดเลย เหมือนในgoogle map"* */
-  app.get("/delivery/api/districts", (req, res) => {
-    const k = checkKey(req);
-    if (k !== "ok") return res.status(k === "no-key" ? 503 : 401).json({ error: k === "no-key" ? NO_KEY_MSG : "คีย์ไม่ถูกต้อง" });
+  app.get("/delivery/api/districts", async (req, res) => {
+    if (!(await guard(req, res))) return;
     try { res.type("application/json").send(readFileCached("district-shape.json")); }
     catch (e) { res.json({ "ขอบ": {}, error: "ยังไม่มีไฟล์ขอบเขต (district-shape.json) — รัน node scripts/build-district-geo.mjs" }); }
   });
@@ -204,7 +208,9 @@ function mountDelivery(app, delivery) {
     desc: "งานที่ต้องส่งวันนี้ · แชร์ตำแหน่งให้หัวหน้า",
   });
 
-  function guard(req, res) {
+  async function guard(req, res) {
+    /* 🚪 ลิงก์ส่วนตัว **หรือ** กุญแจเดิม — ตัวตัดสินเดียวกับหน้าเว็บ */
+    if (session) return !!(await session.apiGuard(req, res, "delivery"));
     const k = checkKey(req);
     if (k === "no-key") { res.status(503).json({ error: NO_KEY_MSG }); return false; }
     if (k === "bad-key") { res.status(401).json({ error: "คีย์ไม่ถูกต้อง" }); return false; }
@@ -212,7 +218,7 @@ function mountDelivery(app, delivery) {
   }
   const api = (method, route, run) =>
     app[method](route, method === "post" ? json : (req, res, next) => next(), async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!(await guard(req, res))) return;
       try { res.json(await run(req)); }
       catch (e) {
         const msg = (e && e.message) || "มีบางอย่างผิดพลาด";

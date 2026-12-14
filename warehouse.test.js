@@ -1182,7 +1182,8 @@ ok("ค้นกรงได้จากชื่อ (ข้ามโกดั�
 
 ok("🔒 ท่อกรงอยู่หลังด่านคีย์เหมือนท่ออื่น", () => {
   const page = readFile("warehouse-page.js");
-  assert.ok(/app\.post\("\/warehouse\/api\/cage", json, async \(req, res\) => \{\s*if \(!guard\(req, res\)\) return;/.test(page),
+  /* 🔑 ด่านเป็น async ตั้งแต่ 2026-12-14 (รับลิงก์ส่วนตัวของพนักงานด้วย) ⇒ รับได้ทั้ง 2 รูป */
+  assert.ok(/app\.post\("\/warehouse\/api\/cage", json, async \(req, res\) => \{\s*if \(!\(?await guard\(req, res\)\)?\) return;/.test(page),
     "ท่อกรงต้องมี guard บรรทัดแรก");
 });
 

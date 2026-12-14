@@ -100,6 +100,13 @@ const { createManager } = require("./manager");
 const { mountManager, managerLink } = require("./manager-page");
 const staffRegistry = createStaffRegistry(supabase, pacredGet);
 const warehouse = createWarehouse(supabase, pacredGet, pacredPost);
+
+/* 🎫 ใครเปิดหน้าไหนได้ (ภูม 2026-12-14) — ลิงก์ส่วนตัวของพนักงาน หรือ กุญแจเดิมของภูม
+   🔑 ต่อให้ทุกหน้าใช้ตัวเดียวกัน ⇒ ติ๊กสิทธิ์ที่เดียว มีผลทุกหน้าพร้อมกัน */
+const appSession = require("./app-session").createAppSession(
+  staffRegistry,
+  require("./manager-auth"),
+);
 const manager = createManager(supabase);
 /* 🚚 Delivery Planner (ภูม 2026-11-22) — วางแผนจัดส่ง · ดึงงานพร้อมส่งผ่านท่อโกดังเดิม · ไม่แตะ Pacred */
 const { createDelivery } = require("./delivery");
@@ -2427,13 +2434,13 @@ app.post("/webhook", middleware(lineConfig), (req, res) => {
 mountStaffAdmin(app, staffRegistry, templateStore, lineBudget, SAVER_ON ? notifySaver : null);
 
 // 🏭 หน้าโกดัง 3D (ภูม 2026-11-12) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
-mountWarehouse(app, warehouse, null, warehouseCount);
+mountWarehouse(app, warehouse, null, warehouseCount, appSession);
 
 // 🧑‍💼 หน้าศูนย์จัดการโกดัง (ภูม 2026-11-20) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
-mountManager(app, manager);
+mountManager(app, manager, appSession);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
-mountDelivery(app, delivery);
+mountDelivery(app, delivery, appSession);
 
 // 🚚 แอปคนขับ (ภูม 2026-12-14) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDriverApp(app, { staffRegistry, warehouse });

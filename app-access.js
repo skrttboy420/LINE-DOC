@@ -39,7 +39,7 @@ const APP_LIST = [
     id: "warehouse3d",
     label: "โกดัง 3D",
     desc: "ผังโกดัง · ช่องเก็บของ",
-    href: "/manager/warehouse-3d",
+    href: "/warehouse",
     rail: true,
   },
   {

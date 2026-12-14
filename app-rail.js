@@ -16,25 +16,23 @@
 // ============================================================
 
 /** ทะเบียนแอปในแถบ — เรียงตามลำดับที่อยากให้เห็น */
-const APPS = [
-  {
-    id: "manager",
-    href: "/manager",
-    label: "ศูนย์จัดการ",
-    title: "ศูนย์จัดการโกดัง",
-    // 🧑‍💼 คนในกรอบ
-    icon:
-      '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0M9.5 10h5M9.5 13.5h5M9.5 17h3"/>',
-  },
-  {
-    id: "delivery",
-    href: "/delivery",
-    label: "วางแผนจัดส่ง",
-    title: "วางแผนจัดส่ง",
-    // 🚚 รถ
-    icon: '<path d="M3 16V6h11v10M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
-  },
-];
+/**
+ * 🎨 ไอคอนของแต่ละแอป — ชื่อ/ลิงก์/ลำดับอยู่ใน app-access.js ที่เดียว
+ *    (เดิมทะเบียนอยู่ 2 ที่ ⇒ วันไหนเพิ่มแอป จะมีที่ที่ลืมแก้ · ภูม 2026-12-14)
+ */
+const ICONS = {
+  /* 🚚 รถ */
+  delivery: '<path d="M3 16V6h11v10M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  /* 📦 ชั้นวางของ */
+  warehouse3d: '<path d="M3 7h18v4H3zM3 13h18v4H3zM7 7V5h10v2M7 17v2h10v-2"/>',
+  /* 🧑‍💼 คนในกรอบ */
+  manager: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0M9.5 10h5M9.5 13.5h5M9.5 17h3"/>',
+};
+
+/** แอปที่ขึ้นแถบ — ยกทะเบียนจาก app-access มาเติมไอคอน */
+const APPS = require("./app-access").APP_LIST
+  .filter((a) => a.rail)
+  .map((a) => ({ id: a.id, href: a.href, label: a.label, title: a.desc, icon: ICONS[a.id] || "" }));
 
 const MARK = "<!--__APP_RAIL__-->";
 
@@ -181,7 +179,7 @@ function railCss() {
  *    🪤 ไม่ทำเป็นลิงก์ เพราะของพวกนี้อยู่ในหน้าเดียวกัน (เปิดลิ้นชักทับ ไม่โหลดหน้าใหม่)
  *    🔒 หน้าอื่นไม่ส่ง = ไม่มีกลุ่มนี้เลย (ศูนย์จัดการไม่ขึ้นปุ่มที่กดไม่ได้)
  */
-function railHtml(currentId, pageItems) {
+function railHtml(currentId, pageItems, allowIds) {
   const brand =
     '<div class="arail-brand">' +
     '<span class="arail-mark"><svg viewBox="0 0 24 24">' +
@@ -192,7 +190,9 @@ function railHtml(currentId, pageItems) {
     '<button type="button" class="arail-x" id="arailX" title="พับแถบเมนู" aria-label="พับแถบเมนู">' +
     '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button></div>' +
     '<div class="arail-grp">แอป</div>';
-  const items = APPS.map((a) => {
+  /* 🚪 เห็นเฉพาะแอปที่ตัวเองมีสิทธิ์ — ไม่ส่งมา = เห็นครบ (ของเดิมที่ยังไม่ต่อสิทธิ์) */
+  const visible = Array.isArray(allowIds) ? APPS.filter((a) => allowIds.includes(a.id)) : APPS;
+  const items = visible.map((a) => {
     const on = a.id === currentId ? ' class="on" aria-current="page"' : "";
     return (
       '<a href="' + esc(a.href) + '"' + on + ' title="' + esc(a.title) + '">' +
@@ -240,14 +240,14 @@ function railHtml(currentId, pageItems) {
  * 🪤 หาเครื่องหมายไม่เจอ = โยน error ทันที (ไม่ปล่อยให้หน้าเสิร์ฟออกไปแบบไม่มีแถบเงียบๆ
  *    แล้วภูมงงว่าทำไมเมนูหาย) — แบบเดียวกับตัวฝังเช็คลิสต์ใน manager-page.js
  */
-function injectRail(html, currentId, fileLabel, pageItems) {
+function injectRail(html, currentId, fileLabel, pageItems, allowIds) {
   if (!APPS.some((a) => a.id === currentId)) {
     throw new Error("app-rail: ไม่รู้จักแอป '" + currentId + "' — ดูทะเบียน APPS ใน app-rail.js");
   }
   if (html.indexOf(MARK) < 0) {
     throw new Error((fileLabel || "หน้าเว็บ") + ": หาเครื่องหมาย __APP_RAIL__ ไม่เจอ — แถบสลับแอปจะไม่ขึ้น");
   }
-  return html.split(MARK).join(railHtml(currentId, pageItems));
+  return html.split(MARK).join(railHtml(currentId, pageItems, allowIds));
 }
 
 module.exports = { APPS, MARK, W, W_MD, W_SM, railHtml, injectRail };

@@ -171,7 +171,8 @@ function fakeApp() {
     const src = fs.readFileSync(__dirname + "/delivery-page.js", "utf8");
     const api = src.match(/const api = \([\s\S]*?\n    \}\);/);
     assert.ok(api, "หาตัวห่อ api ไม่เจอ");
-    assert.ok(/if \(!guard\(req, res\)\) return;/.test(api[0]), "ทุกท่อข้อมูลต้องผ่าน guard");
+    /* 🔑 ด่านเป็น async ตั้งแต่ 2026-12-14 (รับลิงก์ส่วนตัวของพนักงานด้วย) ⇒ รับได้ทั้ง 2 รูป */
+    assert.ok(/if \(!\(?await guard\(req, res\)\)?\) return;/.test(api[0]), "ทุกท่อข้อมูลต้องผ่าน guard");
   });
 
   await ok("หน้าจัดส่งกับหน้าคนขับฝังของแอปแล้วทั้งคู่", () => {

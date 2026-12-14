@@ -98,7 +98,7 @@ function page() {
     <h2>② คนที่ผูกไลน์แล้ว <span class="muted" id="cnt"></span></h2>
     <p class="muted">ติ๊กหมวดที่ให้เขาได้รับ — กดแล้วบันทึกทันที · <span style="border-bottom:1px dashed #999">เส้นประ</span> = หมวดที่ควรติ๊กเองเท่านั้น · กด ⚙ หลังชื่อหมวดเพื่อแก้ข้อความที่บอทจะส่ง</p>
     <p class="muted" id="tplWarn"></p>
-    <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>หมวดแจ้งเตือน</th><th></th></tr></thead>
+    <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>เข้าแอปไหนได้</th><th>หมวดแจ้งเตือน</th><th></th></tr></thead>
     <tbody id="rows"><tr><td colspan="4" class="muted">กำลังโหลด…</td></tr></tbody></table>
   </div>
 </main>
@@ -133,14 +133,14 @@ const KEY = new URLSearchParams(location.search).get("key") || "";
 const api = (p, body) => fetch("/admin/api/" + p + "?key=" + encodeURIComponent(KEY), body
   ? { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) } : {})
   .then(r => r.json());
-let CATS = [], SENS = [], TPL = {}, TPL_READY = false, FIELDS = {}, KIND_OF = {}, CUR = null;
+let CATS = [], SENS = [], APPS = [], LINKBASE = "", TPL = {}, TPL_READY = false, FIELDS = {}, KIND_OF = {}, CUR = null;
 const showErr = (m) => { document.getElementById("err").innerHTML = m ? '<div class="err">'+m+'</div>' : ""; };
 
 async function load() {
   const d = await api("data");
   if (d.error) return showErr(d.error);
   showErr("");
-  CATS = d.categories; SENS = d.sensitive;
+  CATS = d.categories; SENS = d.sensitive; APPS = d.apps || []; LINKBASE = d.linkBase || "";
   TPL = d.templates || {}; TPL_READY = !!d.templatesReady;
   FIELDS = d.fields || {}; KIND_OF = d.kindOf || {}; d0 = d.defaults || {};
   document.getElementById("tplWarn").innerHTML = TPL_READY ? ""
@@ -173,7 +173,7 @@ async function load() {
   }
 
   document.getElementById("rows").innerHTML = d.linked.length === 0
-    ? '<tr><td colspan="4" class="muted">ยังไม่มีใครผูกไลน์ — ออกรหัสเชิญข้างบนก่อน</td></tr>'
+    ? '<tr><td colspan="5" class="muted">ยังไม่มีใครผูกไลน์ — ออกรหัสเชิญข้างบนก่อน</td></tr>'
     : d.linked.map(s => {
       /* 🗂 จัดกลุ่มตาม c.group — ภูม: *"เรียงหมวดแจ้งเตือนให้ดูเป็นระเบียบก่อนให้ดูง่ายๆ"*
             ⚙ ขึ้นเฉพาะหมวดที่แก้ข้อความได้ (หมวดที่ยิงเองอย่าง hs_pending/system ไม่มี) */
@@ -192,6 +192,15 @@ async function load() {
       return '<tr class="'+(s.active?"":"off")+'"><td><b>'+(s.nickname||s.name)+'</b><br><span class="muted">'+s.name+'</span><br>'+
         (s.active?'<span class="pill ok">ทำงานอยู่</span>':'<span class="pill no">ลาออก · ล็อก</span>')+
         '</td><td class="muted">'+(s.department||"—")+'<br>'+(s.position||"—")+'</td>'+
+        /* 🚪 สิทธิ์เข้าแอป (ภูม 2026-12-14) — ติ๊กแล้วมีผลทุกหน้าทันที */
+        '<td><div class="chips">'+APPS.map(a =>
+          '<span class="chip app'+((s.apps||[]).includes(a.id)?" on":"")+'" data-u="'+s.line_user_id+'"'+
+          ' data-a="'+a.id+'" title="'+a.desc+'">'+a.label+'</span>').join("")+'</div>'+
+          ((s.apps||[]).length && s.app_token
+            ? '<div style="margin-top:7px"><button class="ghost" data-copy="'+s.line_user_id+'">📋 คัดลอกลิงก์</button>'+
+              ' <button class="ghost" data-newlink="'+s.line_user_id+'" title="ลิงก์เก่าใช้ไม่ได้ทันที">♻ ออกใหม่</button></div>'
+            : (s.apps||[]).length ? '<div class="muted" style="margin-top:6px;font-size:12px">ยังไม่มีลิงก์ — กดออกใหม่</div>' : '')+
+        '</td>'+
         '<td><div class="chips">'+chips+'</div></td>'+
         '<td><button class="ghost" data-unlink="'+s.line_user_id+'">ถอดออก</button></td></tr>';
     }).join("");
@@ -260,6 +269,37 @@ document.addEventListener("click", async (e) => {
   const gear = e.target.closest("[data-gear]");
   if (gear) { e.stopPropagation(); openGear(gear.dataset.gear); return; }
 
+  /* 🚪 ชิปสิทธิ์เข้าแอป (ภูม 2026-12-14) — ติ๊กแล้วมีผลทุกหน้าทันที */
+  const appChip = e.target.closest(".chip.app");
+  if (appChip) {
+    const tr = appChip.closest("tr");
+    const on = [...tr.querySelectorAll(".chip.app.on")].map(x => x.dataset.a);
+    const a = appChip.dataset.a;
+    const next = on.includes(a) ? on.filter(x => x !== a) : on.concat(a);
+    appChip.classList.toggle("on");
+    const r = await api("apps", { lineUserId: appChip.dataset.u, apps: next });
+    if (r.error) { showErr(r.error); appChip.classList.toggle("on"); } else { load(); }
+    return;
+  }
+  /* 📋 คัดลอกลิงก์ส่วนตัว — ส่งให้พนักงานทางไลน์ได้เลย */
+  const cp = e.target.dataset && e.target.dataset.copy;
+  if (cp) {
+    const r = await api("applink", { lineUserId: cp });
+    if (r.error) return showErr(r.error);
+    try { await navigator.clipboard.writeText(r.links.map(x => x.label + ": " + x.url).join(String.fromCharCode(10))); }
+    catch (err) { return showErr("คัดลอกไม่ได้ — ลิงก์: " + r.links.map(x => x.url).join(" ")); }
+    e.target.textContent = "✓ คัดลอกแล้ว";
+    setTimeout(() => { e.target.textContent = "📋 คัดลอกลิงก์"; }, 1800);
+    return;
+  }
+  /* ♻ ออกลิงก์ใหม่ — ลิงก์เก่าตายทันที (มือถือหาย · ส่งผิดคน) */
+  const nl = e.target.dataset && e.target.dataset.newlink;
+  if (nl) {
+    if (!confirm("ออกลิงก์ใหม่? ลิงก์เดิมของคนนี้จะใช้ไม่ได้ทันที (แอปที่เขาติดตั้งไว้ต้องเปิดจากลิงก์ใหม่)")) return;
+    const r = await api("applink", { lineUserId: nl, reset: true });
+    if (r.error) showErr(r.error); else { load(); alert("ออกลิงก์ใหม่แล้ว — กดคัดลอกลิงก์เพื่อส่งให้เขา"); }
+    return;
+  }
   const chip = e.target.closest(".chip");
   if (chip) {
     const tr = chip.closest("tr");
@@ -354,6 +394,9 @@ function mountStaffAdmin(app, registry, templateStore, lineBudget, notifySaver) 
         lineQuota: lineBudget ? lineBudget.status() : null,
         /* 🪫 โหมดประหยัดโควตา — บอกว่ารอบถัดไปกี่โมง · ค้างอยู่กี่เรื่อง */
         saver: notifySaver ? notifySaver.status(Date.now()) : null,
+        /* 🚪 ทะเบียนแอป + ที่อยู่เว็บ สำหรับคอลัมน์สิทธิ์ (ภูม 2026-12-14) */
+        apps: require("./app-access").APP_LIST,
+        linkBase: String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, ""),
         categories: registry.CATEGORIES,
         sensitive: [...registry.SENSITIVE],
         templates, templatesReady,
@@ -370,6 +413,36 @@ function mountStaffAdmin(app, registry, templateStore, lineBudget, notifySaver) 
       const { login, name } = req.body || {};
       if (!login) return res.status(400).json({ error: "ไม่ได้เลือกพนักงาน" });
       res.json(await registry.issueInvite(login, name));
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  /* 🚪 ติ๊กสิทธิ์เข้าแอป (ภูม 2026-12-14) */
+  app.post("/admin/api/apps", json, async (req, res) => {
+    if (!guard(req, res)) return;
+    try {
+      const { lineUserId, apps } = req.body || {};
+      if (!lineUserId) return res.status(400).json({ error: "ไม่ได้ระบุคน" });
+      const saved = await registry.setApps(lineUserId, apps);
+      /* ให้สิทธิ์แล้วยังไม่มีลิงก์ = ออกให้เลย จะได้กดคัดลอกส่งต่อได้ทันที */
+      if (saved.length) await registry.appTokenFor(lineUserId);
+      res.json({ ok: true, apps: saved });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  /* 🔗 ขอลิงก์ส่วนตัวของคนหนึ่ง (reset:true = ออกใหม่ ลิงก์เก่าตาย) */
+  app.post("/admin/api/applink", json, async (req, res) => {
+    if (!guard(req, res)) return;
+    try {
+      const { lineUserId, reset } = req.body || {};
+      if (!lineUserId) return res.status(400).json({ error: "ไม่ได้ระบุคน" });
+      const token = reset ? await registry.resetAppToken(lineUserId) : await registry.appTokenFor(lineUserId);
+      if (!token) return res.status(400).json({ error: "ออกลิงก์ไม่ได้ (คนนี้ลาออก/ถูกล็อก?)" });
+      const base = String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, "");
+      if (!base) return res.status(503).json({ error: "ยังไม่ได้ตั้ง RENDER_EXTERNAL_URL ที่ Render" });
+      const me = await registry.whoIs(lineUserId);
+      const { appsOf } = require("./app-access");
+      const links = appsOf(me).map((a) => ({ id: a.id, label: a.label, url: base + a.href + "?t=" + encodeURIComponent(token) }));
+      res.json({ ok: true, links });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

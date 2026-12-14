@@ -12,12 +12,28 @@ const rail = require("./app-rail");
 
 console.log("🧭 แถบสลับแอป (app-rail)");
 
-it("ทะเบียนมี 2 แอป และชื่อ/ลิงก์ไม่ซ้ำ", () => {
-  assert.deepEqual(rail.APPS.map((a) => a.id), ["manager", "delivery"]);
+it("🔑 ทะเบียนแถบ = แอปที่ rail:true ใน app-access (ห้ามมีทะเบียน 2 ชุดที่เถียงกัน)", () => {
+  /* เดิมรายชื่อแอปอยู่ใน app-rail เอง ⇒ เพิ่มแอปแล้วลืมแก้อีกที่
+     ตั้งแต่ 2026-12-14 ยกทะเบียนจาก app-access มาที่เดียว (ภูม: เมนูโกดัง 3D) */
+  const access = require("./app-access");
+  const want = access.APP_LIST.filter((a) => a.rail).map((a) => a.id);
+  assert.deepEqual(rail.APPS.map((a) => a.id), want);
   assert.equal(new Set(rail.APPS.map((a) => a.href)).size, rail.APPS.length);
   for (const a of rail.APPS) {
     assert.ok(a.label && a.title && a.icon, a.id + ": ต้องมี label/title/icon");
   }
+  /* 🔴 แอปคนขับห้ามขึ้นแถบ — คนขับต้องเห็นจอเดียว ไม่ใช่เมนูของหัวหน้า */
+  assert.ok(!rail.APPS.some((a) => a.id === "driver"), "แอปคนขับต้องไม่อยู่ในแถบ");
+});
+
+it("🚪 ส่งรายการสิทธิ์มา = เห็นเฉพาะแอปนั้น (ภูม 2026-12-14)", () => {
+  const only = rail.railHtml("delivery", null, ["delivery"]);
+  assert.ok(only.includes('href="/delivery"'), "ต้องมีแอปที่ได้สิทธิ์");
+  assert.ok(!only.includes('href="/manager"'), "ห้ามเห็นศูนย์จัดการ (มีคะแนนประเมิน)");
+  assert.ok(!only.includes('href="/warehouse"'), "ห้ามเห็นโกดัง 3D ที่ไม่ได้ติ๊กให้");
+  /* ไม่ส่งมา = เห็นครบ (หน้าที่ยังไม่ต่อสิทธิ์ต้องไม่พัง) */
+  const all = rail.railHtml("delivery");
+  for (const a of rail.APPS) assert.ok(all.includes('href="' + a.href + '"'), a.id);
 });
 
 it("แถบมีลิงก์ของทุกแอปในทะเบียน", () => {

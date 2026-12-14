@@ -79,27 +79,33 @@ function shareUrlOf(token) {
  * @param {object} app      express app
  * @param {object} manager  ตัวที่ createManager() คืนมา
  */
-function mountManager(app, manager) {
+function mountManager(app, manager, session) {
   const express = require("express");
   /* 🔑 limit ใหญ่กว่า warehouse เพราะหน้านี้ส่งรูปใบขับขี่ (data URL บีบแล้ว ~ ไม่กี่ร้อย KB) */
   const json = express.json({ limit: "8mb" });
 
   /* หน้าเว็บ — gate ด้วยคีย์ */
-  app.get("/manager", (req, res) => {
-    const k = checkKey(req);
-    if (k === "no-key") return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
-    if (k === "bad-key") {
-      /* ใส่คีย์มาแล้วผิด = เตือน · ไม่ได้ใส่มาเลย = หน้ากรอกคีย์เฉยๆ (ไม่ใช่หน้า error) */
-      const tried = !!String(req.query.key || req.get("x-manager-key") || "").trim();
-      return res.status(tried ? 401 : 200).type("html").send(signInPage(tried));
+  app.get("/manager", async (req, res) => {
+    /* 🚪 ด่านใหม่ (ภูม 2026-12-14) — หน้านี้มีคะแนนประเมินพนักงาน
+       ⇒ ต้องติ๊กสิทธิ์ "manager" ให้เป็นรายคน · กุญแจเดิมของภูมยังใช้ได้ */
+    let allowIds = null;
+    if (session) {
+      const who2 = await session.pageGuard(req, res, "manager", {
+        cleanUrl: "/manager",
+        signInPage: () => signInPage(false),
+      });
+      if (!who2) return;
+      allowIds = session.railIdsFor(who2);
+    } else {
+      const k = checkKey(req);
+      if (k === "no-key") return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
+      if (k === "bad-key") {
+        const tried = !!String(req.query.key || req.get("x-manager-key") || "").trim();
+        return res.status(tried ? 401 : 200).type("html").send(signInPage(tried));
+      }
+      if (cameWithKey(req)) { setSession(res); return res.redirect(302, "/manager"); }
     }
-    /* 🔑 เข้าด้วย ?key=… ถูก ⇒ แลกเป็นคุกกี้ แล้วเด้งไป /manager เปล่าๆ
-          (คีย์หายจากช่อง URL · ประวัติเบราว์เซอร์ · ภาพหน้าจอ ตั้งแต่วินาทีแรก) */
-    if (cameWithKey(req)) {
-      setSession(res);
-      return res.redirect(302, "/manager");
-    }
-    res.type("html").send(injectRail(injectChecklist(readPage("manager.html")), "manager", "manager.html"));
+    res.type("html").send(injectRail(injectChecklist(readPage("manager.html")), "manager", "manager.html", null, allowIds));
   });
 
   /* หน้ากรอกคีย์ส่งมาที่นี่ — POST ⇒ คีย์ไม่ติดไปกับ URL เลย */
@@ -137,7 +143,8 @@ function mountManager(app, manager) {
 
   /* ── ท่อข้อมูล (ทุกเส้นต้องผ่านคีย์) ───────────────────────────── */
 
-  function guard(req, res) {
+  async function guard(req, res) {
+    if (session) return !!(await session.apiGuard(req, res, "manager"));
     const k = checkKey(req);
     if (k === "no-key") { res.status(503).json({ error: NO_KEY_MSG }); return false; }
     if (k === "bad-key") { res.status(401).json({ error: "คีย์ไม่ถูกต้อง" }); return false; }
@@ -153,7 +160,7 @@ function mountManager(app, manager) {
   /** ครอบ handler: ผ่านคีย์ก่อน แล้วค่อยทำ · error = ข้อความไทยที่คนอ่านรู้เรื่อง */
   const api = (method, route, run) =>
     app[method](route, method === "post" ? json : (req, res, next) => next(), async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!(await guard(req, res))) return;
       try {
         res.json(await run(req));
       } catch (e) {

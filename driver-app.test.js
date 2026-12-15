@@ -64,5 +64,35 @@ it("🎯 งานที่โชว์ต้องเป็นของคน�
     "ต้องกรองรอบด้วย driverCode = รหัสของคนที่เปิด");
 });
 
+it("🔴 เปิดจากในแอปไลน์ = ไม่เด้งทิ้งโทเคน (ไม่งั้นก๊อปไป Chrome ไม่ได้)", () => {
+  /* บั๊กที่ภูมเจอจริง 2026-12-15: *"กอปลิงค์ไปวางใน google chome มันขึ้นว่าลิงค์ส่วนตัว"*
+     เพราะเราเด้งไป URL สะอาดทันที ⇒ ช่องที่อยู่ในไลน์ไม่มีโทเคนให้ก๊อปแล้ว */
+  const d = require("./driver-app");
+  const ua = (u) => ({ headers: { "user-agent": u } });
+  assert.equal(d.inAppBrowser(ua("Mozilla/5.0 (iPhone) Line/14.5.0")), true, "ไลน์ต้องถูกจับได้");
+  assert.equal(d.inAppBrowser(ua("Mozilla/5.0 FBAN/FBIOS")), true, "เฟซบุ๊กด้วย");
+  assert.equal(d.inAppBrowser(ua("Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile")), false,
+    "🔴 Chrome ต้องไม่ถูกจับ (ไม่งั้นคนเปิดใน Chrome เจอหน้าคั่นทุกครั้ง)");
+  assert.equal(d.inAppBrowser({ headers: {} }), false, "ไม่มี UA = ถือว่าเบราว์เซอร์ปกติ");
+  /* เส้นทางต้องเช็ค go=1 เพื่อให้ปุ่ม "ใช้ในไลน์เลย" ผ่านไปได้ */
+  assert.ok(/inAppBrowser\(req\) && String\(req\.query\.go \|\| ""\) !== "1"/.test(srv),
+    "ต้องมีทางออกด้วย go=1");
+});
+
+it("📋 หน้าต้อนรับ: โชว์ลิงก์ย่อ แต่ปุ่มคัดลอกต้องได้ตัวเต็ม", () => {
+  const d = require("./driver-app");
+  const url = "https://x.onrender.com/delivery/me?t=AbCdEfGhIjKlMnOpQrStUvWx";
+  const html = d.welcomePage("เบน · AD036", url, "Mozilla/5.0 (Linux; Android 13) Line/14");
+  assert.ok(html.includes('data-full="' + url + '"'), "ต้องเก็บลิงก์เต็มไว้ใน data-full");
+  assert.ok(html.includes("?t=…"), "ที่โชว์ต้องย่อโทเคน");
+  assert.ok(!html.includes(">" + url + "<"), "ห้ามโชว์โทเคนเต็มบนจอ");
+  assert.ok(/intent:\/\/x\.onrender\.com.*package=com\.android\.chrome/.test(html),
+    "Android ต้องได้ปุ่ม intent:// ของ Chrome");
+  const ios = d.welcomePage("เบน", url, "Mozilla/5.0 (iPhone) Line/14");
+  assert.ok(ios.includes("googlechrome://x.onrender.com"), "iPhone ต้องได้ googlechrome://");
+  /* ปุ่มเข้าใช้ในไลน์ต้องพา go=1 ไปด้วย ไม่งั้นวนกลับมาหน้านี้ */
+  assert.ok(html.includes("&go=1"), "ปุ่มใช้ในไลน์ต้องมี go=1");
+});
+
 console.log(`\n${fail === 0 ? "✅" : "❌"} ${pass} ผ่าน · ${fail} ตก`);
 process.exit(fail === 0 ? 0 : 1);

@@ -46,6 +46,14 @@ const APP_LIST = [
     rail: true,
   },
   {
+    id: "jarvis",
+    label: "JARVIS",
+    emoji: "🪐",
+    desc: "ผู้ช่วยพูดถามได้ · ถามสถานะของ ถามยอดวันนี้ (ติดตั้งลงมือถือได้)",
+    href: "/jarvis",
+    rail: true,
+  },
+  {
     id: "manager",
     label: "ศูนย์จัดการ",
     emoji: "🧭",

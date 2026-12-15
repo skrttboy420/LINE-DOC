@@ -98,6 +98,9 @@ const { createCount } = require("./warehouse-count");
 /* 🧑‍💼 ศูนย์จัดการโกดัง (ภูม 2026-11-20) — แอปแยกของหัวหน้า เก็บในฐานของบอท (mgr_*) ไม่แตะ Pacred */
 const { createManager } = require("./manager");
 const { mountManager, managerLink } = require("./manager-page");
+/* 🪐 ผู้ช่วยพูดถามได้ (ภูม 2026-12-15) — สมองแยกไฟล์ · หน้าเว็บแยกไฟล์ */
+const { createJarvis } = require("./jarvis-brain");
+const { mountJarvis } = require("./jarvis-page");
 const staffRegistry = createStaffRegistry(supabase, pacredGet);
 const warehouse = createWarehouse(supabase, pacredGet, pacredPost);
 
@@ -2438,6 +2441,7 @@ mountWarehouse(app, warehouse, null, warehouseCount, appSession);
 
 // 🧑‍💼 หน้าศูนย์จัดการโกดัง (ภูม 2026-11-20) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountManager(app, manager, appSession);
+mountJarvis(app, createJarvis(pacredGet), appSession);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

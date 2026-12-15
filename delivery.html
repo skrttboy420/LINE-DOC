@@ -1650,7 +1650,7 @@
       if(own.length){
         if(order.length) html+='<div class="grp own">🚚 รถเราเองไปส่งถึงบ้าน<span class="n">'+own.length+' ชิ้น</span></div>';
         html+=own.map(function(it){
-          if(!hasGeo(stopGeo(it)))noPin++;   /* นับตามหมุดที่ใช้จริง ไม่ใช่พิกัดดิบ (ภูม 15/12) */
+          if(!hasGeo(it))noPin++;
           var fl = it.done ? '<span class="fl ok">ส่งแล้ว</span>'
                  : (!hasGeo(it) ? '<span class="fl no">ยังไม่มีหมุด</span>'
                  : (it.geo!=="driver" ? '<span class="fl ru">หมุดคร่าวๆ</span>' : ''));
@@ -1672,11 +1672,10 @@
       /* ปักจุดที่มีหมุดลงแผนที่ + ซูมให้เห็นทั้งรอบ */
       var pts=[];
       items.forEach(function(it){
-        var g=stopGeo(it);
-        if(!g||!hasGeo(g))return;
-        var m=L.marker([g.lat,g.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
-          .bindPopup(stopPop(it,g),{maxWidth:280,minWidth:200});
-        m.addTo(map); runLayers.push(m); pts.push([g.lat,g.lng]);
+        if(!hasGeo(it))return;
+        var m=L.marker([it.lat,it.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
+          .bindPopup(stopPop(it),{maxWidth:280,minWidth:200});
+        m.addTo(map); runLayers.push(m); pts.push([it.lat,it.lng]);
       });
       if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:14});
     }).catch(function(e){ bd.innerHTML='<div class="empty">ดึงของในรอบไม่ได้ — '+esc(errMsg(e))+'</div>'; });
@@ -1708,11 +1707,10 @@
         lists.forEach(function(items){
           items.forEach(function(it){
             n++; if(it.done)done++;
-            var g=stopGeo(it);
-            if(!g||!hasGeo(g))return;
-            var m=L.marker([g.lat,g.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
-              .bindPopup(stopPop(it,g),{maxWidth:280,minWidth:200});
-            m.addTo(map); runLayers.push(m); pts.push([g.lat,g.lng]);
+            if(!hasGeo(it))return;
+            var m=L.marker([it.lat,it.lng],{icon:runPinIcon(it.done),zIndexOffset:800})
+              .bindPopup(stopPop(it),{maxWidth:280,minWidth:200});
+            m.addTo(map); runLayers.push(m); pts.push([it.lat,it.lng]);
           });
         });
         if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(.22),{maxZoom:14});
@@ -1729,34 +1727,10 @@
    *   แล้วถ้าอยากดูงานก็ทำปุ่มให้ไปดูระบบ pacred"*
    * 🔒 จอนี้ **ดูอย่างเดียว** — มีได้แค่ปุ่มพาไป ไม่มีปุ่มสั่งงาน (กติกาของภูมตั้งแต่ต้น)
    */
-  /* 📍 หมุดของจุดส่งในรอบที่มอบหมายแล้ว (ภูม 2026-12-15:
-   *    *"PR168 หมุดที่ขึ้นมันผิดโลเคชั่น ลูกค้ามี 2 โลเคชั่น … ส่วนใหญ่จะไปส่ง ปีกไม้สาย 2"*)
-   *
-   * 🪤 เดิมแท็บนี้ใช้พิกัดที่ Pacred ส่งมาตรงๆ อย่างเดียว ⇒ งานที่ไม่มีหมุดจริง
-   *    ระบบเดาจากชื่อตำบล (ทวีวัฒนา = บ้านลูกค้า) หมุดเลยไปผิดที่
-   * ✅ ใช้กติกาเดียวกับแท็บ "ขนส่ง" (loadJobs):
-   *      ① หมุดที่คนขับปักเอง (แม่นสุด ชนะทุกอย่าง)
-   *      ② หมุดที่บันทึกไว้ในไฟล์ (ที่ส่งประจำของลูกค้ารายนั้น)
-   *      ③ พิกัดคร่าวๆ ระดับตำบล/อำเภอที่ Pacred เดาให้
-   */
-  function stopGeo(it){
-    var pin=(pinByPr[it.pr]||[])[0];
-    var feed=hasGeo(it)?{lat:+it.lat,lng:+it.lng,geo:it.geo||"tambon",address:it.address}:null;
-    if(feed&&feed.geo==="driver") return feed;                 /* ① คนขับปักเอง */
-    if(pin) return {lat:pin.lat,lng:pin.lng,geo:"saved",address:pin.address||it.address};  /* ② หมุดที่บันทึกไว้ */
-    return feed;                                                /* ③ คร่าวๆ หรือไม่มีเลย */
-  }
-
-  function stopPop(it,g){
-    g=g||it;
-    /* ที่อยู่ตามหมุดที่ใช้จริง — ถ้าต่างจากที่อยู่บนงาน บอกทั้งคู่ จะได้รู้ว่าทำไมหมุดอยู่ตรงนี้ */
-    var addrPin=g.address||it.address||"";
-    var addrJob=it.address||"";
-    var addrHtml=addrPin?('<br>'+esc(addrPin)):'';
-    if(addrJob&&addrPin&&addrJob!==addrPin) addrHtml+='<br><span style="color:#9a6b00">ที่อยู่บนงาน: '+esc(addrJob)+'</span>';
+  function stopPop(it){
     var h='<div class="pop"><b>'+esc(it.pr||"")+'</b><div class="a">'+esc(it.tracking||"")+
-      addrHtml+'<br>'+(it.done?'✅ ส่งแล้ว':'ยังไม่ส่ง')+
-      (it.done&&it.doneAt?' · '+esc(timeAgo(it.doneAt)):'')+' · '+esc(geoTxt(g.geo||it.geo))+
+      (it.address?'<br>'+esc(it.address):'')+'<br>'+(it.done?'✅ ส่งแล้ว':'ยังไม่ส่ง')+
+      (it.done&&it.doneAt?' · '+esc(timeAgo(it.doneAt)):'')+' · '+esc(geoTxt(it.geo))+
       (it.note?'<br>📝 '+esc(it.note):'')+'</div>';
     /* รูปที่คนขับถ่ายตอนปิดงาน — กดเปิดเต็มจอในแท็บใหม่ได้ */
     var ph=(it.photos||[]).filter(Boolean);

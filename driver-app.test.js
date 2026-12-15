@@ -82,16 +82,40 @@ it("🔴 เปิดจากในแอปไลน์ = ไม่เด้�
 it("📋 หน้าต้อนรับ: โชว์ลิงก์ย่อ แต่ปุ่มคัดลอกต้องได้ตัวเต็ม", () => {
   const d = require("./driver-app");
   const url = "https://x.onrender.com/delivery/me?t=AbCdEfGhIjKlMnOpQrStUvWx";
-  const html = d.welcomePage("เบน · AD036", url, "Mozilla/5.0 (Linux; Android 13) Line/14");
+  const html = d.welcomePage({ name: "เบน · AD036", url, ua: "Mozilla/5.0 (Linux; Android 13) Line/14",
+    appLabel: "งานคนขับ", emoji: "🚚" });
   assert.ok(html.includes('data-full="' + url + '"'), "ต้องเก็บลิงก์เต็มไว้ใน data-full");
   assert.ok(html.includes("?t=…"), "ที่โชว์ต้องย่อโทเคน");
   assert.ok(!html.includes(">" + url + "<"), "ห้ามโชว์โทเคนเต็มบนจอ");
   assert.ok(/intent:\/\/x\.onrender\.com.*package=com\.android\.chrome/.test(html),
     "Android ต้องได้ปุ่ม intent:// ของ Chrome");
-  const ios = d.welcomePage("เบน", url, "Mozilla/5.0 (iPhone) Line/14");
+  const ios = d.welcomePage({ name: "เบน", url, ua: "Mozilla/5.0 (iPhone) Line/14", appLabel: "งานคนขับ" });
   assert.ok(ios.includes("googlechrome://x.onrender.com"), "iPhone ต้องได้ googlechrome://");
   /* ปุ่มเข้าใช้ในไลน์ต้องพา go=1 ไปด้วย ไม่งั้นวนกลับมาหน้านี้ */
   assert.ok(html.includes("&go=1"), "ปุ่มใช้ในไลน์ต้องมี go=1");
+});
+
+it("🔴 หน้าอื่น (โกดัง · วางแผน) ต้องใช้หน้าต้อนรับตัวเดียวกัน", () => {
+  /* บั๊กซ้ำ 2026-12-15: ภูม *"โกดังยังใช้ไม่ได้ มันขึ้นให้ใส่คีย์อะ"*
+     เพราะรอบก่อนแก้แค่ไฟล์นี้ ส่วนด่านกลาง (app-session) ยังเด้งทิ้งโทเคนอยู่ */
+  const ses = fs.readFileSync(require("node:path").join(__dirname, "app-session.js"), "utf8");
+  assert.ok(/inAppBrowser\(req\) && String\(\(req\.query && req\.query\.go\) \|\| ""\) !== "1"/.test(ses),
+    "🔴 pageGuard ต้องไม่เด้งทิ้งโทเคนเมื่อเปิดจากในแอปไลน์");
+  assert.ok(/welcomePage\(\{/.test(ses), "pageGuard ต้องส่งหน้าต้อนรับออกไป");
+  /* 🔒 ลำดับสำคัญ: ตรวจสิทธิ์ให้จบก่อน ค่อยโชว์หน้าชวนติดตั้ง
+     (เจอตอนเทส 15/12 — คนไม่มีสิทธิ์เห็นหน้าต้อนรับของศูนย์จัดการ ทั้งที่กดเข้าไม่ได้) */
+  const iCan = ses.indexOf("if (!canUse(staff, appId))");
+  const iLine = ses.indexOf("if (inAppBrowser(req)");
+  assert.ok(iCan > 0 && iLine > 0 && iCan < iLine,
+    "🔒 ต้องตรวจสิทธิ์ก่อนโชว์หน้าต้อนรับ ไม่งั้นคนไม่มีสิทธิ์โดนชวนติดตั้งแอปที่กดไม่ได้");
+  /* ห้ามมีสำเนาที่สอง — ไม่งั้นแก้ที่เดียวแล้วอีกหน้าตกอีกรอบ */
+  const drv = fs.readFileSync(require("node:path").join(__dirname, "driver-app.js"), "utf8");
+  assert.ok(!/^function welcomePage/m.test(drv),
+    "driver-app ต้องใช้ของกลาง ห้ามมีสำเนา welcomePage ของตัวเอง");
+  /* ทุกแอปในทะเบียนต้องมีอีโมจิ ไม่งั้นหน้าต้อนรับขึ้นกล่องเปล่า */
+  for (const a of require("./app-access").APP_LIST) {
+    assert.ok(a.emoji, "แอป " + a.id + " ต้องมี emoji ในทะเบียน");
+  }
 });
 
 console.log(`\n${fail === 0 ? "✅" : "❌"} ${pass} ผ่าน · ${fail} ตก`);

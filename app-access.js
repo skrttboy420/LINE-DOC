@@ -24,6 +24,7 @@ const APP_LIST = [
   {
     id: "driver",
     label: "งานคนขับ",
+    emoji: "🚚",
     desc: "งานส่งของวันนี้ของตัวเอง (ติดตั้งลงมือถือได้)",
     href: "/delivery/me",
     rail: false,
@@ -31,6 +32,7 @@ const APP_LIST = [
   {
     id: "delivery",
     label: "วางแผนจัดส่ง",
+    emoji: "🚚",
     desc: "จัดเที่ยวส่ง · มอบหมายคนขับ · ดูแผนที่ลูกค้า",
     href: "/delivery",
     rail: true,
@@ -38,6 +40,7 @@ const APP_LIST = [
   {
     id: "warehouse3d",
     label: "โกดัง 3D",
+    emoji: "🏭",
     desc: "ผังโกดัง · ช่องเก็บของ",
     href: "/warehouse",
     rail: true,
@@ -45,6 +48,7 @@ const APP_LIST = [
   {
     id: "manager",
     label: "ศูนย์จัดการ",
+    emoji: "🧭",
     desc: "คะแนนประเมินพนักงาน · เช็คลิสต์ (เฉพาะหัวหน้า)",
     href: "/manager",
     rail: true,

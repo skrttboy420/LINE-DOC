@@ -15,6 +15,9 @@ const express = require("express");
 const { mountPwa, injectPwa } = require("./pwa");
 const { inAppBrowser, welcomePage } = require("./app-session");
 const { appById } = require("./app-access");
+/* 🧭 แถบเมนูซ้ายของกลาง — ภูม 2026-12-15: *"เพิ่มเมนู javis มาใน sidebar …
+   จะได้ติดตั้งแค่แอปเดียวก็พอ"* ⇒ หน้านี้อยู่ในแอปเดียวกับวางแผนจัดส่ง/โกดัง/ศูนย์จัดการ */
+const { injectRail } = require("./app-rail");
 
 const APP_ID = "jarvis";
 
@@ -75,7 +78,7 @@ function mountJarvis(app, jarvis, session) {
         emoji: meta.emoji || "🪐",
       }));
     }
-    res.type("html").send(injectPwa(readPage(), "/jarvis"));
+    res.type("html").send(injectPwa(injectRail(readPage(), APP_ID, "jarvis.html"), "/jarvis"));
   });
 
   /* ── ชื่อคนใช้ (โชว์บนหัว) ── */

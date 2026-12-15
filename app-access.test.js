@@ -10,8 +10,9 @@ const ac = require("./app-access");
 
 console.log("🚪 สิทธิ์เข้าแอป (app-access)");
 
-it("ทะเบียนครบ 4 แอป · id/ลิงก์ไม่ซ้ำ · มีคำอธิบายทุกตัว", () => {
-  assert.deepEqual(ac.APP_IDS, ["driver", "delivery", "warehouse3d", "manager"]);
+it("ทะเบียนครบ 5 แอป · id/ลิงก์ไม่ซ้ำ · มีคำอธิบายทุกตัว", () => {
+  /* 🪐 +jarvis — ผู้ช่วยพูดได้ (ภูม 2026-12-15) */
+  assert.deepEqual(ac.APP_IDS, ["driver", "delivery", "warehouse3d", "jarvis", "manager"]);
   assert.equal(new Set(ac.APP_LIST.map((a) => a.href)).size, ac.APP_LIST.length);
   for (const a of ac.APP_LIST) assert.ok(a.label && a.desc && a.href, a.id + ": ต้องมี label/desc/href");
 });

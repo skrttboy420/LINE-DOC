@@ -25,6 +25,8 @@ const ICONS = {
   delivery: '<path d="M3 16V6h11v10M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   /* 📦 ชั้นวางของ */
   warehouse3d: '<path d="M3 7h18v4H3zM3 13h18v4H3zM7 7V5h10v2M7 17v2h10v-2"/>',
+  /* 🪐 ลูกแก้ว + วงโคจร (ผู้ช่วยพูดได้) */
+  jarvis: '<circle cx="12" cy="12" r="4.2"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/>',
   /* 🧑‍💼 คนในกรอบ */
   manager: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0M9.5 10h5M9.5 13.5h5M9.5 17h3"/>',
 };

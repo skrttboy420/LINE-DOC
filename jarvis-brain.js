@@ -225,7 +225,18 @@ function createJarvis(pacredGet) {
         try { args = JSON.parse(c.function?.arguments || "{}"); } catch { args = {}; }
         let out;
         try { out = await runTool(c.function?.name, args); }
-        catch (e) { out = { error: (e && e.message) || "อ่านข้อมูลไม่ได้" }; }
+        catch (e) {
+          /* 🪤 ภูม 15/12: Jarvis ตอบ "ตอบไม่ได้ ลองใหม่" ลอยๆ ทั้งที่ต้นเหตุคือท่อยังไม่ขึ้นเว็บจริง
+             ⇒ ต้องส่งสาเหตุจริงให้ AI เล่าต่อ ไม่ใช่กลืนแล้วบอกคำกลางๆ */
+          const st = e?.response?.status;
+          const why = st === 404 || st === 400
+            ? "ท่อข้อมูลนี้ยังไม่ขึ้นเว็บจริง (รอเดฟรวมงานแล้ว deploy) — บอกคนถามแบบนี้ตรงๆ"
+            : st === 401 ? "กุญแจเชื่อมเว็บ Pacred ไม่ตรงกัน (PACRED_API_SECRET)"
+            : st === 503 ? "เว็บ Pacred ยังไม่เปิดทางให้บอท"
+            : (e && e.message) || "อ่านข้อมูลไม่ได้";
+          console.error("[jarvis/tool]", c.function?.name, st || "", why);
+          out = { error: why, httpStatus: st || null };
+        }
         used.push(c.function?.name);
         toolMsgs.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
       }

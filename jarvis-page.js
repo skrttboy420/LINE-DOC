@@ -12,6 +12,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
+const axios = require("axios");
 const { mountPwa, injectPwa } = require("./pwa");
 const { inAppBrowser, welcomePage } = require("./app-session");
 const { appById } = require("./app-access");
@@ -86,6 +87,34 @@ function mountJarvis(app, jarvis, session) {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
     res.json({ name: (staff.nickname || staff.name || "PACRED") + (staff.code ? " · " + staff.code : "") });
+  });
+
+  /* ── 🔊 เสียงไทยจากเซิร์ฟเวอร์ ──────────────────────────────────────
+   * ภูม 2026-12-15: *"เสียงมันดูแหลมไปอะ แถมพูดไทยไม่ค่อยชัดด้วย"*
+   * เครื่องที่ไม่มีเสียงไทยติดตั้ง (Windows ส่วนใหญ่) เบราว์เซอร์จะเอาเสียงอังกฤษ
+   * มาอ่านไทย ⇒ ฟังไม่รู้เรื่อง · ท่อนี้ดึงเสียงไทยจริงมาให้แทน
+   * 🔒 ส่งออกแค่ข้อความที่ผู้ช่วยเพิ่งตอบ (ผ่านด่านสิทธิ์แล้ว) · ไม่เก็บอะไรไว้
+   */
+  app.get("/jarvis/api/voice", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    const t = String(req.query.t || "").trim().slice(0, 600);
+    if (!t) return res.status(400).json({ error: "ไม่มีข้อความ" });
+    try {
+      const url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=th&q=" +
+        encodeURIComponent(t);
+      const r = await axios.get(url, {
+        responseType: "arraybuffer",
+        timeout: 15000,
+        headers: { "User-Agent": "Mozilla/5.0", Referer: "https://translate.google.com/" },
+      });
+      res.set("Content-Type", "audio/mpeg");
+      res.set("Cache-Control", "no-store");
+      res.send(Buffer.from(r.data));
+    } catch (e) {
+      console.error("[jarvis/voice]", (e && e.message) || e);
+      res.status(502).json({ error: "ขอเสียงไม่สำเร็จ" });
+    }
   });
 
   /* ── ถาม ── */

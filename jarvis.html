@@ -93,6 +93,18 @@
   .err.show{opacity:1}
 </style></head>
 <body>
+<script>
+/* 📱 ภูม 2026-12-15: *"ถ้าไม่กดหุบ sidebar มันจะถูกตัดออกไปเลย"*
+   จอ JARVIS กินพื้นที่เต็มจอ (ลูกแก้ว + แชท) ⇒ บนมือถือแถบเมนูกินที่ไปเกือบ 20%
+   ครั้งแรกที่เปิดบนจอแคบ ให้แถบพับไว้ก่อน (เหลือลิ้นชักเล็กๆ ขอบซ้าย กดเปิดได้)
+   คนกดเปิด/ปิดเองเมื่อไหร่ ระบบจำค่านั้นไว้ ไม่พับทับความตั้งใจของคน
+   🔑 ต้องรันก่อนสคริปต์ของแถบ (แถบอ่านค่านี้ตอน boot) ⇒ วางก่อนเครื่องหมาย __APP_RAIL__ */
+(function(){
+  try{
+    if(localStorage.getItem("arail_off")===null && innerWidth<900) localStorage.setItem("arail_off","1");
+  }catch(e){}
+})();
+</script>
 <!--__APP_RAIL__-->
 
 <div class="orb"><canvas id="c"></canvas></div>
@@ -211,28 +223,44 @@ function typing(on){
 }
 
 /* ── เสียงตอบ — หาเสียงที่ทุ้มที่สุดที่เครื่องมี ── */
-/* 🔊 เสียง — ภูม 2026-12-15: *"เสียง javis ตลกมากเลยอะ เอาเสียงให้มันเข้มกว่านี้หน่อยได้มั้ย"*
-   ⇒ เลือกเสียงผู้ชายก่อนเสมอ แล้วกดระดับเสียงให้ต่ำลงอีก (เดิม pitch .72 ยังแหลม) */
-var VOICE=null;
+/* 🔊 เสียง — ภูม 2026-12-15 รอบ 2: *"เสียงมันดูแหลมไปอะ แถมพูดไทยไม่ค่อยชัดด้วย"*
+   🪤 ต้นเหตุรอบแรก: สั่งให้ "หาเสียงผู้ชายก่อน" ⇒ เครื่องที่ไม่มีเสียงไทยผู้ชาย
+      ไปหยิบ **เสียงผู้ชังอังกฤษ** มาอ่านภาษาไทย = ฟังไม่รู้เรื่อง
+   ✅ กติกาใหม่: เสียงไทยมาก่อนเสมอ (ชัดสำคัญกว่าทุ้ม) · ในกลุ่มไทยค่อยเลือกตัวที่ทุ้มสุด
+      ไม่มีเสียงไทยในเครื่องเลย ⇒ ไปขอเสียงจากเซิร์ฟเวอร์แทน (ดู speak ข้างล่าง) */
+var VOICE=null, HAS_TH=false;
 function pickVoice(){
   if(!window.speechSynthesis) return;
   var vs=speechSynthesis.getVoices()||[];
-  var th=vs.filter(function(v){return /th(-|_)?/i.test(v.lang)});
-  var manly=function(v){return /male|man|ชาย|Niwat|Pattara|Achara|Konlawat|Google ไทย/i.test(v.name)
+  var th=vs.filter(function(v){return /^th|^th-/i.test(v.lang)});
+  HAS_TH = th.length>0;
+  var manly=function(v){return /male|man|ชาย|Niwat|Konlawat|Pattara/i.test(v.name)
                             && !/female|woman|หญิง/i.test(v.name)};
-  /* ① เสียงไทยที่เป็นผู้ชาย ② เสียงผู้ชายภาษาอื่น (ยังเข้มกว่าเสียงหญิงไทย) ③ เสียงไทยตัวแรก */
-  VOICE = th.find(manly) || vs.find(manly) || th[0] || null;
+  VOICE = th.find(manly) || th[0] || null;   /* ไม่มีไทย = null ⇒ ไปทางเซิร์ฟเวอร์ */
 }
 if(window.speechSynthesis){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+var audio=null;
 function speak(text){
-  if(!window.speechSynthesis||!text) return;
+  var t=String(text||"").replace(/[*_#`•]/g,"").trim().slice(0,600);
+  if(!t) return;
+  try{ if(audio){audio.pause();audio=null;} }catch(e){}
+  try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+
+  /* ① เครื่องมีเสียงไทย = ใช้ของเครื่อง (เร็ว ไม่กินเน็ต) */
+  if(HAS_TH && VOICE && window.speechSynthesis){
+    try{
+      var u=new SpeechSynthesisUtterance(t);
+      u.lang="th-TH"; u.voice=VOICE;
+      u.rate=0.95; u.pitch=0.55; u.volume=1;   /* ทุ้มพอประมาณ ยังฟังชัด */
+      speechSynthesis.speak(u);
+      return;
+    }catch(e){}
+  }
+
+  /* ② ไม่มีเสียงไทยในเครื่อง = ขอเสียงไทยจากเซิร์ฟเวอร์ (ชัดกว่าเอาเสียงอังกฤษมาอ่านไทยเยอะ) */
   try{
-    speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(String(text).replace(/[*_#`•]/g,"").slice(0,600));
-    u.lang="th-TH"; if(VOICE) u.voice=VOICE;
-    /* ต่ำสุดเท่าที่เบราว์เซอร์ยอม = 0 · ใช้ 0.3 เพราะต่ำกว่านี้เสียงเริ่มแตก */
-    u.rate=0.92; u.pitch=0.3; u.volume=1;
-    speechSynthesis.speak(u);
+    audio=new Audio("/jarvis/api/voice?t="+encodeURIComponent(t));
+    audio.play().catch(function(){});
   }catch(e){}
 }
 

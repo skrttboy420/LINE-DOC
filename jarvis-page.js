@@ -22,6 +22,50 @@ const { injectRail } = require("./app-rail");
 
 const APP_ID = "jarvis";
 
+/* ── 🔊 เสียงไทยของ Microsoft Edge (ภูมหามาให้ 2026-12-15: *"ใช้ไฟล์ที่ภูมิส่งไปให้แทนได้หรือป่าว"*)
+ *    ก่อนหน้านี้ใช้เสียงจาก Google Translate ⇒ ภูมบอก *"มันดูเป็นโรบอทเลยอะ"*
+ *    Edge มีเสียงไทย 2 ตัว — Niwat (ชาย) · Premwadee (หญิง) · ฟังเป็นคนพูดจริง
+ *    ฟรี ไม่ต้องใช้กุญแจ · ตั้งทับได้ด้วย env JARVIS_VOICE (เผื่ออยากสลับเป็นเสียงหญิง)
+ */
+const VOICE_NAME = process.env.JARVIS_VOICE || "th-TH-NiwatNeural";
+const VOICE_PITCH = process.env.JARVIS_VOICE_PITCH || "-10Hz";   /* ทุ้มลงนิด แต่ยังฟังเป็นคน */
+const VOICE_RATE = process.env.JARVIS_VOICE_RATE || "-5%";       /* ช้าลงนิด ฟังชัดขึ้น */
+
+/* 🗄 เก็บเสียงที่เคยทำไว้ — ประโยคเดิมไม่ต้องขอใหม่
+      (Microsoft กันคนขอถี่ ⇒ ตอบ 429 · เจอจริงตอนยิงทดสอบรัว 15/12) */
+const voiceCache = new Map();
+const VOICE_CACHE_MAX = 120;
+
+/** แปลงข้อความไทยเป็นเสียงพูด (MP3) — มีที่เก็บ + ลองใหม่ตอนโดนกัน */
+async function sayThai(text) {
+  const key = VOICE_NAME + "|" + VOICE_PITCH + "|" + VOICE_RATE + "|" + text;
+  const hit = voiceCache.get(key);
+  if (hit) return hit;
+
+  /* โหลดตอนใช้จริง — เครื่องที่ยังไม่ได้ติดตั้งจะได้ไม่ล้มทั้งแอปตอนเปิดเซิร์ฟเวอร์ */
+  const { EdgeTTS } = require("@andresaya/edge-tts");
+
+  let last = null;
+  for (let round = 0; round < 3; round++) {
+    try {
+      const tts = new EdgeTTS();
+      await tts.synthesize(text, VOICE_NAME, { rate: VOICE_RATE, pitch: VOICE_PITCH, volume: "0%" });
+      const buf = Buffer.from(tts.toBase64(), "base64");
+      if (!buf.length) throw new Error("ไม่ได้เสียงกลับมา");
+      voiceCache.set(key, buf);
+      /* เก็บไม่เกินเพดาน — ตัวเก่าสุดออกก่อน */
+      if (voiceCache.size > VOICE_CACHE_MAX) voiceCache.delete(voiceCache.keys().next().value);
+      return buf;
+    } catch (e) {
+      last = e;
+      const busy = /429|too many|rate/i.test(String((e && e.message) || ""));
+      if (!busy || round === 2) break;
+      await new Promise((r) => setTimeout(r, 700 * (round + 1)));   /* รอแล้วลองใหม่ */
+    }
+  }
+  throw last || new Error("ขอเสียงไม่สำเร็จ");
+}
+
 let cache = null;
 function readPage() {
   if (process.env.NODE_ENV !== "production") {
@@ -101,16 +145,10 @@ function mountJarvis(app, jarvis, session) {
     const t = String(req.query.t || "").trim().slice(0, 600);
     if (!t) return res.status(400).json({ error: "ไม่มีข้อความ" });
     try {
-      const url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=th&q=" +
-        encodeURIComponent(t);
-      const r = await axios.get(url, {
-        responseType: "arraybuffer",
-        timeout: 15000,
-        headers: { "User-Agent": "Mozilla/5.0", Referer: "https://translate.google.com/" },
-      });
+      const buf = await sayThai(t);
       res.set("Content-Type", "audio/mpeg");
       res.set("Cache-Control", "no-store");
-      res.send(Buffer.from(r.data));
+      res.send(buf);
     } catch (e) {
       console.error("[jarvis/voice]", (e && e.message) || e);
       res.status(502).json({ error: "ขอเสียงไม่สำเร็จ" });

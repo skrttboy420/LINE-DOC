@@ -239,29 +239,38 @@ function pickVoice(){
   VOICE = th.find(manly) || th[0] || null;   /* ไม่มีไทย = null ⇒ ไปทางเซิร์ฟเวอร์ */
 }
 if(window.speechSynthesis){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+/* 🔊 ภูม 2026-12-15 รอบ 3: *"เสียงทำไมเหมือนเดิมเลยอะ มันดูเป็นโรบอทเลย"*
+   🪤 รอบก่อนให้ใช้ "เสียงไทยของเครื่อง" ก่อน — แต่เสียงไทยที่ติดมากับ Windows/Android
+      คือเสียงสังเคราะห์แบบเก่า = หุ่นยนต์ ⇒ ภูมได้ยินเสียงเดิมตลอด
+   ✅ สลับเป็น: ใช้เสียง Niwat (ชายไทยของ Microsoft Edge) จากเซิร์ฟเวอร์เป็นหลัก
+      เสียงเครื่องเหลือเป็นตัวสำรองตอนเน็ตมีปัญหาเท่านั้น */
 var audio=null;
+function speakOnDevice(t){
+  if(!window.speechSynthesis) return;
+  try{
+    var u=new SpeechSynthesisUtterance(t);
+    u.lang="th-TH"; if(HAS_TH && VOICE) u.voice=VOICE;
+    u.rate=0.95; u.pitch=0.55; u.volume=1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
 function speak(text){
   var t=String(text||"").replace(/[*_#`•]/g,"").trim().slice(0,600);
   if(!t) return;
   try{ if(audio){audio.pause();audio=null;} }catch(e){}
   try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
 
-  /* ① เครื่องมีเสียงไทย = ใช้ของเครื่อง (เร็ว ไม่กินเน็ต) */
-  if(HAS_TH && VOICE && window.speechSynthesis){
-    try{
-      var u=new SpeechSynthesisUtterance(t);
-      u.lang="th-TH"; u.voice=VOICE;
-      u.rate=0.95; u.pitch=0.55; u.volume=1;   /* ทุ้มพอประมาณ ยังฟังชัด */
-      speechSynthesis.speak(u);
-      return;
-    }catch(e){}
-  }
-
-  /* ② ไม่มีเสียงไทยในเครื่อง = ขอเสียงไทยจากเซิร์ฟเวอร์ (ชัดกว่าเอาเสียงอังกฤษมาอ่านไทยเยอะ) */
+  /* ① เสียงคนจริงจากเซิร์ฟเวอร์ (Niwat) — เสียงหลัก */
   try{
-    audio=new Audio("/jarvis/api/voice?t="+encodeURIComponent(t));
-    audio.play().catch(function(){});
+    var a=new Audio("/jarvis/api/voice?t="+encodeURIComponent(t));
+    audio=a;
+    a.onerror=function(){ if(audio===a){ audio=null; speakOnDevice(t); } };
+    a.play().catch(function(){ if(audio===a){ audio=null; speakOnDevice(t); } });
+    return;
   }catch(e){}
+
+  /* ② เซิร์ฟเวอร์ล้ม = ใช้เสียงเครื่องไปก่อน ดีกว่าเงียบ */
+  speakOnDevice(t);
 }
 
 /* ── โหมดระบบ ── */

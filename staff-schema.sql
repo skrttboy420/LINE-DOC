@@ -90,3 +90,21 @@ comment on column public.bot_staff.app_token is
   'ลิงก์ส่วนตัวถาวร (/delivery/me?t=…) — ติดตั้งเป็นแอปในเครื่องได้ · เปลี่ยนค่า = ลิงก์เก่าตาย';
 comment on column public.bot_staff.apps is
   'เข้าแอปไหนได้บ้าง — driver · delivery · manager · warehouse3d (ทะเบียนอยู่ใน app-access.js)';
+
+-- ============================================================
+-- 📍 ตำแหน่งล่าสุดของคนขับ (ภูม 2026-12-15)
+--    *"ขาดปุ่มให้คนขับแชร์โลเคชั่นมาให้อะ ทำเป็นปุ่มสวิตเปิดโลเคชั่นค้างไว้ได้มั้ย"*
+--
+-- 🔑 ของเดิมเก็บตำแหน่งไว้ที่ "เที่ยว" (dp_trip.last_lat) — ผูกกับลิงก์รายเที่ยว
+--    แอปคนขับใหม่เป็น "ลิงก์ของคน" ไม่มีเที่ยว ⇒ เก็บรายคนตรงนี้แทน
+--    หน้าวางแผนจัดส่งอ่านรวมกับของเดิม (ปุ่ม "ติดตามรถ" เห็นทั้ง 2 แบบ)
+--
+-- 🔒 เก็บแค่จุดล่าสุดจุดเดียว ไม่เก็บประวัติเส้นทาง — ปิดสวิตช์แล้วค่าค้างไว้
+--    แต่หน้าวางแผนมีด่านเวลา 2 ชม. ⇒ เลิกงานแล้วหมุดหายเอง
+-- ============================================================
+alter table public.bot_staff add column if not exists last_lat      double precision;
+alter table public.bot_staff add column if not exists last_lng      double precision;
+alter table public.bot_staff add column if not exists last_ping_at  timestamptz;
+
+comment on column public.bot_staff.last_ping_at is
+  'เวลาที่คนขับส่งตำแหน่งล่าสุด — หน้าวางแผนโชว์เฉพาะที่สดกว่า 2 ชม.';

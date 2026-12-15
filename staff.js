@@ -466,8 +466,52 @@ function createStaffRegistry(supabase, pacredGet) {
     return data || [];
   }
 
+  /* ── 📍 ตำแหน่งคนขับ (ภูม 2026-12-15) ──────────────────────────
+     ภูม: *"ขาดปุ่มให้คนขับแชร์โลเคชั่นมาให้ ทำเป็นปุ่มสวิตเปิดโลเคชั่นค้างไว้ได้มั้ย"*
+     🔑 เก็บแค่จุดล่าสุดจุดเดียวต่อคน ไม่เก็บเส้นทางย้อนหลัง
+     🔒 นอกประเทศไทย = ไม่รับ (พิกัดเพี้ยนจาก GPS ในตึก/จำลองตำแหน่ง) */
+  const inThai = (lat, lng) => lat > 5 && lat < 21 && lng > 96 && lng < 106;
+
+  /** คนขับส่งพิกัดเข้ามา — คืน {ok} · needSql = ยังไม่ได้ลงคอลัมน์ในฐาน */
+  async function savePosition(lineUserId, lat, lng) {
+    const la = Number(lat), ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln) || !inThai(la, ln)) {
+      return { ok: false, message: "พิกัดไม่ถูกต้อง" };
+    }
+    const { error } = await supabase.from("bot_staff").update({
+      last_lat: +la.toFixed(7), last_lng: +ln.toFixed(7), last_ping_at: new Date().toISOString(),
+    }).eq("line_user_id", lineUserId);
+    if (error) {
+      /* คอลัมน์ยังไม่มี = บอกให้ไปลง SQL ไม่ใช่ error มั่วๆ ที่คนขับอ่านไม่ออก */
+      const miss = /column .* does not exist|schema cache|PGRST204/i.test(String(error.message || "") + String(error.code || ""));
+      return { ok: false, needSql: miss, message: miss
+        ? "ฐานยังไม่มีช่องเก็บตำแหน่ง — แจ้งหัวหน้าให้ลง staff-schema.sql ก่อน"
+        : explainDbError(error) };
+    }
+    return { ok: true };
+  }
+
+  /**
+   * คนขับที่แชร์ตำแหน่งอยู่ — ให้หน้าวางแผนจัดส่งเอาไปวาดรวมกับรถของเที่ยว
+   * @param {string} sinceIso เอาเฉพาะที่ส่งหลังเวลานี้ (หน้าวางแผนใช้ 2 ชม.)
+   */
+  async function listDriverPositions(sinceIso) {
+    const { data, error } = await supabase
+      .from("bot_staff").select("line_user_id,name,nickname,code,active,last_lat,last_lng,last_ping_at")
+      .not("last_lat", "is", null)
+      .gte("last_ping_at", sinceIso)
+      .limit(100);
+    /* ฐานยังไม่มีคอลัมน์ = ยังไม่มีใครแชร์ ไม่ใช่เรื่องพัง — หน้าวางแผนต้องเปิดได้ตามปกติ */
+    if (error) return [];
+    return (data || []).filter((r) => r.active !== false).map((r) => ({
+      code: String(r.code || ""),
+      name: String(r.nickname || r.name || "คนขับ"),
+      lat: Number(r.last_lat), lng: Number(r.last_lng), at: r.last_ping_at,
+    }));
+  }
+
   return {
-    appTokenFor, byAppToken, resetAppToken, setApps,
+    appTokenFor, byAppToken, resetAppToken, setApps, savePosition, listDriverPositions,
     CATEGORIES, CATEGORY_KEYS, SENSITIVE, defaultNotifyFor,
     whoIs, gate, issueInvite, redeemInvite, INVITE_RE,
     syncFromPacred, recipientsFor, listLinked, setNotify, unlink,

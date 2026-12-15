@@ -418,6 +418,38 @@ const MISSING = { code: "42P01", message: 'relation "public.dp_setting" does not
     assert.ok(q.filters["gte:last_ping_at"], "ต้องส่งด่านเวลาไปที่ฐานด้วย ไม่ใช่กรองทีหลังอย่างเดียว");
   });
 
+  await ok("📍 listTripPositions: รวมคนขับที่เปิดสวิตช์ในแอปคนขับมาด้วย", async () => {
+    /* ภูม 2026-12-15 — แอปคนขับเป็นลิงก์ของคน ไม่มีเที่ยว ⇒ ตำแหน่งเก็บที่ทะเบียนพนักงาน
+       หน้าวางแผนต้องเห็นทั้ง 2 แบบรวมกัน โดยจอไม่ต้องรู้ว่ามาจากไหน */
+    const now = Date.now();
+    const at = (min) => new Date(now - min * 60000).toISOString();
+    const db = mk({ rows: [
+      { id: "t1", name: "เที่ยวของบอท", truck_id: null, last_lat: 13.7, last_lng: 100.5, last_ping_at: at(3) },
+    ] });
+    const reg = { listDriverPositions: async () => [
+      { code: "AD036", name: "บอม", lat: 13.8, lng: 100.6, at: at(5) },
+      { code: "AD020", name: "ตั้ม", lat: 13.9, lng: 100.7, at: at(200) },   /* เกิน 2 ชม. */
+    ] };
+    const out = await createDelivery(db, fakeWh(), reg).listTripPositions();
+    assert.deepEqual(out.map((p) => p.id), ["t1", "me:AD036"], "ของสดทั้ง 2 แหล่งต้องมา · เกินเวลาต้องตก");
+    const me = out.filter((p) => p.id === "me:AD036")[0];
+    assert.ok(/AD036$/.test(me.name), "ชื่อต้องลงท้ายด้วยรหัส ไม่งั้นปุ่ม ดูงานทั้งหมด ใช้ไม่ได้");
+    assert.equal(me.live, true);
+    assert.equal(me.driver, "บอม");
+  });
+
+  await ok("🪤 ทะเบียนพนักงานล้ม = รถของเที่ยวต้องยังอยู่บนแผนที่", async () => {
+    const db = mk({ rows: [
+      { id: "t1", name: "เที่ยว", truck_id: null, last_lat: 13.7, last_lng: 100.5,
+        last_ping_at: new Date().toISOString() },
+    ] });
+    const reg = { listDriverPositions: async () => { throw new Error("ฐานล่ม"); } };
+    const out = await createDelivery(db, fakeWh(), reg).listTripPositions();
+    assert.deepEqual(out.map((p) => p.id), ["t1"], "แหล่งหนึ่งล้ม ห้ามลากอีกแหล่งหายไปด้วย");
+    /* ไม่ส่งทะเบียนมาเลย (เทสเก่า/เครื่องที่ยังไม่ต่อ) ก็ต้องทำงานเหมือนเดิม */
+    assert.deepEqual((await createDelivery(db, fakeWh()).listTripPositions()).map((p) => p.id), ["t1"]);
+  });
+
   await ok("listTripPositions: ปรับหน้าต่างเวลาได้ (ไว้ดูย้อนหลังตอนสอบสวน)", async () => {
     const now = Date.now();
     const db = mk({ rows: [

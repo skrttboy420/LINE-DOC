@@ -194,6 +194,25 @@ function mountDriverApp(app, deps) {
     res.json({ ok: true, lat: r.lat, lng: r.lng, rows: r.rows });
   });
 
+  /**
+   * 📍 สวิตช์แชร์ตำแหน่ง — คนขับเปิดค้างไว้ หัวหน้าเห็นรถบนแผนที่ (ภูม 2026-12-15)
+   *
+   * ภูม: *"ขาดปุ่มให้คนขับแชร์โลเคชั่นมาให้อะ ทำเป็นปุ่มสวิตเปิดโลเคชั่นค้างไว้ได้มั้ย"*
+   *
+   * 🔑 เก็บเป็น **รายคน** (ของเดิมเก็บรายเที่ยวที่ dp_trip) เพราะแอปนี้เป็นลิงก์ของคน
+   *    หน้าวางแผนจัดส่งอ่านรวม 2 แหล่ง ⇒ ปุ่ม "ติดตามรถ" เห็นทั้งคู่โดยไม่ต้องแก้หน้านั้น
+   * 🔒 ไม่เก็บประวัติเส้นทาง — จุดล่าสุดจุดเดียว · หน้าวางแผนมีด่านเวลา 2 ชม.
+   *    ⇒ ปิดสวิตช์/เลิกงาน หมุดหายเอง ไม่ต้องมีใครมากดล้าง
+   */
+  app.post("/delivery/api/me/ping", express.json({ limit: "8kb" }), async (req, res) => {
+    const staff = await who(req, res);
+    if (!staff) return;
+    const b = req.body || {};
+    const r = await staffRegistry.savePosition(staff.line_user_id, b.lat, b.lng);
+    if (!r.ok) return res.status(400).json({ error: r.message || "ส่งตำแหน่งไม่ได้", needSql: !!r.needSql });
+    res.json({ ok: true });
+  });
+
   /** ลิงก์ไปทำงานจริงในระบบ Pacred (ปุ่มเหลือง) — โดเมนมาจาก env ที่เดียว */
   app.get("/delivery/api/me/base", (req, res) => {
     res.json({ base: String(process.env.PACRED_API_URL || "https://pacred.co.th").replace(/\/+$/, "") });

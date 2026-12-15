@@ -113,7 +113,7 @@ const { createDelivery } = require("./delivery");
 const { mountDelivery, deliveryLink } = require("./delivery-page");
 /* 🚚 แอปคนขับ — งานของตัวเองวันนี้ · เปิดด้วยลิงก์ส่วนตัว (ภูม 2026-12-14) */
 const { mountDriverApp } = require("./driver-app");
-const delivery = createDelivery(supabase, warehouse);
+const delivery = createDelivery(supabase, warehouse, staffRegistry);
 /* 📋 ตรวจนับสต็อก (ภูม 2026-11-27) — เดินยิงรัวทุกกล่อง แล้วระบบเทียบกับที่ควรมี
    🔒 ไม่แก้อะไรในระบบ Pacred — บันทึกว่าเห็นอะไรจริง แล้วให้คนตัดสินต่อ */
 const warehouseCount = createCount(supabase, warehouse);

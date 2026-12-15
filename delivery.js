@@ -16,7 +16,7 @@ const CB = require("./carrier-branch");
  * @param {object} supabase  Supabase ของบอท (service_role)
  * @param {object} warehouse ตัวที่ createWarehouse() คืนมา (ไว้ดึงงานจาก pacred ผ่านท่อเดิม)
  */
-function createDelivery(supabase, warehouse) {
+function createDelivery(supabase, warehouse, staffRegistry) {
   async function isReady() {
     const { error } = await supabase.from("dp_setting").select("key").limit(1);
     if (!error) return true;
@@ -551,6 +551,24 @@ function createDelivery(supabase, warehouse) {
     if (error) { if (isMissingSchema(error)) return []; boom(error); }
     const trucks = await listTrucks().catch(() => []);
     const byId = {}; trucks.forEach((t) => { byId[t.id] = t; });
+    /* 📍 คนขับที่เปิดสวิตช์ในแอปคนขับ (ภูม 2026-12-15)
+       ของเดิมเก็บตำแหน่งไว้ที่ "เที่ยว" — แอปคนขับเป็นลิงก์ของคน ไม่มีเที่ยว
+       ⇒ อ่านจากทะเบียนพนักงานมารวม จอวางแผนไม่ต้องรู้ว่ามาจาก 2 ที่
+       🪤 ล้มก็แค่ไม่มีหมุดจากแอป — ห้ามทำให้รถของเที่ยวหายไปด้วย */
+    const fromApp = staffRegistry && staffRegistry.listDriverPositions
+      ? await staffRegistry.listDriverPositions(since).catch(() => [])
+      : [];
+    const appRows = fromApp.map((d) => {
+      const ageMin = pingAgeMin(d.at, nowMs);
+      return {
+        id: "me:" + (d.code || d.name),                 /* ไม่ชนกับเลขเที่ยว */
+        name: d.name + (d.code ? " · " + d.code : ""),  /* ลงท้ายด้วยรหัส ⇒ ปุ่ม "ดูงานทั้งหมด" ใช้ได้ */
+        lat: d.lat, lng: d.lng, at: d.at,
+        ageMin: Number.isFinite(ageMin) ? Math.round(ageMin) : null,
+        live: ageMin <= POSITION_LIVE_MIN,
+        truck: null, driver: d.name,
+      };
+    });
     return (data || [])
       .map((r) => {
         const ageMin = pingAgeMin(r.last_ping_at, nowMs);
@@ -562,6 +580,7 @@ function createDelivery(supabase, warehouse) {
           driver: byId[r.truck_id] ? byId[r.truck_id].driver_name : null,
         };
       })
+      .concat(appRows)
       /* ย้ำอีกชั้นฝั่งเรา — ฐานไหนไม่รองรับ .gte ก็ยังไม่หลุดหมุดเก่าออกไป */
       .filter((p) => pingAgeMin(p.at, nowMs) <= freshMin)
       .sort((a, b) => (a.ageMin || 0) - (b.ageMin || 0));

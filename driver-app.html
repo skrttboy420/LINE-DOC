@@ -36,6 +36,23 @@
   .bar i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .35s}
   .ptxt{font-size:11.5px;color:var(--muted)}
 
+  /* ── 📍 สวิตช์แชร์ตำแหน่ง ── */
+  .gpsw{flex:0 0 auto;width:100%;display:flex;align-items:center;gap:11px;border:0;border-bottom:1px solid var(--line);
+    background:#fff;padding:11px 16px;font-family:inherit;text-align:left;color:inherit}
+  .gpsw .lbl{flex:1;min-width:0}
+  .gpsw b{display:block;font-size:13.5px;font-weight:800}
+  .gpsw i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+  .gpsw .dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#d6d9df}
+  .gpsw .sw{flex:0 0 auto;width:46px;height:27px;border-radius:99px;background:#d6d9df;position:relative;transition:background .2s}
+  .gpsw .sw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;margin:0;
+    box-shadow:0 1px 3px rgba(20,24,40,.3);transition:transform .2s}
+  .gpsw.on{background:#f3fbf7}
+  .gpsw.on .sw{background:var(--green)}
+  .gpsw.on .sw i{transform:translateX(19px)}
+  .gpsw.on b{color:#0f7a4f}
+  .gpsw.on .dot{background:var(--green);animation:blip 1.6s ease-in-out infinite}
+  @keyframes blip{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(23,166,106,.5)}50%{opacity:.65;box-shadow:0 0 0 6px rgba(23,166,106,0)}}
+
   /* ── รายการ ── */
   .list{flex:1 1 auto;overflow:auto;min-height:0;padding-bottom:calc(14px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
   .sect{font-size:11.5px;font-weight:700;color:var(--muted);padding:13px 16px 6px;letter-spacing:.2px}
@@ -102,6 +119,15 @@
     <span class="bar"><i id="pBar"></i></span>
     <span class="ptxt" id="pTxt"></span>
   </div>
+
+  <button type="button" class="gpsw" id="gpsBtn" aria-pressed="false">
+    <span class="dot"></span>
+    <span class="lbl">
+      <b id="gpsTitle">แชร์ตำแหน่งให้หัวหน้า</b>
+      <i id="gpsHint">เปิดไว้ตอนออกวิ่ง หัวหน้าจะเห็นรถคุณบนแผนที่</i>
+    </span>
+    <span class="sw"><i></i></span>
+  </button>
 
   <div class="list" id="list">
     <div class="msg"><div class="e">⏳</div>กำลังโหลดงานของคุณ…</div>
@@ -329,6 +355,92 @@
   $("btnReload").addEventListener("click", load);
   /* กลับมาที่แอป = โหลดใหม่ (คนขับปิดงานในเว็บ Pacred แล้วสลับกลับมา ต้องเห็นว่าเขียวแล้ว) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+
+  /* ── 📍 สวิตช์แชร์ตำแหน่ง (ภูม 2026-12-15) ──────────────────
+     ภูม: *"ขาดปุ่มให้คนขับแชร์โลเคชั่นมาให้ ทำเป็นปุ่มสวิตเปิดโลเคชั่นค้างไว้ได้มั้ย"*
+
+     🔑 ยกตรรกะมาจากหน้าคนขับแบบลิงก์รายเที่ยว (driver.html) ที่แก้บั๊กมาแล้ว —
+        ห้ามเขียนใหม่ เดี๋ยวตกบทเรียนเดิมซ้ำ (ภูม 2026-11-28 *"หมุดไม่เห็นขยับตามเลย"*):
+        ① error ตัวไหนก็หยุดแชร์ ⇒ เข้าอุโมงค์ครั้งเดียว = หยุดถาวรโดยไม่มีใครรู้
+           ⇒ หยุดเฉพาะ "ไม่อนุญาต" (code 1) · นอกนั้นแชร์ต่อ แค่บอกว่ากำลังหาสัญญาณ
+        ② กันส่งถี่แบบทิ้งจุดที่มาเร็วเกิน ⇒ จุดสุดท้ายหล่นหาย
+           ⇒ หัวใจเต้นส่งจุดล่าสุดซ้ำทุก 25 วิ (จอดไฟแดงนาน หัวหน้าก็ยังเห็นว่ารถอยู่)
+        ③ ส่งไม่ออกแล้วเงียบ ⇒ ขึ้นบนจอ + นับจำนวนครั้งที่ส่งสำเร็จ
+     🔋 Wake Lock กันจอดับ — จอดับเมื่อไหร่ ระบบพัก watchPosition ทันที
+     💾 จำสถานะไว้ ⇒ ปิดแอปแล้วเปิดใหม่ สวิตช์ยังเปิดอยู่ ไม่ต้องกดซ้ำทุกเช้า */
+  var GKEY = "pacred.driver.gps";
+  var watch = null, beat = null, wake = null, lastFix = null, lastPing = 0, sent = 0;
+
+  function gpsHint(t) { $("gpsHint").textContent = t; }
+
+  function keepAwake() {
+    if (!(navigator.wakeLock && navigator.wakeLock.request)) return;
+    try { navigator.wakeLock.request("screen").then(function (w) { wake = w; }, function () {}); } catch (e) {}
+  }
+
+  function sendFix(fix) {
+    if (!fix) return;
+    lastPing = Date.now();
+    fetch("/delivery/api/me/ping", {
+      method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lat: fix.lat, lng: fix.lng }),
+    })
+      .then(function (r) { return r.ok ? r.json() : r.json().catch(function () { return {}; }).then(function (j) { return Promise.reject(j); }); })
+      .then(function () { sent++; gpsHint("✓ หัวหน้าเห็นตำแหน่งคุณแล้ว · ส่งไป " + sent + " ครั้ง"); })
+      .catch(function (e) {
+        /* ฐานยังไม่มีช่องเก็บ = บอกให้ไปตามหัวหน้า ไม่ใช่ให้คนขับนั่งลองเอง */
+        gpsHint("⚠️ " + ((e && e.error) || "ส่งไม่ออก (เน็ตหลุด?)") + (e && e.needSql ? "" : " — ยังแชร์อยู่ เดี๋ยวลองใหม่ให้เอง"));
+      });
+  }
+
+  function stopGps() {
+    if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; }
+    if (beat) { clearInterval(beat); beat = null; }
+    if (wake && wake.release) { try { wake.release(); } catch (e) {} }
+    wake = null;
+    try { localStorage.removeItem(GKEY); } catch (e) {}
+    $("gpsBtn").classList.remove("on");
+    $("gpsBtn").setAttribute("aria-pressed", "false");
+    $("gpsTitle").textContent = "แชร์ตำแหน่งให้หัวหน้า";
+    gpsHint("ปิดอยู่ · เปิดไว้ตอนออกวิ่ง หัวหน้าจะเห็นรถคุณบนแผนที่");
+  }
+
+  function startGps() {
+    if (!navigator.geolocation) { gpsHint("⚠️ เครื่องนี้ขอตำแหน่งไม่ได้"); return; }
+    sent = 0; lastFix = null; lastPing = 0;
+    try { localStorage.setItem(GKEY, "1"); } catch (e) {}
+    $("gpsBtn").classList.add("on");
+    $("gpsBtn").setAttribute("aria-pressed", "true");
+    $("gpsTitle").textContent = "กำลังแชร์ตำแหน่ง";
+    gpsHint("กำลังหาสัญญาณ GPS…");
+    keepAwake();
+    watch = navigator.geolocation.watchPosition(function (p) {
+      lastFix = { lat: p.coords.latitude, lng: p.coords.longitude };
+      if (Date.now() - lastPing < 10000) return;   /* ไม่ส่งถี่เกิน 10 วิ — ที่ทิ้งไป หัวใจเต้นส่งตามให้ */
+      sendFix(lastFix);
+    }, function (err) {
+      /* ไม่อนุญาต = จบจริง · นอกนั้น (หมดเวลา/หาสัญญาณไม่เจอ) ห้ามหยุด เดี๋ยวสัญญาณกลับมาก็ไปต่อ */
+      if (err && err.code === 1) {
+        stopGps();
+        gpsHint("⚠️ ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง — เปิดในตั้งค่าเบราว์เซอร์แล้วกดใหม่");
+        return;
+      }
+      gpsHint("⚠️ สัญญาณ GPS หายชั่วคราว — ยังแชร์อยู่ กำลังหาใหม่" + (sent ? " · ส่งไปแล้ว " + sent + " ครั้ง" : ""));
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    /* 💓 หัวใจเต้น — จอดนิ่งนานๆ GPS ไม่ยิงจุดใหม่ ก็ส่งจุดเดิมซ้ำ ให้หัวหน้ารู้ว่ารถยังอยู่ */
+    beat = setInterval(function () { if (lastFix && Date.now() - lastPing >= 25000) sendFix(lastFix); }, 5000);
+  }
+
+  $("gpsBtn").addEventListener("click", function () { if (watch != null) stopGps(); else startGps(); });
+
+  /* เปิดแอปมาใหม่แล้วเคยเปิดค้างไว้ = เปิดต่อให้เลย (เบราว์เซอร์จำสิทธิ์ตำแหน่งไว้แล้ว) */
+  try { if (localStorage.getItem(GKEY) === "1") startGps(); } catch (e) {}
+
+  /* สลับแอปแล้วกลับมา = ระบบคืน Wake Lock ให้เอง ต้องขอใหม่ */
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && watch != null && !wake) keepAwake();
+  });
 })();
 </script>
 </body>

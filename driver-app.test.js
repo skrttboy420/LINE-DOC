@@ -118,5 +118,25 @@ it("🔴 หน้าอื่น (โกดัง · วางแผน) ต้
   }
 });
 
+it("📍 สวิตช์แชร์ตำแหน่ง: ต้องไม่หยุดเองตอนสัญญาณหาย + ส่งซ้ำตอนรถจอด", () => {
+  /* ภูม 2026-12-15 *"ทำเป็นปุ่มสวิตเปิดโลเคชั่นค้างไว้ได้มั้ย"*
+     บทเรียนเดิม (28/11 *"หมุดไม่เห็นขยับตามเลย"*) ห้ามตกซ้ำ */
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "driver-app.html"), "utf8");
+  assert.ok(/id="gpsBtn"/.test(html), "ต้องมีปุ่มสวิตช์");
+  assert.ok(/err && err\.code === 1/.test(html),
+    "🔴 หยุดแชร์ได้เฉพาะตอนไม่อนุญาต — สัญญาณหายชั่วคราวห้ามหยุด");
+  assert.ok(/setInterval\(function \(\) \{ if \(lastFix && Date\.now\(\) - lastPing >= 25000\)/.test(html),
+    "ต้องมีหัวใจเต้นส่งจุดเดิมซ้ำ ไม่งั้นรถจอดนานแล้วหัวหน้านึกว่าปิดแชร์");
+  assert.ok(/localStorage\.setItem\(GKEY/.test(html) && /localStorage\.getItem\(GKEY\) === "1"/.test(html),
+    "ต้องจำสถานะไว้ ปิดแอปเปิดใหม่ไม่ต้องกดซ้ำ");
+  assert.ok(/wakeLock/.test(html), "ต้องขอ Wake Lock — จอดับแล้วระบบพักการอ่าน GPS");
+  /* ส่งเข้าเส้นของแอปนี้เท่านั้น (เส้นเก่าเป็นของลิงก์รายเที่ยว ใช้โทเคนคนละชุด) */
+  assert.ok(/fetch\("\/delivery\/api\/me\/ping"/.test(html), "ต้องยิงเข้า /delivery/api/me/ping");
+  const srv2 = fs.readFileSync(path.join(__dirname, "driver-app.js"), "utf8");
+  assert.ok(/me\/ping[\s\S]{0,260}const staff = await who\(req, res\)/.test(srv2),
+    "🔒 เส้นรับตำแหน่งต้องผ่านด่าน who() เหมือนเส้นอื่น");
+});
+
 console.log(`\n${fail === 0 ? "✅" : "❌"} ${pass} ผ่าน · ${fail} ตก`);
 process.exit(fail === 0 ? 0 : 1);

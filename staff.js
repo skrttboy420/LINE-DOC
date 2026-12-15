@@ -472,15 +472,25 @@ function createStaffRegistry(supabase, pacredGet) {
      🔒 นอกประเทศไทย = ไม่รับ (พิกัดเพี้ยนจาก GPS ในตึก/จำลองตำแหน่ง) */
   const inThai = (lat, lng) => lat > 5 && lat < 21 && lng > 96 && lng < 106;
 
-  /** คนขับส่งพิกัดเข้ามา — คืน {ok} · needSql = ยังไม่ได้ลงคอลัมน์ในฐาน */
+  /**
+   * คนขับส่งพิกัดเข้ามา — คืน {ok} · needSql = ยังไม่ได้ลงคอลัมน์ในฐาน
+   *
+   * 🔑 ไม่ส่งพิกัดมา (lat/lng ว่าง) = "เปิดสวิตช์แล้วแต่ยังหาสัญญาณอยู่"
+   *    บันทึกแค่เวลา — หัวหน้าจะได้รู้ว่าคนขับกดเปิดแล้ว ไม่ใช่ลืมกด
+   *    (ภูม 15/12: บอมบอกสวิตช์เขียวแล้ว แต่แผนที่ว่าง ⇒ แยกไม่ออกว่าติดตรงไหน)
+   * 🔒 แถวที่ยังไม่มีพิกัดจะไม่ขึ้นบนแผนที่ (ตัวอ่านกรอง last_lat ที่เป็นค่าว่างออก)
+   */
   async function savePosition(lineUserId, lat, lng) {
     const la = Number(lat), ln = Number(lng);
-    if (!Number.isFinite(la) || !Number.isFinite(ln) || !inThai(la, ln)) {
+    const onlyStatus = (lat === null || lat === undefined || lat === "") &&
+                       (lng === null || lng === undefined || lng === "");
+    if (!onlyStatus && (!Number.isFinite(la) || !Number.isFinite(ln) || !inThai(la, ln))) {
       return { ok: false, message: "พิกัดไม่ถูกต้อง" };
     }
-    const { error } = await supabase.from("bot_staff").update({
-      last_lat: +la.toFixed(7), last_lng: +ln.toFixed(7), last_ping_at: new Date().toISOString(),
-    }).eq("line_user_id", lineUserId);
+    const patch = onlyStatus
+      ? { last_ping_at: new Date().toISOString() }
+      : { last_lat: +la.toFixed(7), last_lng: +ln.toFixed(7), last_ping_at: new Date().toISOString() };
+    const { error } = await supabase.from("bot_staff").update(patch).eq("line_user_id", lineUserId);
     if (error) {
       /* คอลัมน์ยังไม่มี = บอกให้ไปลง SQL ไม่ใช่ error มั่วๆ ที่คนขับอ่านไม่ออก */
       const miss = /column .* does not exist|schema cache|PGRST204/i.test(String(error.message || "") + String(error.code || ""));
@@ -489,6 +499,22 @@ function createStaffRegistry(supabase, pacredGet) {
         : explainDbError(error) };
     }
     return { ok: true };
+  }
+
+  /**
+   * คนที่กดเปิดสวิตช์แล้วแต่ยังไม่ได้พิกัด (GPS ยังหาไม่เจอ)
+   * 🔑 มีไว้ให้หัวหน้าแยกออกว่า "ลืมกด" กับ "กดแล้วแต่สัญญาณไม่มา" — คนละปัญหา คนละวิธีแก้
+   */
+  async function listDriverWaiting(sinceIso) {
+    const { data, error } = await supabase
+      .from("bot_staff").select("code,name,nickname,active,last_lat,last_ping_at")
+      .is("last_lat", null)
+      .gte("last_ping_at", sinceIso)
+      .limit(50);
+    if (error) return [];
+    return (data || []).filter((r) => r.active !== false).map((r) => ({
+      code: String(r.code || ""), name: String(r.nickname || r.name || "คนขับ"), at: r.last_ping_at,
+    }));
   }
 
   /**
@@ -511,7 +537,7 @@ function createStaffRegistry(supabase, pacredGet) {
   }
 
   return {
-    appTokenFor, byAppToken, resetAppToken, setApps, savePosition, listDriverPositions,
+    appTokenFor, byAppToken, resetAppToken, setApps, savePosition, listDriverPositions, listDriverWaiting,
     CATEGORIES, CATEGORY_KEYS, SENSITIVE, defaultNotifyFor,
     whoIs, gate, issueInvite, redeemInvite, INVITE_RE,
     syncFromPacred, recipientsFor, listLinked, setNotify, unlink,

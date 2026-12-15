@@ -1343,7 +1343,13 @@
       /* หลุดจากคำตอบ = เกินเวลาแล้ว เอาออกจากแผนที่ทันที (ไม่ต้องรอใครมากดล้าง) */
       Object.keys(truckMarks).forEach(function(k){ if(!seen[k]){ map.removeLayer(truckMarks[k]); delete truckMarks[k]; } });
       /* บอกตรงๆ ครั้งแรกว่าไม่มีรถไหนแชร์อยู่ — จะได้ไม่นั่งงงว่าทำไมแผนที่ว่าง */
-      if(!trackedOnce){ trackedOnce=true; if(!list.length) toast("ยังไม่มีรถที่แชร์ตำแหน่งใน 2 ชม.ล่าสุด — ให้คนขับเปิดลิงก์แล้วกดปุ่มแชร์ตำแหน่ง"); }
+      /* 🔑 แยกให้ออกว่า "ไม่มีใครกด" กับ "กดแล้วแต่ GPS ยังไม่มา" — คนละปัญหา (ภูม 15/12) */
+      var wait=r.waiting||[];
+      if(!trackedOnce){
+        trackedOnce=true;
+        if(!list.length&&wait.length) toast("📡 "+wait.map(function(w){return w.name+(w.code?" ("+w.code+")":"")}).join(" · ")+" เปิดสวิตช์แล้ว แต่ยังหาสัญญาณ GPS ไม่เจอ — ให้ออกมาที่โล่งหรือเปิดในแอป Chrome");
+        else if(!list.length) toast("ยังไม่มีรถที่แชร์ตำแหน่งใน 2 ชม.ล่าสุด — ให้คนขับเปิดลิงก์แล้วกดปุ่มแชร์ตำแหน่ง");
+      }
     }).catch(function(e){toast(errMsg(e))});
   }
   $("trackBtn").addEventListener("click",function(){

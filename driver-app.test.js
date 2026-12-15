@@ -126,8 +126,15 @@ it("📍 สวิตช์แชร์ตำแหน่ง: ต้องไม
   assert.ok(/id="gpsBtn"/.test(html), "ต้องมีปุ่มสวิตช์");
   assert.ok(/err && err\.code === 1/.test(html),
     "🔴 หยุดแชร์ได้เฉพาะตอนไม่อนุญาต — สัญญาณหายชั่วคราวห้ามหยุด");
-  assert.ok(/setInterval\(function \(\) \{ if \(lastFix && Date\.now\(\) - lastPing >= 25000\)/.test(html),
-    "ต้องมีหัวใจเต้นส่งจุดเดิมซ้ำ ไม่งั้นรถจอดนานแล้วหัวหน้านึกว่าปิดแชร์");
+  assert.ok(/Date\.now\(\) - lastPing < 25000\) return;[\s\S]{0,200}sendFix\(lastFix\)/.test(html),
+    "ต้องมีหัวใจเต้นส่งซ้ำทุก 25 วิ ไม่งั้นรถจอดนานแล้วหัวหน้านึกว่าปิดแชร์");
+  /* 🔴 ภูม 15/12 — บอมกดแล้วสวิตช์เขียว แต่แผนที่ว่าง เพราะรอดาวเทียมอย่างเดียว */
+  assert.ok(/getCurrentPosition\([\s\S]{0,420}enableHighAccuracy: false/.test(html),
+    "🔴 ต้องขอพิกัดแบบหยาบ (เสาสัญญาณ/ไวไฟ) ควบคู่ไปด้วย ไม่งั้นอยู่ในตึกจะไม่ได้พิกัดเลย");
+  assert.ok(/sendFix\(null\)/.test(html),
+    "ต้องบอกเซิร์ฟเวอร์ทันทีที่กดเปิด แม้ยังไม่มีพิกัด — หัวหน้าจะได้แยกออกว่าลืมกดหรือสัญญาณไม่มา");
+  assert.ok(/JSON\.stringify\(fix \? \{ lat: fix\.lat, lng: fix\.lng \} : \{\}\)/.test(html),
+    "ส่งสถานะเปล่าต้องไม่ยัดพิกัดปลอมไปด้วย");
   assert.ok(/localStorage\.setItem\(GKEY/.test(html) && /localStorage\.getItem\(GKEY\) === "1"/.test(html),
     "ต้องจำสถานะไว้ ปิดแอปเปิดใหม่ไม่ต้องกดซ้ำ");
   assert.ok(/wakeLock/.test(html), "ต้องขอ Wake Lock — จอดับแล้วระบบพักการอ่าน GPS");

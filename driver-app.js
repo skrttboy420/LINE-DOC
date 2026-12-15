@@ -208,6 +208,7 @@ function mountDriverApp(app, deps) {
     const staff = await who(req, res);
     if (!staff) return;
     const b = req.body || {};
+    /* ไม่มีพิกัดมา = แค่บอกว่า "กดเปิดสวิตช์แล้ว กำลังหาสัญญาณ" (ยังไม่ขึ้นแผนที่) */
     const r = await staffRegistry.savePosition(staff.line_user_id, b.lat, b.lng);
     if (!r.ok) return res.status(400).json({ error: r.message || "ส่งตำแหน่งไม่ได้", needSql: !!r.needSql });
     res.json({ ok: true });

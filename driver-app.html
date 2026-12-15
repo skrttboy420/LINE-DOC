@@ -378,16 +378,23 @@
     try { navigator.wakeLock.request("screen").then(function (w) { wake = w; }, function () {}); } catch (e) {}
   }
 
+  /**
+   * ส่งขึ้นเซิร์ฟเวอร์ — fix = null คือ "กดเปิดสวิตช์แล้ว แต่ยังหาสัญญาณอยู่"
+   * 🔑 ต้องส่งตั้งแต่ยังไม่ได้พิกัด ไม่งั้นหัวหน้าแยกไม่ออกว่า "ลืมกด" กับ "กดแล้วแต่ GPS ไม่มา"
+   *    (ภูม 15/12 — บอมกดแล้วสวิตช์เขียว แต่แผนที่ว่าง หาสาเหตุไม่ได้เลย)
+   */
   function sendFix(fix) {
-    if (!fix) return;
     lastPing = Date.now();
     fetch("/delivery/api/me/ping", {
       method: "POST", credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lat: fix.lat, lng: fix.lng }),
+      body: JSON.stringify(fix ? { lat: fix.lat, lng: fix.lng } : {}),
     })
       .then(function (r) { return r.ok ? r.json() : r.json().catch(function () { return {}; }).then(function (j) { return Promise.reject(j); }); })
-      .then(function () { sent++; gpsHint("✓ หัวหน้าเห็นตำแหน่งคุณแล้ว · ส่งไป " + sent + " ครั้ง"); })
+      .then(function () {
+        if (!fix) { gpsHint("📡 กำลังหาสัญญาณ GPS… (หัวหน้าเห็นแล้วว่าคุณเปิดสวิตช์อยู่)"); return; }
+        sent++; gpsHint("✓ หัวหน้าเห็นตำแหน่งคุณแล้ว · ส่งไป " + sent + " ครั้ง");
+      })
       .catch(function (e) {
         /* ฐานยังไม่มีช่องเก็บ = บอกให้ไปตามหัวหน้า ไม่ใช่ให้คนขับนั่งลองเอง */
         gpsHint("⚠️ " + ((e && e.error) || "ส่งไม่ออก (เน็ตหลุด?)") + (e && e.needSql ? "" : " — ยังแชร์อยู่ เดี๋ยวลองใหม่ให้เอง"));
@@ -415,6 +422,18 @@
     $("gpsTitle").textContent = "กำลังแชร์ตำแหน่ง";
     gpsHint("กำลังหาสัญญาณ GPS…");
     keepAwake();
+    /* 📡 บอกเซิร์ฟเวอร์ทันทีว่ากดเปิดแล้ว — ยังไม่มีพิกัดก็ไม่เป็นไร */
+    sendFix(null);
+    /* 🔴 ตัวแก้หลัก (ภูม 15/12): watchPosition แบบแม่นสูงต้องจับดาวเทียมจริง
+       อยู่ในตึก/ในรถติดฟิล์ม อาจไม่ได้พิกัดเลยเป็นสิบนาที ⇒ สวิตช์เขียวค้างแต่ไม่มีอะไรส่ง
+       ⇒ ขอแบบหยาบ (เสาสัญญาณ/ไวไฟ) ควบคู่ไปเลย ได้ใน 2-3 วิ แม่นระดับร้อยเมตร
+          พอตัวแม่นมาทีหลังก็ทับให้เอง ⇒ หัวหน้าเห็นรถทันทีไม่ต้องรอ */
+    navigator.geolocation.getCurrentPosition(function (p) {
+      if (lastFix) return;                                  /* ตัวแม่นมาก่อนแล้ว ไม่ต้องทับ */
+      lastFix = { lat: p.coords.latitude, lng: p.coords.longitude };
+      sendFix(lastFix);
+    }, function () { /* หยาบก็ยังไม่ได้ = รอตัวแม่นต่อไป ไม่ต้องบอกอะไร */ },
+      { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 });
     watch = navigator.geolocation.watchPosition(function (p) {
       lastFix = { lat: p.coords.latitude, lng: p.coords.longitude };
       if (Date.now() - lastPing < 10000) return;   /* ไม่ส่งถี่เกิน 10 วิ — ที่ทิ้งไป หัวใจเต้นส่งตามให้ */
@@ -429,7 +448,10 @@
       gpsHint("⚠️ สัญญาณ GPS หายชั่วคราว — ยังแชร์อยู่ กำลังหาใหม่" + (sent ? " · ส่งไปแล้ว " + sent + " ครั้ง" : ""));
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
     /* 💓 หัวใจเต้น — จอดนิ่งนานๆ GPS ไม่ยิงจุดใหม่ ก็ส่งจุดเดิมซ้ำ ให้หัวหน้ารู้ว่ารถยังอยู่ */
-    beat = setInterval(function () { if (lastFix && Date.now() - lastPing >= 25000) sendFix(lastFix); }, 5000);
+    beat = setInterval(function () {
+      if (Date.now() - lastPing < 25000) return;
+      sendFix(lastFix);        /* ไม่มีพิกัด = ส่งสถานะเปล่า หัวหน้ายังรู้ว่าเปิดอยู่ */
+    }, 5000);
   }
 
   $("gpsBtn").addEventListener("click", function () { if (watch != null) stopGps(); else startGps(); });

@@ -286,7 +286,11 @@ function mountDelivery(app, delivery, session) {
 
   /* ── หน้าคนขับ + ติดตามรถ (เฟส 4) ─────────────────────────────── */
   /* แอดมิน (ต้องมีคีย์): ตำแหน่งรถล่าสุด + ขอลิงก์ให้คนขับของเที่ยว */
-  api("get", "/delivery/api/positions", async () => ({ positions: await delivery.listTripPositions() }));
+  api("get", "/delivery/api/positions", async () => ({
+    positions: await delivery.listTripPositions(),
+    /* คนที่กดเปิดสวิตช์แล้วแต่ GPS ยังไม่มา — ยังไม่มีหมุดให้วาด แต่หัวหน้าควรรู้ */
+    waiting: await delivery.listDriversWaiting(),
+  }));
   api("post", "/delivery/api/trip/driver-link", async (req) => {
     const token = await delivery.driverTripToken(req.body.id);
     const base = String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, "");

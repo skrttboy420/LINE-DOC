@@ -532,6 +532,14 @@ function createDelivery(supabase, warehouse, staffRegistry) {
     return { ok: true, lat: la, lng: ln, stops: sameStop.length };
   }
 
+  /** คนขับที่กดเปิดสวิตช์แล้วแต่ GPS ยังไม่มา — ไว้บอกหัวหน้าว่าเขากดแล้วนะ กำลังรอสัญญาณ */
+  async function listDriversWaiting(opts) {
+    if (!staffRegistry || !staffRegistry.listDriverWaiting) return [];
+    const freshMin = Math.max(1, Number(opts && opts.freshMin) || POSITION_FRESH_MIN);
+    const since = new Date((Number(opts && opts.nowMs) || Date.now()) - freshMin * 60000).toISOString();
+    return staffRegistry.listDriverWaiting(since).catch(() => []);
+  }
+
   /**
    * เที่ยวที่มีตำแหน่งรถล่าสุด — ไว้โชว์บนแผนที่แอดมิน
    *
@@ -594,7 +602,7 @@ function createDelivery(supabase, warehouse, staffRegistry) {
     listTrips, getTrip, createTrip, updateTrip, deleteTrip, setStops,
     pingAgeMin, POSITION_FRESH_MIN, POSITION_LIVE_MIN,
     readyJobs, placedTrackings, driverRuns, linkForRun,
-    driverTripToken, getTripForDriver, driverPing, driverPinStop, listTripPositions,
+    driverTripToken, getTripForDriver, driverPing, driverPinStop, listTripPositions, listDriversWaiting,
   };
 }
 

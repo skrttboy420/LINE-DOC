@@ -19,7 +19,11 @@
 const axios = require("axios");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = process.env.JARVIS_MODEL || "llama-3.3-70b-versatile";
+/* 🪤 ภูม 17/12: Jarvis ตอบ "ตอบไม่ได้" ทุกคำถาม — ต้นเหตุคือ Groq ปลดโมเดล
+ * llama-3.3-70b-versatile ออกไป เรียกแล้วได้ 404 แล้วโดน catch กลืน
+ * ⇒ ใช้ gpt-oss-120b แทน (หยิบเครื่องมือได้ ตอบใน ~0.3 วิ)
+ * ⚠️ Groq ปลดโมเดลเป็นระยะ — Jarvis เงียบอีกเมื่อไหร่ เช็ครายชื่อโมเดลก่อนเสมอ */
+const MODEL = process.env.JARVIS_MODEL || "openai/gpt-oss-120b";
 
 /* ── เครื่องมือที่ผู้ช่วยหยิบใช้ได้ (เฉพาะโหมดระบบ) ─────────────────── */
 const TOOLS = [
@@ -252,7 +256,10 @@ function createJarvis(pacredGet) {
       console.error("[jarvis]", code || "", e?.response?.data?.error?.message || e?.message || e);
       if (code === 401) return { text: "กุญแจ AI ไม่ถูกต้องครับ", used: [] };
       if (code === 429) return { text: "ตอนนี้ถามถี่เกินไป รอสักครู่แล้วลองใหม่ครับ", used: [] };
-      return { text: "ขออภัยครับ ตอนนี้ตอบไม่ได้ ลองใหม่อีกครั้ง", used: [] };
+      /* บอกสาเหตุจริง ไม่ใช่ "ตอบไม่ได้" ลอยๆ — ไม่งั้นต้องมานั่งไล่ทีละชั้น */
+      if (code === 404) return { text: "สมอง AI ที่ตั้งไว้ (" + MODEL + ") ถูกผู้ให้บริการเอาออกแล้วครับ — แจ้งทีมพัฒนาเปลี่ยนรุ่น", used: [] };
+      if (code === 400) return { text: "ส่งคำถามให้ AI ไม่ผ่านครับ (" + String(e?.response?.data?.error?.message || "").slice(0, 80) + ")", used: [] };
+      return { text: "ขออภัยครับ ตอนนี้ตอบไม่ได้ (" + (code ? "รหัส " + code : String(e?.message || "").slice(0, 60)) + ")", used: [] };
     }
   }
 

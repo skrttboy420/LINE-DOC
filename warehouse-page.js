@@ -21,6 +21,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { injectRail, MARK: RAIL_MARK } = require("./app-rail");
 const LAYOUT = require("./warehouse-layout");
 const { pickStateOf } = require("./warehouse");
 
@@ -95,17 +96,28 @@ function mountWarehouse(app, warehouse, whoOf, count, session) {
 
   /* ── หน้าเว็บ ──────────────────────────────────────────────── */
 
+  /* 🧭 แถบสลับแอปด้านซ้าย — ใส่ให้เฉพาะหน้าที่มีเครื่องหมาย <!--__APP_RAIL__-->
+     🪤 ภูม 17/12: *"พอกดเข้ามาโกดัง 3D sidebar ด้านซ้ายจะหายไปเลย"*
+        เพราะหน้านี้เสิร์ฟดิบๆ ไม่เคยผ่านตัวฝังแถบ (ต่างจากหน้าวางแผนจัดส่ง)
+     หน้าที่ยังไม่มีเครื่องหมาย (ยิงเข้า/คีย์เอง/ป้าย/ตรวจนับ) ผ่านไปเหมือนเดิม
+     ⇒ อยากให้หน้าไหนมีแถบ แค่ใส่เครื่องหมายในไฟล์นั้น ไม่ต้องแก้ที่นี่ */
+  const withRail = (html, who) =>
+    html.indexOf(RAIL_MARK) < 0
+      ? html
+      : injectRail(html, "warehouse3d", "warehouse-3d.html", [],
+          session && who ? session.railIdsFor(who) : null);
+
   const servePage = (file) => async (req, res) => {
     if (session) {
       const who2 = await session.pageGuard(req, res, "warehouse3d", { cleanUrl: req.path });
       if (!who2) return;
-      return res.type("html").send(readPage(file));
+      return res.type("html").send(withRail(readPage(file), who2));
     }
     const k = checkKey(req);
     if (k === "no-key")  return res.status(503).type("text/plain; charset=utf-8").send(NO_KEY_MSG);
     if (k === "bad-key") return res.status(401).type("text/plain; charset=utf-8")
       .send("คีย์ไม่ถูกต้อง — ใส่ ?key=<คีย์> ท้าย URL");
-    res.type("html").send(readPage(file));
+    res.type("html").send(withRail(readPage(file), null));
   };
 
   app.get("/warehouse", servePage("warehouse-3d.html"));

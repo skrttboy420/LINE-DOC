@@ -123,10 +123,18 @@
     border-radius:99px;padding:12px 17px;color:var(--ink);font-family:inherit;font-size:14px;outline:none}
   .ask::placeholder{color:#6b5c4a}
   .ask:focus{border-color:rgba(240,168,74,.45)}
+  /* 🔮 ชิปเลือกหน้าตาลูกแก้ว — แถวเดียว เลื่อนข้างได้บนจอแคบ */
+  .rowCol{flex-direction:column;align-items:stretch;gap:8px}
+  .orbs{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none}
+  .orbs::-webkit-scrollbar{display:none}   /* แถบเลื่อนขาวตัดกับพื้นดำแรงไป */
+  .orbs button{flex:0 0 auto;border:1px solid rgba(240,168,74,.22);background:rgba(240,168,74,.05);
+    color:#b9956c;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .orbs button.on{background:rgba(240,168,74,.2);border-color:rgba(240,168,74,.55);color:#f6d7a8}
   /* 🧠 รายการความจำ — อยู่ในแผงตั้งค่า เลื่อนดูได้ ไม่ดันแผงจนล้นจอ */
   .mini{flex:0 0 auto;border:1px solid rgba(240,168,74,.3);background:rgba(240,168,74,.08);
     color:#e0b273;border-radius:9px;padding:6px 12px;font-size:12.5px;cursor:pointer}
-  .mems{max-height:230px;overflow:auto;margin:2px 0 8px;display:flex;flex-direction:column;gap:6px}
+  .mems{max-height:230px;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(240,168,74,.3) transparent;margin:2px 0 8px;display:flex;flex-direction:column;gap:6px}
   .mem{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;
     background:rgba(255,255,255,.03);border:1px solid rgba(240,168,74,.12)}
   .mem .mt{flex:1;min-width:0}
@@ -227,6 +235,12 @@
       <div class="sw" id="sw-push"></div>
     </div>
 
+    <!-- 🔮 หน้าตาลูกแก้ว — ภูม 2026-12-18 *"อยากให้มันสามารถเปลี่ยนได้หลายรูปแบบ"* -->
+    <div class="row rowCol">
+      <div class="tx"><b>หน้าตาลูกแก้ว</b><i>เปลี่ยนได้ทันที ไม่ต้องโหลดใหม่</i></div>
+      <div class="orbs" id="orbs"></div>
+    </div>
+
     <!-- 🧠 ความจำ — ภูม 2026-12-18: เปิดให้จำเองแล้ว ต้องดูและลบได้ด้วย -->
     <div class="row" id="rowMem">
       <div class="tx"><b>เรื่องที่ผมจำไว้</b>
@@ -281,9 +295,39 @@
   fit(); addEventListener("resize",fit);
 
   var N=340, P=[], rnd=function(a,b){return a+Math.random()*(b-a)};
+  /* 🎨 สีของเส้น — รูปที่ภูมทำไว้มีทั้งทองสว่าง ส้ม และแดงเข้มปนกัน
+     เดิมใช้สีเดียวทั้งหมด (ส้มทอง) เลยดูแบนกว่าของจริง
+     แดงไม่ควรเยอะเกิน 1 ใน 3 ไม่งั้นลูกแก้วจะหม่น มองไม่เห็นเส้น */
+  var TONES=[
+    [255,212,150], [255,196,118], [255,178,92], [252,150,70],
+    [228,84,50],
+  ];
   for(var i=0;i<N;i++) P.push({th:rnd(0,6.283),ph:Math.acos(rnd(-1,1)),
-    dth:rnd(-.1,.1),dph:rnd(-.08,.08),len:(rnd(70,240)|0),w:rnd(.5,1.4),a:rnd(.3,.95),tail:[]});
+    dth:rnd(-.1,.1),dph:rnd(-.08,.08),len:(rnd(70,240)|0),w:rnd(.5,1.4),a:rnd(.3,.95),
+    c:TONES[(Math.random()*TONES.length)|0], tail:[]});
   var RINGS=[]; for(var k=0;k<7;k++) RINGS.push({ax:rnd(0,3.14),tl:rnd(0,3.14),sp:rnd(.0012,.004)*(Math.random()<.5?-1:1),r:rnd(.36,1.06)});
+
+  /* ══ 🔮 ชุดแต่งลูกแก้ว — ภูม 2026-12-18 *"อยากให้มันสามารถเปลี่ยนได้หลายรูปแบบ"*
+     ฐานเหมือนกันทุกแบบ (ทรงกลมเส้นสายทอง-แดง) ต่างกันที่ของที่ซ้อนทับลงไป
+     เปลี่ยนแบบไม่ต้องโหลดหน้าใหม่ — ตัววาดอ่านค่าปัจจุบันทุกเฟรม */
+  var SKINS={
+    /* dim = หรี่เส้นร่างแหลงเท่าไหร่ (1 = เต็ม) — ของตกแต่งจะได้ไม่จมหายไปในเส้น */
+    mesh:   { ชื่อ:"ร่างแห",  rings:7, orbit:0, cross:0, halo:0, spiral:0, dim:1 },
+    orbit:  { ชื่อ:"วงโคจร",  rings:3, orbit:3, cross:0, halo:0, spiral:0, dim:.72 },
+    cross:  { ชื่อ:"กากบาท",  rings:5, orbit:0, cross:1, halo:0, spiral:0, dim:.85 },
+    halo:   { ชื่อ:"วงแหวน",  rings:5, orbit:0, cross:0, halo:1, spiral:0, dim:.9 },
+    spiral: { ชื่อ:"เกลียว",  rings:2, orbit:0, cross:0, halo:0, spiral:3, dim:.42 },
+  };
+  var SKIN_KEYS=Object.keys(SKINS), skinNow="mesh";
+
+  /* วงโคจร — วงรีเอียงที่ใหญ่เกินตัวลูกแก้ว มีจุดแสงวิ่งไปตามวง */
+  var ORB=[]; for(var o=0;o<3;o++) ORB.push({
+    /* เอียง 35-70 องศา — น้อยกว่านี้วงจะแบนเป็นเส้นตรง มากกว่านี้จะกลมจนไม่เห็นว่าเอียง */
+    tilt:rnd(.62,1.22), roll:rnd(0,3.14), sp:rnd(.0022,.0055)*(Math.random()<.5?-1:1),
+    rx:rnd(1.16,1.46), ph:rnd(0,6.283), dot:rnd(0,6.283), ds:rnd(.012,.028),
+  });
+  /* เกลียว — เส้นพันรอบลูกแก้วจากขั้วหนึ่งไปอีกขั้ว */
+  var SPI=[]; for(var sp2=0;sp2<3;sp2++) SPI.push({ turns:rnd(2.2,3.8), roll:rnd(0,3.14), sp:rnd(.001,.0032) });
 
   function stepPath(p){
     p.dth+=(Math.random()-.5)*.09; p.dph+=(Math.random()-.5)*.07;
@@ -304,6 +348,104 @@
      ค่านี้มาจากเสียงจริงที่กำลังเล่น ⇒ ลูกแก้วเต้นตามคำพูด ไม่ใช่เต้นมั่ว */
   var voice=0, voiceGoal=0;
 
+  /** ดาว 4 แฉก — จุดสว่างแบบในรูปของภูม */
+  function star(x,y,r,a){
+    cx.save();
+    var g=cx.createRadialGradient(x,y,0,x,y,r*2.2);
+    g.addColorStop(0,"rgba(255,228,170,"+a+")");
+    g.addColorStop(.35,"rgba(255,160,70,"+(a*.45).toFixed(3)+")");
+    g.addColorStop(1,"rgba(255,120,40,0)");
+    cx.fillStyle=g; cx.beginPath(); cx.arc(x,y,r*2.2,0,6.283); cx.fill();
+    cx.strokeStyle="rgba(255,232,190,"+(a*.9).toFixed(3)+")"; cx.lineWidth=1;
+    cx.beginPath();
+    cx.moveTo(x-r*2.6,y); cx.lineTo(x+r*2.6,y);
+    cx.moveTo(x,y-r*2.6); cx.lineTo(x,y+r*2.6);
+    cx.stroke();
+    cx.restore();
+  }
+
+  /** วงโคจรเอียง + จุดแสงวิ่งบนวง */
+  function drawOrbits(n,CX,CY,R,bright){
+    for(var i=0;i<n && i<ORB.length;i++){
+      var o=ORB[i]; o.roll+=o.sp; o.dot+=o.ds;
+      var ct=Math.cos(o.tilt), st=Math.sin(o.tilt);
+      var cr2=Math.cos(o.roll), sr2=Math.sin(o.roll);
+      /* วงกลมแบนบนพื้น → เอียงขึ้น → หมุนรอบแกนตั้ง → ฉายลงจอ
+         🪤 ถ้าคิด y จาก sin(th) ตรงๆ จะได้เส้นตรง ไม่ใช่วงรี */
+      function pt(th){
+        var x=Math.cos(th)*o.rx, z=Math.sin(th)*o.rx;
+        var y2=-z*st, z2=z*ct;                    /* เอียงรอบแกนนอน */
+        var x3=x*cr2-z2*sr2, z3=x*sr2+z2*cr2;     /* หมุนรอบแกนตั้ง */
+        return { X:CX+x3*R, Y:CY+y2*R, z:z3 };
+      }
+      cx.beginPath();
+      for(var a2=0;a2<=96;a2++){
+        var q2=pt(a2/96*6.283+o.ph);
+        a2?cx.lineTo(q2.X,q2.Y):cx.moveTo(q2.X,q2.Y);
+      }
+      cx.strokeStyle="rgba(250,194,112,"+(.3+bright*.45).toFixed(3)+")";
+      cx.lineWidth=1.1+bright*1; cx.stroke();
+      /* จุดแสงวิ่ง */
+      var d2=pt(o.dot);
+      /* อยู่หลังลูกแก้ว = หรี่ลง ให้รู้สึกว่าโคจรรอบจริง ไม่ใช่วาดทับ */
+      var depth=d2.z>0?1:.4;
+      star(d2.X, d2.Y, (2.3+bright*2.4)*depth, (.5+bright*.42)*depth);
+    }
+  }
+
+  /** กากบาทผ่านกลาง — เส้นตั้งกับนอนทะลุลูกแก้ว + แสงกลาง */
+  function drawCross(CX,CY,R,bright){
+    var a=.3+bright*.45;
+    var g=cx.createLinearGradient(CX-R*1.35,CY,CX+R*1.35,CY);
+    g.addColorStop(0,"rgba(255,150,60,0)");
+    g.addColorStop(.5,"rgba(255,215,150,"+a.toFixed(3)+")");
+    g.addColorStop(1,"rgba(255,150,60,0)");
+    cx.strokeStyle=g; cx.lineWidth=1+bright;
+    cx.beginPath(); cx.moveTo(CX-R*1.35,CY); cx.lineTo(CX+R*1.35,CY); cx.stroke();
+    var g2=cx.createLinearGradient(CX,CY-R*1.35,CX,CY+R*1.35);
+    g2.addColorStop(0,"rgba(255,150,60,0)");
+    g2.addColorStop(.5,"rgba(255,215,150,"+a.toFixed(3)+")");
+    g2.addColorStop(1,"rgba(255,150,60,0)");
+    cx.strokeStyle=g2;
+    cx.beginPath(); cx.moveTo(CX,CY-R*1.35); cx.lineTo(CX,CY+R*1.35); cx.stroke();
+    star(CX,CY,3.4+bright*3.2,.6+bright*.4);
+  }
+
+  /** วงแหวนล้อมรอบ + ดาว 4 มุม */
+  function drawHalo(CX,CY,R,bright,t){
+    /* วงนอกเป็นตัวเด่น วงในจางๆ ช่วยให้ดูมีมิติ (ตามรูปที่ภูมทำไว้) */
+    cx.beginPath(); cx.arc(CX,CY,R*1.21,0,6.283);
+    cx.strokeStyle="rgba(252,198,118,"+(.52+bright*.42).toFixed(3)+")";
+    cx.lineWidth=1.5+bright*1.2; cx.stroke();
+    cx.beginPath(); cx.arc(CX,CY,R*1.1,0,6.283);
+    cx.strokeStyle="rgba(226,120,64,"+(.17+bright*.2).toFixed(3)+")";
+    cx.lineWidth=.8; cx.stroke();
+    for(var i=0;i<4;i++){
+      var th=i*1.5708+t*.00035;
+      star(CX+Math.cos(th)*R*1.21, CY+Math.sin(th)*R*1.21, 3.4+bright*3, .72+bright*.28);
+    }
+  }
+
+  /** เกลียวพันรอบลูกแก้ว */
+  function drawSpiral(n,CX,CY,R,bright){
+    for(var i=0;i<n && i<SPI.length;i++){
+      var s2=SPI[i]; s2.roll+=s2.sp;
+      var cr2=Math.cos(s2.roll), sr2=Math.sin(s2.roll);
+      cx.beginPath();
+      for(var a2=0;a2<=140;a2++){
+        var u=a2/140;
+        var ph=u*3.1416, th=u*6.283*s2.turns;
+        var x=Math.sin(ph)*Math.cos(th), y=Math.cos(ph), z=Math.sin(ph)*Math.sin(th);
+        var xx=x*cr2-z*sr2;
+        var sx=CX+xx*R*1.02, sy=CY+y*R*1.02;
+        a2?cx.lineTo(sx,sy):cx.moveTo(sx,sy);
+      }
+      /* เส้นร่างแหอยู่ที่ความทึบ ~0.2 ⇒ เกลียวต้องสว่างกว่าเท่าตัวถึงจะมองเห็น */
+      cx.strokeStyle="rgba(255,206,134,"+(.62+bright*.35).toFixed(3)+")";
+      cx.lineWidth=1.6+bright*1.3; cx.stroke();
+    }
+  }
+
   function draw(){
     cx.clearRect(0,0,W,H);
     /* ไล่เข้าหาค่าจริงแบบนุ่มๆ ไม่งั้นกระตุกเป็นจังหวะเฟรม */
@@ -314,7 +456,8 @@
     function proj(q){ var x=q.x*cr-q.z*sr, z=q.x*sr+q.z*cr;
       return {X:CX+x*R, Y:CY+q.y*R, z:z}; }
 
-    for(var r=0;r<RINGS.length;r++){ var g=RINGS[r]; g.tl+=g.sp;
+    var ringN=(SKINS[skinNow]||SKINS.mesh).rings;
+    for(var r=0;r<ringN && r<RINGS.length;r++){ var g=RINGS[r]; g.tl+=g.sp;
       cx.beginPath();
       for(var a=0;a<=64;a++){ var th=a/64*6.283;
         var v={x:Math.cos(th)*g.r,y:Math.sin(th)*Math.cos(g.ax)*g.r,z:Math.sin(th)*Math.sin(g.ax)*g.r};
@@ -330,14 +473,32 @@
       for(var t2=0;t2<p.tail.length;t2++){ var q=proj(p.tail[t2]);
         t2?cx.lineTo(q.X,q.Y):cx.moveTo(q.X,q.Y); }
       var front=proj(p.tail[p.tail.length-1]).z;
-      var al=p.a*(front>0?.5:.22)*(idle?1.5:1)*(1+voice*1.1);
-      cx.strokeStyle="rgba(255,"+(170+((front>0?40:0)|0))+","+(110+((front>0?60:0)|0))+","+al.toFixed(3)+")";
+      var dimNow=(SKINS[skinNow]||SKINS.mesh).dim;
+      var al=p.a*(front>0?.5:.22)*(idle?1.5:1)*(1+voice*1.1)*(dimNow==null?1:dimNow);
+      /* อยู่หน้า = สว่างขึ้นนิด · อยู่หลัง = สีเดิมแต่จาง (ความลึก) */
+      var lift=front>0?34:0;
+      cx.strokeStyle="rgba("+Math.min(255,p.c[0]+lift)+","+Math.min(255,p.c[1]+lift)+","+Math.min(255,p.c[2]+lift)+","+al.toFixed(3)+")";
       cx.lineWidth=p.w*(front>0?1:.65); cx.stroke(); }
+    /* 🔮 ของตกแต่งตามชุดที่เลือก — วาดทับเส้นร่างแหเพื่อให้เด่นกว่า */
+    var sk=SKINS[skinNow]||SKINS.mesh;
+    if(sk.orbit) drawOrbits(sk.orbit,CX,CY,R,voice);
+    if(sk.spiral) drawSpiral(sk.spiral,CX,CY,R,voice);
+    if(sk.halo) drawHalo(CX,CY,R,voice,Date.now());
+    if(sk.cross) drawCross(CX,CY,R,voice);
+
     requestAnimationFrame(draw);
   }
   draw();
   window.__orbBusy=function(on){ idle=on?1:0; };
   /** 0 = เงียบ · 1 = ดังสุด — เรียกถี่ๆ ได้ ตัววาดไล่ตามให้เอง */
+  /** เปลี่ยนชุดแต่ง — "random" = สุ่มทุกครั้งที่เรียก */
+  window.__orbSkin=function(name){
+    var k=String(name||"mesh");
+    if(k==="random") k=SKIN_KEYS[(Math.random()*SKIN_KEYS.length)|0];
+    skinNow=SKINS[k]?k:"mesh";
+    return skinNow;
+  };
+  window.__orbSkins=function(){ return SKIN_KEYS.map(function(k){ return { key:k, name:SKINS[k].ชื่อ }; }); };
   window.__orbVoice=function(level){
     var v=Number(level);
     voiceGoal = v>0 ? (v>1?1:v) : 0;
@@ -645,7 +806,9 @@ function loadPrefs(){
       if(!j) return;
       prefs=j.prefs&&typeof j.prefs==="object"?j.prefs:prefs;
       pushKey=j.pushKey||null; pushOk=!!j.pushReady; canSave=!!j.canSave;
-      paintPrefs();
+      /* 🔮 ตั้งหน้าตาลูกแก้วตามที่เคยเลือกไว้ ("สุ่มทุกครั้ง" จะสุ่มใหม่ตรงนี้) */
+      if(window.__orbSkin) window.__orbSkin(prefs.orb||"mesh");
+      paintPrefs(); paintOrbs();
     }).catch(function(){});
 }
 
@@ -857,6 +1020,33 @@ function sendMedia(file, askText) {
   }).then(function () {
     busy = false;
     if (clipBtn) clipBtn.classList.remove("busy");
+  });
+}
+
+/* ══ 🔮 เลือกหน้าตาลูกแก้ว (ภูม 2026-12-18) ═══════════════════════════
+   เปลี่ยนแล้วเห็นผลทันที แล้วค่อยบันทึกเบื้องหลัง — ไม่ต้องรอฐานตอบ */
+var orbsBox=document.getElementById("orbs");
+/* วาดทันทีที่รู้จักกล่องแล้ว — ตอน loadPrefs เรียกครั้งแรก ตัวแปรนี้ยังว่างอยู่ */
+paintOrbsSoon();
+function paintOrbsSoon(){ setTimeout(function(){ try{ paintOrbs(); }catch(e){} }, 0); }
+
+function paintOrbs(){
+  if(!orbsBox||!window.__orbSkins) return;
+  /* ค่าตั้งต้นเผื่อยังโหลดไม่เสร็จ */
+  if(!prefs.orb) prefs.orb="mesh";
+  orbsBox.textContent="";
+  var list=window.__orbSkins().concat([{key:"random",name:"สุ่มทุกครั้ง"}]);
+  list.forEach(function(sk){
+    var b=document.createElement("button");
+    b.type="button"; b.textContent=sk.name;
+    if((prefs.orb||"mesh")===sk.key) b.className="on";
+    b.onclick=function(){
+      /* เปลี่ยนให้เห็นก่อน แล้วค่อยบันทึก — บันทึกไม่ได้ก็ยังเปลี่ยนได้ในรอบนี้ */
+      if(window.__orbSkin) window.__orbSkin(sk.key);
+      prefs.orb=sk.key; paintOrbs();
+      if(canSave) savePref("orb",sk.key);
+    };
+    orbsBox.appendChild(b);
   });
 }
 

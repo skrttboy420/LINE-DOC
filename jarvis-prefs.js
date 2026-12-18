@@ -23,6 +23,11 @@ const DEFAULTS = Object.freeze({
   push: false,
 });
 
+/* 🔮 ชุดแต่งลูกแก้ว — ภูม 2026-12-18 *"อยากให้มันสามารถเปลี่ยนได้หลายรูปแบบ"*
+   ค่าเป็นข้อความ ไม่ใช่เปิด/ปิด ⇒ ต้องแยกออกจากสวิตช์ ไม่งั้นโดนแปลงเป็น true/false */
+const ORBS = Object.freeze(["mesh", "orbit", "cross", "halo", "spiral", "random"]);
+const ORB_DEFAULT = "mesh";
+
 const KEYS = Object.keys(DEFAULTS);
 
 /** true/false ให้ชัด — "false" · "0" · "" ที่หลุดมาจากฟอร์ม ต้องเป็นเท็จ */
@@ -38,10 +43,20 @@ function asBool(v, fallback) {
 }
 
 /** ค่าที่อ่านจากฐาน (หรือ null/ขยะ) → ชุดตั้งค่าที่ครบทุกคีย์เสมอ */
+/** ชุดแต่งที่รู้จักเท่านั้น — ค่าแปลกปลอมกลับไปใช้ตั้งต้น */
+function asOrb(v) {
+  const s = String(v == null ? "" : v).trim().toLowerCase();
+  return ORBS.includes(s) ? s : ORB_DEFAULT;
+}
+
 function normalizePrefs(raw) {
   const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const out = {};
+  /* 🔴 ภูม 2026-12-18: เดิมคืนเฉพาะคีย์ที่รู้จัก ⇒ ของที่ตัวอื่นฝากไว้หายทุกครั้งที่บันทึก
+        ตัวเฝ้าจดไว้ว่าเตือนเลขไหนไปแล้ว แล้วถูกทิ้ง ⇒ เตือนซ้ำเรื่องเดิมทุกรอบ
+     ✅ เก็บของคนอื่นไว้ให้หมด แตะเฉพาะคีย์ที่เป็นของเราเอง */
+  const out = { ...src };
   for (const k of KEYS) out[k] = asBool(src[k], DEFAULTS[k]);
+  out.orb = asOrb(src.orb);
   return out;
 }
 
@@ -56,13 +71,26 @@ function applyPrefs(current, patch) {
   for (const k of KEYS) {
     if (Object.prototype.hasOwnProperty.call(p, k)) out[k] = asBool(p[k], base[k]);
   }
+  if (Object.prototype.hasOwnProperty.call(p, "orb")) out.orb = asOrb(p.orb);
+  /* ของที่ตัวอื่นฝากไว้ (เช่นตัวเฝ้า) — ส่งมาก็เขียนทับ ไม่ส่งก็คงไว้ */
+  for (const k of Object.keys(p)) {
+    if (!KEYS.includes(k) && k !== "orb") out[k] = p[k];
+  }
   return out;
 }
 
 /** เปลี่ยนจริงไหม — ไม่เปลี่ยนก็ไม่ต้องเขียนฐาน */
 function prefsChanged(before, after) {
   const a = normalizePrefs(before), b = normalizePrefs(after);
-  return KEYS.some((k) => a[k] !== b[k]);
+  if (KEYS.some((k) => a[k] !== b[k]) || a.orb !== b.orb) return true;
+  /* 🔴 ของที่ตัวอื่นฝากไว้เปลี่ยน ก็ต้องนับว่าเปลี่ยน
+        ไม่งั้นตัวเฝ้าจดอะไรก็ไม่เคยถูกบันทึกลงฐานเลย */
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (KEYS.includes(k) || k === "orb") continue;
+    if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return true;
+  }
+  return false;
 }
 
-module.exports = { DEFAULTS, KEYS, normalizePrefs, applyPrefs, prefsChanged, asBool };
+module.exports = { DEFAULTS, KEYS, ORBS, ORB_DEFAULT, normalizePrefs, applyPrefs, prefsChanged, asBool, asOrb };

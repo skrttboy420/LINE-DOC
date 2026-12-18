@@ -96,6 +96,8 @@ async function sendToSubs(subs, payload) {
     body: String((payload && payload.body) || "").slice(0, 300),
     url: (payload && payload.url) || "/jarvis",
     tag: (payload && payload.tag) || null,
+    /* ค้างบนจอจนกด — เรื่องด่วนเท่านั้น ไม่งั้นรำคาญ (ตัวเฝ้าใช้) */
+    keep: !!(payload && payload.keep),
   });
 
   let sent = 0, failed = 0;

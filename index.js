@@ -74,6 +74,7 @@ async function pacredPost(q, body) {
 // ============================================================
 const { createStaffRegistry } = require("./staff");
 const { planNotifications, summarizeBacklog } = require("./notify-feed");
+const axisWatch = require("./axis-watch");
 /* 💰 โควตาข้อความ push ของ LINE — กันยิงรัวตอนโควตาหมด (ภูม 2026-11-13) */
 const { createLineBudget } = require("./line-budget");
 const lineBudget = createLineBudget();
@@ -833,6 +834,26 @@ async function runNotifyRound() {
   }
 }
 
+/**
+ * 🔔 รอบเฝ้าของ A.X.I.S. — ของขาดจาก MOMO + แทรคเสี่ยง
+ *
+ * ภูม 2026-12-18: *"เตือนก่อนถามอันนี้ axis จะเด้งเตือนมาใช่มั้ย"*
+ * ส่งเข้ามือถือโดยตรง (ไม่ผ่านไลน์ ⇒ ไม่กินโควตาข้อความ)
+ * ตัวตัดสินทั้งหมดอยู่ axis-watch.js — ที่นี่แค่ต่อสายให้
+ */
+async function runAxisWatch() {
+  const b = bkkParts(new Date().toISOString());
+  const r = await axisWatch.runWatch({
+    staffReg: staffRegistry,
+    pacredGet: pacredGet,
+    push: require("./jarvis-push"),
+    hourNow: b ? Number(b.hour) : -1,
+    nowMs: Date.now(),
+    log: (m) => console.error(m),
+  });
+  if (r && r.sent) console.log("[axis-watch] เตือน " + r.found + " รายการ ไป " + r.sent + " เครื่อง");
+}
+
 // ⏱ แบบ A — ถามเว็บทุก 5 นาที (ภูมเคาะ 2026-10-15)
 const PENDING_POLL_MS = 5 * 60 * 1000;
 // 👥 2026-10-20 — เดิมเปิดเฉพาะตอนตั้ง NOTIFY_TO · ตอนนี้คนในทะเบียนก็เป็นผู้รับได้ ⇒ เปิดเสมอ
@@ -842,6 +863,9 @@ setInterval(function () {
   runNotifyRound().catch(e => console.error("[notify]", (e && e.message) || e));
   // 🪫 โหมดประหยัด: เช็คว่าถึงรอบส่งสรุปหรือยัง (เกาะ timer เดิม ไม่เพิ่มตัวใหม่)
   flushSaver().catch(e => console.error("[saver]", (e && e.message) || e));
+  // 🔔 ตัวเฝ้าของ A.X.I.S. — เตือนเองก่อนคนถาม (ภูม 2026-12-18)
+  //    เกาะรอบเดียวกัน แต่ข้างในเตือนห่างกันครึ่งชั่วโมง + เฉพาะเวลาทำงาน
+  runAxisWatch().catch(e => console.error("[axis-watch]", (e && e.message) || e));
 }, PENDING_POLL_MS);
 console.log("⏱ เช็คงานรอตอบพิกัด + แจ้งเตือนตามหมวด ทุก " + (PENDING_POLL_MS / 60000) + " นาที");
 console.log(SAVER_ON

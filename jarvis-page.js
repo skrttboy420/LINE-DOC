@@ -21,6 +21,7 @@ const { appById } = require("./app-access");
 const { injectRail } = require("./app-rail");
 const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
 const { transcribe, readFiles, canRead, MAX_AUDIO, MAX_FILE } = require("./axis-media");
+const { sayable } = require("./axis-speech");
 
 const APP_ID = "jarvis";
 
@@ -164,7 +165,10 @@ function mountJarvis(app, jarvis, session, staffReg) {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
     const me = personOf(staff);
-    const t = String(req.query.t || "").trim().slice(0, 600);
+    const raw = String(req.query.t || "").trim().slice(0, 600);
+    /* 🗣 สิ่งที่เห็นบนจอ กับ สิ่งที่หูได้ยิน ไม่ต้องเป็นตัวอักษรชุดเดียวกัน (ภูม 2026-12-18)
+          ลิงก์ถูกสะกดทีละตัว · ชื่อบริษัทอ่านเพี้ยน · ชื่อย่อถูกอ่านทีละอักษร */
+    const t = sayable(raw, process.env.AXIS_SAY_AS);
     if (!t) return res.status(400).json({ error: "ไม่มีข้อความ" });
     try {
       const buf = await sayThai(t);

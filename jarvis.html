@@ -123,6 +123,12 @@
     border-radius:99px;padding:12px 17px;color:var(--ink);font-family:inherit;font-size:14px;outline:none}
   .ask::placeholder{color:#6b5c4a}
   .ask:focus{border-color:rgba(240,168,74,.45)}
+  /* 📎 ปุ่มแนบไฟล์ — เล็กกว่าไมค์ เพราะใช้น้อยกว่า แต่ยังแตะง่าย (40px) */
+  .clip{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(240,168,74,.22);
+    background:rgba(240,168,74,.06);color:#c99a5c;display:grid;place-items:center;cursor:pointer;padding:0}
+  .clip svg{width:21px;height:21px}
+  .clip:active{background:rgba(240,168,74,.18)}
+  .clip.busy{opacity:.45;pointer-events:none}
   .mic{flex:0 0 auto;width:50px;height:50px;border-radius:50%;border:1px solid rgba(240,168,74,.3);
     background:radial-gradient(circle at 50% 35%,rgba(240,168,74,.3),rgba(240,168,74,.06));
     display:grid;place-items:center;cursor:pointer;position:relative;padding:0}
@@ -211,6 +217,11 @@
 <div class="chips" id="chips"></div>
 
 <div class="bot">
+  <!-- 📎 แนบรูป/ไฟล์ — ภูม 2026-12-18 *"ส่งรูป หรือ ส่งไฟล์ ให้อ่านและตอบกลับ"* -->
+  <button class="clip" id="clip" type="button" aria-label="แนบไฟล์" title="แนบรูปหรือไฟล์">
+    <svg viewBox="0 0 24 24"><path d="M16.5 6.5v8.75a4.75 4.75 0 1 1-9.5 0V5.75a3.25 3.25 0 1 1 6.5 0v9a1.75 1.75 0 1 1-3.5 0V6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <input type="file" id="pick" accept="image/*,audio/*,.pdf,.csv,.txt,.md,.xlsx,.docx" style="display:none">
   <input class="ask" id="ask" placeholder="พิมพ์ถาม หรือกดไมค์พูด…" autocomplete="off">
   <button class="mic" id="mic" type="button" aria-label="พูด">
     <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg>
@@ -595,6 +606,138 @@ document.getElementById("btnTest").onclick=function(){
 };
 
 loadPrefs();
+
+
+/* ══ 🖼 แนบรูป · ไฟล์ · อัดเสียง — ภูม 2026-12-18 ══════════════════════
+   *"ช่วยอัดเสียงแล้ววิเคราะห์กับสรุปจากเสียงนั้น"* + *"ส่งรูป หรือ ส่งไฟล์ ให้อ่านและตอบกลับ"*
+
+   📎 คลิป = เลือกรูป/PDF/Excel/ไฟล์เสียง จากเครื่อง
+   🎙 ไมค์กดสั้น = พูดถามสั้นๆ (ของเดิม แปลงเสียงในเครื่อง)
+   🎙 ไมค์กดค้าง = อัดยาว (ประชุม/บันทึกเสียง) แล้วให้ถอด + สรุป */
+var clipBtn = document.getElementById("clip"),
+    pick = document.getElementById("pick");
+
+/** ส่งไฟล์ไปให้เซิร์ฟเวอร์อ่าน — ส่งเป็นไบต์ดิบ ชื่อ/คำถามไปทางหัวคำขอ */
+function sendMedia(file, askText) {
+  if (!file) return Promise.resolve();
+  if (busy) { say("รอคำตอบก่อนนะครับ"); return Promise.resolve(); }
+  busy = true;
+  if (clipBtn) clipBtn.classList.add("busy");
+
+  var isAudio = /^audio\//.test(file.type) || /^video\/webm/.test(file.type);
+  bubble("me", isAudio ? "🎙 เสียงที่อัดไว้" : "📎 " + (file.name || "ไฟล์"));
+  typing(true);
+
+  /* ไทยในหัวคำขอต้องเข้ารหัสก่อน ไม่งั้นพัง (หัวคำขอรับได้แค่ตัวอักษรละติน) */
+  var enc = function (s) {
+    try { return btoa(unescape(encodeURIComponent(String(s || "")))); } catch (e) { return ""; }
+  };
+
+  return file.arrayBuffer().then(function (buf) {
+    return fetch("/jarvis/api/media", {
+      method: "POST", credentials: "same-origin",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "X-File-Name": enc(file.name || ""),
+        "X-Ask": enc(askText || ""),
+      },
+      body: buf,
+    });
+  }).then(function (r) {
+    return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+  }).then(function (res) {
+    typing(false);
+    if (!res.ok || !res.j || res.j.error) {
+      bubble("ai", (res.j && res.j.error) || "อ่านไฟล์ไม่สำเร็จครับ");
+      return;
+    }
+    /* 🎙 เสียง = ได้ข้อความที่ถอดมา ⇒ โชว์ให้เห็นก่อนว่าฟังได้ว่าอะไร แล้วค่อยส่งถามต่อ
+       (ถ้าไม่โชว์ คนจะไม่รู้ว่ามันฟังผิดตรงไหน เวลาคำตอบเพี้ยน) */
+    if (res.j.kind === "audio") {
+      var heard = String(res.j.heard || "").trim();
+      if (!heard) { bubble("ai", res.j.text || "ฟังไม่ออกครับ"); return; }
+      tag("ได้ยินว่า: " + heard);
+      busy = false;
+      return send(heard);   /* ส่งเข้าสมองเหมือนคนพิมพ์มาเอง */
+    }
+    var t = res.j.text || "อ่านแล้วแต่ไม่มีอะไรจะบอกครับ";
+    bubble("ai", t);
+    chatLog.push({ role: "assistant", content: t });
+    if (typeof speak === "function" && prefs.voice) speak(t);
+  }).catch(function (e) {
+    typing(false);
+    bubble("ai", "ส่งไฟล์ไม่สำเร็จครับ" + (e && e.message ? " (" + e.message + ")" : ""));
+  }).then(function () {
+    busy = false;
+    if (clipBtn) clipBtn.classList.remove("busy");
+  });
+}
+
+if (clipBtn && pick) {
+  clipBtn.onclick = function () { pick.click(); };
+  pick.onchange = function () {
+    var f = pick.files && pick.files[0];
+    pick.value = "";            /* ล้างทิ้ง ไม่งั้นเลือกไฟล์เดิมซ้ำไม่ติด */
+    if (!f) return;
+    /* มีข้อความในช่องพิมพ์อยู่ = ใช้เป็นคำถามประกอบไฟล์ */
+    var q = ask.value.trim();
+    ask.value = "";
+    sendMedia(f, q);
+  };
+}
+
+/* ── 🎙 กดไมค์ค้าง = อัดยาว ───────────────────────────────────────── */
+var holdTimer = null, recorder = null, chunks = [], recStart = 0, recTick = null;
+
+function stopHoldRecording(cancel) {
+  if (recTick) { clearInterval(recTick); recTick = null; }
+  if (!recorder) return;
+  var r = recorder; recorder = null;
+  if (cancel) { try { r.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} chunks = []; }
+  try { r.stop(); } catch (e) {}
+  mic.classList.remove("rec");
+  ask.placeholder = "พิมพ์ถาม หรือกดไมค์พูด…";
+}
+
+function startHoldRecording() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { say("เครื่องนี้อัดเสียงไม่ได้ครับ"); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    chunks = [];
+    var r = new MediaRecorder(stream);
+    recorder = r; recStart = Date.now();
+    r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = function () {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      if (!chunks.length) return;
+      var blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
+      chunks = [];
+      /* สั้นกว่า 1 วิ = กดพลาด ไม่ต้องส่ง */
+      if (blob.size < 4000) { say("สั้นไปครับ ลองกดค้างแล้วพูดอีกที"); return; }
+      sendMedia(new File([blob], "voice.webm", { type: blob.type }), "");
+    };
+    r.start();
+    mic.classList.add("rec");
+    recTick = setInterval(function () {
+      var s = Math.floor((Date.now() - recStart) / 1000);
+      ask.placeholder = "🔴 กำลังอัด " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " — ปล่อยเพื่อส่ง";
+      if (s >= 600) stopHoldRecording();   /* 10 นาทีพอ ยาวกว่านี้ไฟล์ใหญ่เกิน */
+    }, 250);
+  }).catch(function () { say("เปิดไมค์ไม่ได้ครับ"); });
+}
+
+/* กด 450ms = ตั้งใจอัดยาว · เร็วกว่านั้น = พูดถามสั้นแบบเดิม */
+["mousedown", "touchstart"].forEach(function (ev) {
+  mic.addEventListener(ev, function () {
+    if (busy) return;
+    holdTimer = setTimeout(function () { holdTimer = null; startHoldRecording(); }, 450);
+  }, { passive: true });
+});
+["mouseup", "touchend", "mouseleave", "touchcancel"].forEach(function (ev) {
+  mic.addEventListener(ev, function () {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; return; }  /* กดสั้น → ปล่อยให้ onclick เดิมทำงาน */
+    if (recorder) stopHoldRecording();
+  }, { passive: true });
+});
 
 /* ชื่อคนใช้ */
 fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null})

@@ -20,6 +20,7 @@ const { appById } = require("./app-access");
    จะได้ติดตั้งแค่แอปเดียวก็พอ"* ⇒ หน้านี้อยู่ในแอปเดียวกับวางแผนจัดส่ง/โกดัง/ศูนย์จัดการ */
 const { injectRail } = require("./app-rail");
 const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
+const { transcribe, readFiles, canRead, MAX_AUDIO, MAX_FILE } = require("./axis-media");
 
 const APP_ID = "jarvis";
 
@@ -175,6 +176,58 @@ function mountJarvis(app, jarvis, session, staffReg) {
       res.status(502).json({ error: "ขอเสียงไม่สำเร็จ" });
     }
   });
+
+  /* ── 🖼 ส่งรูป · ส่งไฟล์ · อัดเสียง (ภูม 2026-12-18) ──
+     *"ช่วยอัดเสียงแล้ววิเคราะห์กับสรุปจากเสียงนั้น"* + *"ส่งรูป หรือ ส่งไฟล์ ให้อ่านและตอบกลับ"*
+
+     🔑 รับเป็นไบต์ดิบ ไม่ใช่ฟอร์ม — ไม่ต้องลงไลบรารีรับไฟล์เพิ่ม
+        ชื่อไฟล์/คำถามส่งมาทางหัวคำขอ (เข้ารหัส base64 กันตัวอักษรไทยพัง)
+     🎙 เสียง → ถอดเป็นข้อความก่อน แล้วส่งเข้าสมองเหมือนคนพิมพ์มาเอง
+     👁 รูป/ไฟล์ → ให้ตัวอ่านไฟล์ดูแล้วสรุป */
+  app.post("/jarvis/api/media",
+    express.raw({ type: () => true, limit: "24mb" }),
+    async (req, res) => {
+      const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+      if (!staff) return;
+      const me = personOf(staff);
+
+      const buf = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!buf || !buf.length) return res.status(400).json({ error: "ไม่มีไฟล์ส่งมาครับ" });
+
+      const mime = String(req.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      const b64 = (h) => {
+        try { return Buffer.from(String(req.get(h) || ""), "base64").toString("utf8"); }
+        catch { return ""; }
+      };
+      const name = b64("x-file-name").slice(0, 120);
+      const ask = b64("x-ask").slice(0, 600);
+
+      try {
+        /* ── เสียง ── */
+        if (mime.startsWith("audio/") || mime.startsWith("video/webm")) {
+          if (buf.length > MAX_AUDIO) return res.status(413).json({ error: "ไฟล์เสียงยาวเกินไปครับ" });
+          const t = await transcribe(buf, mime, name);
+          if (!t.text) {
+            return res.json({ kind: "audio", heard: "", text: "ฟังไม่ออกเลยครับ ลองพูดใกล้ไมค์อีกนิด" });
+          }
+          return res.json({
+            kind: "audio",
+            heard: t.text,      /* เอาไปโชว์เป็นฟองของคนพูด แล้วให้หน้าเว็บส่งถามต่อเอง */
+          });
+        }
+
+        /* ── รูป / ไฟล์ ── */
+        if (!canRead(mime)) {
+          return res.status(415).json({ error: "ไฟล์ชนิดนี้ยังอ่านไม่ได้ครับ (รับรูป · PDF · Excel · Word · ข้อความ)" });
+        }
+        if (buf.length > MAX_FILE) return res.status(413).json({ error: "ไฟล์ใหญ่เกิน 12 MB ครับ" });
+        const r = await readFiles([{ buf, mime, name }], ask);
+        return res.json({ kind: "file", text: r.text });
+      } catch (e) {
+        console.error("[jarvis/media]", mime, (e && e.message) || e);
+        return res.status(500).json({ error: (e && e.message) || "อ่านไฟล์ไม่สำเร็จครับ" });
+      }
+    });
 
   /* ── ⚙️ ตั้งค่า JARVIS (ภูม 2026-12-17) ──
      *"อยากให้มีปุ่มตั้งค่า javis … จะได้ไม่ต้องมาตั้งบ่อยๆ"*

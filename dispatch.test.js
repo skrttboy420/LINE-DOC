@@ -75,6 +75,10 @@ function fakeExpress() {
   ex.json = () => (req, res, next) => next && next();
   ex.urlencoded = () => (req, res, next) => next && next();
   ex.static = () => (req, res, next) => next && next();
+  /* 📦 รับไฟล์เป็นไบต์ดิบ — หน้า A.X.I.S. ใช้รับรูป/เสียง (ภูม 2026-12-18)
+     ไม่ใส่ไว้ = index.js ล้มทั้งไฟล์ตั้งแต่โหลด แล้วเทสทุกตัวในเส้นนี้ตายตาม */
+  ex.raw = () => (req, res, next) => next && next();
+  ex.text = () => (req, res, next) => next && next();
   ex.Router = () => app;
   return ex;
 }

@@ -92,6 +92,27 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "work_board",
+      description:
+        "ดูงานค้างและงานประจำวันในระบบ เลือกเรื่องที่ต้องการ — " +
+        "lots=ของที่ MOMO แจ้งมาแต่ในระบบไม่ครบ · risky=แทรคที่ระบบไม่กล้าอัพให้เอง · " +
+        "hs=งานรอตอบพิกัด · drivers=รอบมอบงานคนขับวันนี้ · myday=สรุปงานวันนี้ของคนที่คุยอยู่ · " +
+        "pending=งานค้างรวม",
+      parameters: {
+        type: "object",
+        properties: {
+          what: {
+            type: "string",
+            description: "lots · risky · hs · drivers · myday · pending",
+          },
+        },
+        required: ["what"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "recall",
       description:
         "ค้นคลังความรู้บริษัท + สิ่งที่เคยสั่งให้จำ — เรื่องงาน ขั้นตอน ศัพท์ศุลกากร กติกาภายใน ค้นก่อนตอบเสมอ",
@@ -346,6 +367,31 @@ function createJarvis(pacredGet, extra) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "work_board") {
+      /* 6 ท่อที่มีอยู่แล้วฝั่งเว็บ Pacred — รวมไว้ที่เดียว ไม่แตกเป็นเครื่องมือละตัว */
+      const MAP = {
+        lots: { q: "lots-missing", label: "ของที่ MOMO แจ้งแต่ในระบบไม่ครบ" },
+        risky: { q: "risky-tracks", label: "แทรคที่ระบบไม่กล้าอัพให้เอง" },
+        hs: { q: "hs-pending", label: "งานรอตอบพิกัด", args: { limit: 10 } },
+        drivers: { q: "driver-runs", label: "รอบมอบงานคนขับวันนี้" },
+        myday: { q: "my-day", label: "สรุปงานวันนี้ของคนนี้", needLogin: true },
+        pending: { q: "pending", label: "งานค้างรวม" },
+      };
+      const key = String(a.what || "").trim().toLowerCase();
+      const m = MAP[key];
+      if (!m) {
+        return { error: "ไม่รู้จักเรื่องนี้", เลือกได้: Object.keys(MAP) };
+      }
+      const args = { ...(m.args || {}) };
+      if (m.needLogin) {
+        /* สรุปงานรายคนต้องรู้ว่าใคร — ท่อบังคับส่ง login มา */
+        const login = staff && (staff.login || staff.code);
+        if (!login) return { error: "ยังไม่รู้ว่าเป็นใคร — ต้องเปิดจากลิงก์ส่วนตัว" };
+        args.login = login;
+      }
+      const d = await pacredGet(m.q, args);
+      return { เรื่อง: m.label, ...(d && typeof d === "object" ? d : { ผล: d }) };
     }
     if (name === "recall") {
       const q = String(a.q || "").trim();

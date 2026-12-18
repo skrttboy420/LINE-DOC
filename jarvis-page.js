@@ -381,6 +381,7 @@ function mountJarvis(app, jarvis, session, staffReg) {
          (ชื่อมาจากหน้าตั้งสิทธิ์อยู่แล้ว เดิมส่งไปโชว์บนจอเฉยๆ) */
       const r = await jarvis.ask(q, !!b.pacredOn, history, {
         line_user_id: me?.line_user_id || null,   /* ความจำต้องรู้ว่าจำให้ใคร */
+        login: me?.login || null,                 /* สรุปงานรายคนใช้รหัสล็อกอินของเว็บ Pacred */
         nickname: me?.nickname || null,
         name: me?.name || null,
         code: me?.code || null,

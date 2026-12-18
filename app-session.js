@@ -181,9 +181,16 @@ function createAppSession(staffRegistry, keyAuth) {
    * @returns {{kind:"owner"|"staff"|"none", staff:object|null, reason:string|null}}
    */
   async function whoOpened(req) {
-    /* ① กุญแจเดิม — เจ้าของบอท (เช็คก่อน เพราะไม่ต้องถามฐาน) */
+    /* ① กุญแจเดิม — เจ้าของบอท
+       🪤 ภูม 2026-12-18 *"ทำไมมันยังไม่รู้ชื่ออีกอะ"* + *"ปุ่มแจ้งเตือนกดเปิดไม่ได้"*
+          เดิมกุญแจชนะคุกกี้ลิงก์ส่วนตัวเสมอ ⇒ คนที่มีทั้งสองอย่างกลายเป็น "ไม่รู้ว่าใคร"
+          A.X.I.S. เลยทักชื่อไม่ได้ และตั้งค่าส่วนตัวก็บันทึกไม่ลง (ไม่รู้จะบันทึกให้ใคร)
+       🔒 สิทธิ์ยังเป็นเจ้าของบอทเหมือนเดิม แค่พก "ว่าเป็นใคร" มาด้วยถ้าพิสูจน์ตัวไว้แล้ว
+          ชื่อมาจากคุกกี้ลิงก์ส่วนตัวเท่านั้น — ไม่เดาจากกุญแจ เพราะกุญแจใช้ร่วมกันหลายคนได้ */
     if (keyAuth && keyAuth.checkKey && keyAuth.checkKey(req) === "ok") {
-      return { kind: "owner", staff: null, reason: null };
+      const ownerToken = cookieOf(req, COOKIE);
+      const ownerStaff = ownerToken ? await staffRegistry.byAppToken(ownerToken) : null;
+      return { kind: "owner", staff: ownerStaff || null, reason: null };
     }
     /* ② ลิงก์ส่วนตัว */
     const token = cookieOf(req, COOKIE);

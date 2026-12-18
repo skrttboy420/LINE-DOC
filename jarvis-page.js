@@ -292,7 +292,8 @@ function mountJarvis(app, jarvis, session, staffReg) {
     const me = personOf(staff);
     try {
       const r = await jarvis.greet(
-        { nickname: me?.nickname || null, name: me?.name || null, code: me?.code || null },
+        { line_user_id: me?.line_user_id || null, nickname: me?.nickname || null,
+          name: me?.name || null, code: me?.code || null },
         !!(req.body && req.body.pacredOn),
       );
       res.json({ text: r.text || "", used: r.used || [] });
@@ -326,6 +327,7 @@ function mountJarvis(app, jarvis, session, staffReg) {
       /* 👤 ภูม 2026-12-17 — ส่ง "คุยกับใคร" เข้าสมองด้วย ไม่งั้นเรียกชื่อไม่ได้
          (ชื่อมาจากหน้าตั้งสิทธิ์อยู่แล้ว เดิมส่งไปโชว์บนจอเฉยๆ) */
       const r = await jarvis.ask(q, !!b.pacredOn, history, {
+        line_user_id: me?.line_user_id || null,   /* ความจำต้องรู้ว่าจำให้ใคร */
         nickname: me?.nickname || null,
         name: me?.name || null,
         code: me?.code || null,

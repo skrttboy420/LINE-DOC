@@ -100,6 +100,8 @@ const { createManager } = require("./manager");
 const { mountManager, managerLink } = require("./manager-page");
 /* 🪐 ผู้ช่วยพูดถามได้ (ภูม 2026-12-15) — สมองแยกไฟล์ · หน้าเว็บแยกไฟล์ */
 const { createJarvis } = require("./jarvis-brain");
+const { createBrain } = require("./axis-brain");
+const { createMemory } = require("./axis-memory");
 const { mountJarvis } = require("./jarvis-page");
 const staffRegistry = createStaffRegistry(supabase, pacredGet);
 const warehouse = createWarehouse(supabase, pacredGet, pacredPost);
@@ -2441,7 +2443,16 @@ mountWarehouse(app, warehouse, null, warehouseCount, appSession);
 
 // 🧑‍💼 หน้าศูนย์จัดการโกดัง (ภูม 2026-11-20) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountManager(app, manager, appSession);
-mountJarvis(app, createJarvis(pacredGet), appSession, staffRegistry);
+/* 🧠 สมองของ A.X.I.S. — ภูม 2026-12-18
+   brain/  = ความรู้ในไฟล์ (เอกสารบริษัท + คลัง Obsidian ที่ก๊อปเข้ามา · อ่านอย่างเดียว)
+   axis_memory = สิ่งที่คนสั่งให้จำระหว่างคุย (ในฐาน เพราะไฟล์หายทุกครั้งที่ deploy)
+   AXIS_BRAIN_DIRS = เพิ่มโฟลเดอร์ความรู้ได้อีก คั่นด้วยจุลภาค */
+const axisBrain = createBrain([
+  "brain",
+  ...String(process.env.AXIS_BRAIN_DIRS || "").split(",").map((x) => x.trim()).filter(Boolean),
+]);
+const axisMemory = createMemory(supabase);
+mountJarvis(app, createJarvis(pacredGet, { brain: axisBrain, memory: axisMemory }), appSession, staffRegistry);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

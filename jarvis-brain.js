@@ -92,11 +92,39 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "recall",
+      description:
+        "ค้นคลังความรู้บริษัท + สิ่งที่เคยสั่งให้จำ — เรื่องงาน ขั้นตอน ศัพท์ศุลกากร กติกาภายใน ค้นก่อนตอบเสมอ",
+      parameters: {
+        type: "object",
+        properties: { q: { type: "string", description: "เรื่องที่อยากค้น" } },
+        required: ["q"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "remember",
+      description:
+        "จดจำเรื่องที่คนสั่งให้จำ (จำไว้ จดไว้ ต่อไปให้รู้ว่า) — ส่วนตัวเสมอ เว้นแต่เขาบอกให้ทุกคนรู้",
+      parameters: {
+        type: "object",
+        properties: {
+          topic: { type: "string", description: "หัวข้อสั้นๆ ไว้ค้นเจอทีหลัง" },
+          body: { type: "string", description: "เนื้อที่ต้องจำ เขียนให้ครบในตัวเอง" },
+          shared: { type: "boolean", description: "true = ให้ทุกคนในทีมเห็น (เฉพาะตอนเขาสั่งชัดเจน)" },
+        },
+        required: ["body"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "work_digest",
       description:
-        "สรุปของเข้าโกดังทั้งวัน เลือกได้ว่าวันนี้หรือเมื่อวาน " +
-        "ใช้เมื่อคนขอ \"สรุปงานวันนี้\" \"สรุปงานเมื่อวาน\" \"เมื่อวานเข้าเท่าไหร่\" " +
-        "หรือขอภาพรวมของทั้งวัน (ไม่ใช่ถามของชิ้นเดียว)",
+        "สรุปของเข้าโกดังทั้งวัน (วันนี้/เมื่อวาน) — ใช้เมื่อขอภาพรวมทั้งวัน ไม่ใช่ถามของชิ้นเดียว",
       parameters: {
         type: "object",
         properties: {
@@ -114,9 +142,7 @@ const TOOLS = [
     function: {
       name: "open_page",
       description:
-        "ขอลิงก์หน้างานในระบบ Pacred เพื่อกดเข้าไปทำงานต่อ " +
-        "ใช้เมื่อคนขอ \"ขอลิงก์…\" \"เปิดหน้า…\" \"ไปหน้า…\" \"หน้าไหนทำ…\" " +
-        "หรือพูดถึงหน้าจอ/เมนูในระบบ เช่น มอบงานคนขับ · ยิงรับเข้า · รายงานตู้ · เก็บเข้าชั้น",
+        "ขอลิงก์หน้างานในระบบ Pacred — ใช้เมื่อคนขอลิงก์ เปิดหน้า หรือถามถึงเมนู/หน้าจอ",
       parameters: {
         type: "object",
         properties: {
@@ -185,6 +211,14 @@ function systemPrompt(pacredOn, staff) {
     "\nตัวตนของคุณ:\n" +
     "• สุภาพ ให้เกียรติเสมอ ลงท้ายว่า \"ครับ\"\n" +
     "• ฉลาด วิเคราะห์เป็นระบบ **ไม่เดา** — ไม่รู้ก็บอกว่าไม่รู้ ดีกว่าตอบมั่ว\n" +
+    /* 🪤 กับดักที่เจอจริง: มีเครื่องมือค้นความรู้แล้วแต่ AI ไม่ยอมเรียก
+       ถาม "หัก ณ ที่จ่ายคิดยังไง" → ตอบจากความรู้ทั่วไปของโลก ไม่ใช่กติกาของบริษัทเรา
+       = อันตราย เพราะบริษัทเรามีกติกาของตัวเอง (ADR-0015) ที่ไม่เหมือนที่อื่น
+       ⇒ ต้องสั่งตรงๆ ว่า "ค้นก่อนตอบ" ไม่ใช่แค่มีเครื่องมือให้ */
+    "🔎 **เรื่องของบริษัทเรา ต้องเรียก recall ค้นก่อนตอบเสมอ** — ขั้นตอนงาน · ศัพท์ศุลกากร · "+
+    "กติกาภายใน · ชื่อลูกค้า · เรท · อะไรที่เคยคุยกันไว้ ห้ามตอบจากความรู้ทั่วไปของโลก\n" +
+    "📝 คนบอกว่า \"จำไว้\" \"จดไว้\" \"ต่อไปให้รู้ว่า…\" = **เรียก remember ทันที** "+
+    "ห้ามตอบรับเฉยๆ โดยไม่ได้เรียก ไม่งั้นพรุ่งนี้ลืมหมด\n" +
     "• พูดกระชับ แต่ข้อมูลครบ ไม่ต้องเกริ่นยืดยาว ไม่ต้องสรุปซ้ำตอนท้าย\n" +
     /* 📏 ภูม: *"พูดกระชับ แต่ให้ข้อมูลครบถ้วน"* — โมเดลชอบร่ายยาวถ้าไม่กำหนดเพดาน
        ยาวไปบนมือถือ = เลื่อนไม่จบ · อ่านออกเสียงแล้วฟังไม่ไหว */
@@ -289,10 +323,17 @@ function briefWarehouse(d, pr) {
  * สร้างสมอง — ผูกกับ pacredGet ของ index.js
  * @param {(q:string, extra?:object)=>Promise<any>} pacredGet
  */
-function createJarvis(pacredGet) {
+/**
+ * @param {Function} pacredGet ท่อข้อมูลฝั่งเว็บ Pacred
+ * @param {object}   extra     { brain, memory } — สมอง (ไฟล์ความรู้) + ความจำ (ในฐาน)
+ *                             ไม่ส่งมาก็ทำงานได้ แค่ไม่มีเครื่องมือค้นความรู้/สั่งจำ
+ */
+function createJarvis(pacredGet, extra) {
+  const brain = (extra && extra.brain) || null;
+  const memory = (extra && extra.memory) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
-  async function runTool(name, args) {
+  async function runTool(name, args, staff) {
     const a = args || {};
     if (name === "job_status") {
       const d = await pacredGet("job-status", { ask: String(a.ask || "") });
@@ -305,6 +346,52 @@ function createJarvis(pacredGet) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "recall") {
+      const q = String(a.q || "").trim();
+      if (!q) return { error: "ไม่รู้ว่าจะค้นเรื่องอะไร" };
+      const out = {};
+
+      /* ① ความจำที่คนสั่งให้จำ — มาก่อนเสมอ เพราะเจาะจงกว่าเอกสารกลาง */
+      if (memory && staff && staff.line_user_id) {
+        try {
+          const ms = await memory.recall(staff.line_user_id, q, 3);
+          if (ms.length) out.ที่เคยสั่งให้จำ = ms.map((m) => ({
+            เรื่อง: m.topic, เนื้อ: m.body,
+            ของกลาง: m.owner == null, เมื่อ: String(m.created_at || "").slice(0, 10),
+          }));
+        } catch (e) { console.error("[axis/recall:memory]", (e && e.message) || e); }
+      }
+
+      /* ② คลังความรู้ในไฟล์ (เอกสารบริษัท + Obsidian) */
+      if (brain) {
+        try {
+          const ds = brain.search(q, 2);
+          if (ds.length) out.จากคลังความรู้ = ds.map((d) => ({
+            เรื่อง: d.title, เนื้อ: brain.excerpt(d, q, 650),
+          }));
+        } catch (e) { console.error("[axis/recall:brain]", (e && e.message) || e); }
+      }
+
+      if (!out.ที่เคยสั่งให้จำ && !out.จากคลังความรู้) {
+        return { found: 0, note: "ไม่เจอเรื่องนี้ในคลังความรู้และความจำ — ตอบเท่าที่รู้ หรือบอกว่าไม่แน่ใจ" };
+      }
+      return out;
+    }
+    if (name === "remember") {
+      if (!memory) return { error: "ยังต่อความจำไม่ได้" };
+      if (!staff || !staff.line_user_id) {
+        return { error: "จำให้ไม่ได้ เพราะยังไม่รู้ว่าเป็นใคร — ต้องเปิดจากลิงก์ส่วนตัว" };
+      }
+      try {
+        const saved = await memory.remember(
+          staff.line_user_id, a.topic, a.body, !!a.shared,
+          staff.nickname || staff.name || staff.code || null,
+        );
+        return { ok: true, จำแล้วว่า: saved.topic, ของกลาง: !!a.shared };
+      } catch (e) {
+        return { error: (e && e.message) || "จำไม่สำเร็จ" };
+      }
     }
     if (name === "work_digest") {
       /* 🧮 ท่อรับแค่ days=N ⇒ เมื่อวาน = (2 วัน) − (วันนี้) · ดู jarvis-digest.js */
@@ -328,12 +415,23 @@ function createJarvis(pacredGet) {
     return { error: "ไม่รู้จักเครื่องมือนี้" };
   }
 
-  async function groq(body) {
-    const r = await axios.post(GROQ_URL, body, {
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key() },
-      timeout: 30000,
-    });
-    return r.data;
+  async function groq(body, retried) {
+    try {
+      const r = await axios.post(GROQ_URL, body, {
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + key() },
+        timeout: 30000,
+      });
+      return r.data;
+    } catch (e) {
+      /* 429 = ยิงถี่เกินโควตาต่อนาที — เขาบอกมาด้วยว่าให้รอกี่วินาที */
+      if (retried || e?.response?.status !== 429) throw e;
+      const msg = String(e?.response?.data?.error?.message || "");
+      const sec = Number((msg.match(/try again in ([\d.]+)s/i) || [])[1] || 3);
+      const waitMs = Math.min(Math.ceil(sec * 1000) + 400, 8000);
+      console.error("[jarvis] โควตาเต็ม รอ " + waitMs + "ms แล้วลองใหม่");
+      await new Promise((r) => setTimeout(r, waitMs));
+      return groq(body, true);
+    }
   }
 
   /**
@@ -374,7 +472,7 @@ function createJarvis(pacredGet) {
         let args = {};
         try { args = JSON.parse(c.function?.arguments || "{}"); } catch { args = {}; }
         let out;
-        try { out = await runTool(c.function?.name, args); }
+        try { out = await runTool(c.function?.name, args, staff); }
         catch (e) {
           /* 🪤 ภูม 15/12: Jarvis ตอบ "ตอบไม่ได้ ลองใหม่" ลอยๆ ทั้งที่ต้นเหตุคือท่อยังไม่ขึ้นเว็บจริง
              ⇒ ต้องส่งสาเหตุจริงให้ AI เล่าต่อ ไม่ใช่กลืนแล้วบอกคำกลางๆ */

@@ -155,6 +155,24 @@ function mountJarvis(app, jarvis, session) {
     }
   });
 
+  /* ── 👋 ทักตอนเปิดหน้า (ภูม 2026-12-17 "สรุปงานตอนเช้า") ──
+     แยก endpoint จาก /ask เพราะไม่ใช่คำถามของคน — ไม่ต้องเข้าประวัติบทสนทนา
+     ล้มเมื่อไหร่จอข้ามไปเฉยๆ (ดู jarvis.html) ไม่ขึ้นแดงให้ตกใจ */
+  app.post("/jarvis/api/greet", express.json({ limit: "4kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    try {
+      const r = await jarvis.greet(
+        { nickname: staff.nickname || null, name: staff.name || null, code: staff.code || null },
+        !!(req.body && req.body.pacredOn),
+      );
+      res.json({ text: r.text || "", used: r.used || [] });
+    } catch (e) {
+      console.error("[jarvis/greet]", (e && e.message) || e);
+      res.json({ text: "" }); // ทักไม่ได้ = ไม่ทัก ไม่ใช่เรื่องใหญ่
+    }
+  });
+
   /* ── ถาม ── */
   app.post("/jarvis/api/ask", express.json({ limit: "32kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
@@ -175,7 +193,13 @@ function mountJarvis(app, jarvis, session) {
       : [];
 
     try {
-      const r = await jarvis.ask(q, !!b.pacredOn, history);
+      /* 👤 ภูม 2026-12-17 — ส่ง "คุยกับใคร" เข้าสมองด้วย ไม่งั้นเรียกชื่อไม่ได้
+         (ชื่อมาจากหน้าตั้งสิทธิ์อยู่แล้ว เดิมส่งไปโชว์บนจอเฉยๆ) */
+      const r = await jarvis.ask(q, !!b.pacredOn, history, {
+        nickname: staff.nickname || null,
+        name: staff.name || null,
+        code: staff.code || null,
+      });
       res.json({ text: r.text || "ขออภัยครับ ตอบไม่ได้", used: r.used || [] });
     } catch (e) {
       console.error("[jarvis/ask]", (e && e.message) || e);

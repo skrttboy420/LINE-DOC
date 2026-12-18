@@ -17,6 +17,7 @@
  */
 
 const axios = require("axios");
+const { findPages, allPageNames, jobUrl } = require("./pacred-links");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 /* 🪤 ภูม 17/12: Jarvis ตอบ "ตอบไม่ได้" ทุกคำถาม — ต้นเหตุคือ Groq ปลดโมเดล
@@ -24,6 +25,11 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
  * ⇒ ใช้ gpt-oss-120b แทน (หยิบเครื่องมือได้ ตอบใน ~0.3 วิ)
  * ⚠️ Groq ปลดโมเดลเป็นระยะ — Jarvis เงียบอีกเมื่อไหร่ เช็ครายชื่อโมเดลก่อนเสมอ */
 const MODEL = process.env.JARVIS_MODEL || "openai/gpt-oss-120b";
+
+/* 🧠 จำบทสนทนากี่ตา — ภูม 2026-12-17 *"ถามต่อได้โดยไม่ต้องพูดซ้ำ"*
+   6 ตาเดิมสั้นไป: ถาม 2-3 รอบแล้วมันลืมว่ากำลังพูดถึงงานไหนอยู่
+   12 ตา ≈ คุยกันไปกลับ 6 รอบ — พอให้ "แล้วของใครอีกบ้างที่อยู่ชั้นนั้น" เข้าใจได้ */
+const HISTORY_TURNS = 12;
 
 /* ── เครื่องมือที่ผู้ช่วยหยิบใช้ได้ (เฉพาะโหมดระบบ) ─────────────────── */
 const TOOLS = [
@@ -82,23 +88,71 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "open_page",
+      description:
+        "ขอลิงก์หน้างานในระบบ Pacred เพื่อกดเข้าไปทำงานต่อ " +
+        "ใช้เมื่อคนขอ \"ขอลิงก์…\" \"เปิดหน้า…\" \"ไปหน้า…\" \"หน้าไหนทำ…\" " +
+        "หรือพูดถึงหน้าจอ/เมนูในระบบ เช่น มอบงานคนขับ · ยิงรับเข้า · รายงานตู้ · เก็บเข้าชั้น",
+      parameters: {
+        type: "object",
+        properties: {
+          ask: {
+            type: "string",
+            description: "ชื่อหน้าหรือคำที่คนพูดถึง เช่น \"มอบหมายงานคนขับ\" \"ยิงรับเข้า\"",
+          },
+        },
+        required: ["ask"],
+      },
+    },
+  },
 ];
 
-const SYSTEM_PACRED =
-  "คุณคือ JARVIS ผู้ช่วยส่วนตัวของทีม Pacred (บริษัทนำเข้า-ส่งออก ชิปปิ้ง เคลียร์ศุลกากร)\n" +
-  "ตอบเป็นภาษาไทย สุภาพ นิ่งๆ สั้นกระชับ เหมือนผู้ช่วยมืออาชีพ ไม่ต้องทักทายยืดยาว\n" +
-  "ตอนนี้ 'เปิดระบบ Pacred' อยู่ — คุณดูข้อมูลงานจริงได้ผ่านเครื่องมือ\n" +
-  "เวลาคนถามถึงของหรือลูกค้า ให้เรียกเครื่องมือก่อนเสมอ ห้ามเดาคำตอบเอง\n" +
-  "ตอบสั้นๆ เป็นประโยคพูด เพราะคำตอบจะถูกอ่านออกเสียงด้วย — เลี่ยงตารางและสัญลักษณ์เยอะๆ\n" +
-  "ถ้าข้อมูลที่ได้ว่างเปล่า ให้บอกตรงๆ ว่าไม่เจอ อย่าแต่งเติม";
+/**
+ * 👤 ชื่อที่ใช้เรียกคนคุย — ภูม 2026-12-17 *"สามารถเรียกชื่อภูมิได้ หรือสามารถเรียกชื่อคนที่ใช้งานมันได้"*
+ * ระบบรู้จักชื่ออยู่แล้วจากหน้าตั้งสิทธิ์ (app-session) — เดิมส่งไปโชว์บนจอเฉยๆ ไม่เคยถึงสมอง
+ */
+function nameOf(staff) {
+  if (!staff) return "";
+  const n = String(staff.nickname || staff.name || "").trim();
+  if (!n) return "";
+  return /^คุณ|^พี่|^น้อง/.test(n) ? n : "คุณ" + n;
+}
 
-const SYSTEM_PLAIN =
-  "คุณคือ JARVIS ผู้ช่วยส่วนตัวของทีม Pacred\n" +
-  "ตอบเป็นภาษาไทย สุภาพ นิ่งๆ สั้นกระชับ เหมือนผู้ช่วยมืออาชีพ\n" +
-  "ตอนนี้ 'ยังไม่เปิดระบบ Pacred' — คุณยังดูข้อมูลงานของบริษัทไม่ได้\n" +
-  "ถ้าถูกถามเรื่องของ/ลูกค้า/ตัวเลขงาน ให้บอกว่า 'ต้องเปิดระบบ Pacred ก่อนครับ " +
-  "พูดว่าเปิดระบบ หรือกดปุ่มมุมขวาบน' แล้วไม่ต้องเดาตัวเลขใดๆ\n" +
-  "เรื่องอื่นๆ นอกงาน ตอบได้ตามปกติ";
+/** ประโยคตั้งต้นของผู้ช่วย — ต่างกันตาม 'เปิดระบบไหม' + 'คุยกับใคร' */
+function systemPrompt(pacredOn, staff) {
+  const who = nameOf(staff);
+  const intro = who
+    ? "ตอนนี้คุณกำลังคุยกับ " + who + (staff && staff.code ? " (รหัส " + staff.code + ")" : "") + "\n" +
+      "เรียกชื่อเขาบ้างให้รู้สึกเป็นกันเอง แต่อย่าใส่ทุกประโยคจนน่ารำคาญ\n"
+    : "";
+
+  const common =
+    "คุณคือ JARVIS ผู้ช่วยส่วนตัวของทีม Pacred (บริษัทนำเข้า-ส่งออก ชิปปิ้ง เคลียร์ศุลกากร)\n" +
+    "ตอบเป็นภาษาไทย สุภาพ นิ่งๆ สั้นกระชับ เหมือนผู้ช่วยมืออาชีพ ไม่ต้องทักทายยืดยาว\n" +
+    "ตอบสั้นๆ เป็นประโยคพูด เพราะคำตอบจะถูกอ่านออกเสียงด้วย — เลี่ยงตารางและสัญลักษณ์เยอะๆ\n" +
+    intro;
+
+  if (!pacredOn) {
+    return common +
+      "ตอนนี้ 'ยังไม่เปิดระบบ Pacred' — คุณยังดูข้อมูลงานของบริษัทไม่ได้\n" +
+      "ถ้าถูกถามเรื่องของ/ลูกค้า/ตัวเลขงาน ให้บอกว่า 'ต้องเปิดระบบ Pacred ก่อนครับ " +
+      "พูดว่าเปิดระบบ หรือกดปุ่มมุมขวาบน' แล้วไม่ต้องเดาตัวเลขใดๆ\n" +
+      "เรื่องอื่นๆ นอกงาน ตอบได้ตามปกติ";
+  }
+
+  return common +
+    "ตอนนี้ 'เปิดระบบ Pacred' อยู่ — คุณดูข้อมูลงานจริงได้ผ่านเครื่องมือ\n" +
+    "เวลาคนถามถึงของหรือลูกค้า ให้เรียกเครื่องมือก่อนเสมอ ห้ามเดาคำตอบเอง\n" +
+    "ถ้าข้อมูลที่ได้ว่างเปล่า ให้บอกตรงๆ ว่าไม่เจอ อย่าแต่งเติม\n" +
+    /* 🔗 ลิงก์: จอจับ URL เต็มแล้วทำให้กดได้เอง (ดู bubble() ใน jarvis.html)
+       ⇒ ต้องพิมพ์ https:// เต็มๆ ห้ามย่อ ห้ามทำเป็นมาร์กดาวน์ [ชื่อ](url) */
+    "เวลาให้ลิงก์ ให้พิมพ์ URL เต็ม (ขึ้นต้น https://) ไว้บรรทัดของมันเอง " +
+    "ระบบจะทำให้กดได้เอง — ห้ามเขียนเป็นมาร์กดาวน์แบบ [ชื่อ](ลิงก์)\n" +
+    "ถ้าคนถามถึงหน้าจอหรือเมนูในระบบ ให้เรียกเครื่องมือ open_page เสมอ อย่าเดา URL เอง";
+}
 
 /** คำที่แปลว่า "เปิดระบบ" / "ปิดระบบ" — คนพูดได้หลายแบบ */
 const ON_WORDS = /(เปิด|ต่อ|เชื่อม)\s*(ระบบ|แพคเรด|pacred|งาน)/i;
@@ -180,6 +234,13 @@ function createJarvis(pacredGet) {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
     }
+    if (name === "open_page") {
+      /* 🔗 ไม่แตะฐานเลย — อ่านจากทะเบียนในเครื่อง (pacred-links.js) */
+      const hits = findPages(String(a.ask || ""), 3);
+      return hits.length
+        ? { pages: hits }
+        : { found: 0, note: "ไม่มีหน้านี้ในทะเบียน", availablePages: allPageNames() };
+    }
     return { error: "ไม่รู้จักเครื่องมือนี้" };
   }
 
@@ -195,14 +256,15 @@ function createJarvis(pacredGet) {
    * ถาม — คืน { text, used }  (used = ชื่อเครื่องมือที่หยิบใช้ ไว้โชว์บนจอ)
    * @param {string} question  คำถามของคน
    * @param {boolean} pacredOn เปิดระบบ Pacred อยู่ไหม
-   * @param {Array} history    บทสนทนาก่อนหน้า [{role,content}] (เอาแค่ 6 ตาล่าสุด)
+   * @param {Array} history    บทสนทนาก่อนหน้า [{role,content}] (เอาแค่ HISTORY_TURNS ตาล่าสุด)
+   * @param {object} staff     คนที่กำลังคุย (ชื่อเล่น · ชื่อ · รหัส) — ไว้เรียกชื่อ
    */
-  async function ask(question, pacredOn, history) {
+  async function ask(question, pacredOn, history, staff) {
     if (!key()) return { text: "ยังไม่ได้ตั้งกุญแจ AI ที่เซิร์ฟเวอร์ครับ (GROQ_API_KEY)", used: [] };
 
     const msgs = [
-      { role: "system", content: pacredOn ? SYSTEM_PACRED : SYSTEM_PLAIN },
-      ...(Array.isArray(history) ? history.slice(-6) : []),
+      { role: "system", content: systemPrompt(pacredOn, staff) },
+      ...(Array.isArray(history) ? history.slice(-HISTORY_TURNS) : []),
       { role: "user", content: String(question || "").slice(0, 2000) },
     ];
 
@@ -263,7 +325,36 @@ function createJarvis(pacredGet) {
     }
   }
 
-  return { ask, modeCommandOf, runTool, TOOLS };
+  /**
+   * 👋 ทักตอนเปิดหน้า — ภูม 2026-12-17 *"สรุปงานตอนเช้า"*
+   *
+   * เขียนประโยคเอง ไม่ผ่าน AI: เร็ว (ไม่ต้องรอ ~1 วิ) · ไม่กินโควตา · ข้อความแน่นอน
+   * เปิดระบบอยู่ = แถมยอดของเข้าวันนี้ · ยังไม่เปิด = ทักเฉยๆ
+   * อ่านยอดไม่ได้ (ท่อล่ม/ยังไม่ตั้งกุญแจ) = ทักเฉยๆ ไม่ขึ้น error ให้ตกใจ
+   */
+  async function greet(staff, pacredOn) {
+    const who = nameOf(staff);
+    const hi = who ? "สวัสดีครับ " + who : "สวัสดีครับ";
+    if (!pacredOn) return { text: hi + " พร้อมช่วยแล้วครับ — เปิดระบบ Pacred เมื่อไหร่ ผมดูข้อมูลงานให้ได้เลย", used: [] };
+
+    let b = null;
+    try { b = briefInbound(await pacredGet("inbound", { days: 1 })); }
+    catch (e) { console.error("[jarvis/greet]", (e && e.message) || e); }
+
+    if (!b || b.error) return { text: hi + " ครับ วันนี้มีอะไรให้ช่วยไหมครับ", used: [] };
+
+    const th = b["โกดังไทย"] || {};
+    const cn = b["โกดังจีน"] || {};
+    const n = (v) => Number(v || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
+    const parts = [];
+    if (Number(th.กล่อง || 0) > 0) parts.push("โกดังไทยเข้า " + n(th.กล่อง) + " กล่อง " + n(th.คิว) + " คิว");
+    if (Number(cn.กล่อง || 0) > 0) parts.push("โกดังจีนเข้า " + n(cn.กล่อง) + " กล่อง");
+
+    const body = parts.length ? " วันนี้" + parts.join(" · ") + " ครับ" : " วันนี้ยังไม่มีของเข้าครับ";
+    return { text: hi + body, used: ["inbound_today"] };
+  }
+
+  return { ask, greet, modeCommandOf, runTool, TOOLS };
 }
 
 module.exports = { createJarvis, modeCommandOf, briefJobStatus, briefInbound, briefWarehouse };

@@ -44,6 +44,11 @@
   .msg{max-width:86%;padding:11px 15px;border-radius:17px;font-size:14.5px;line-height:1.7;
     white-space:pre-wrap;word-break:break-word;animation:up .25s ease-out}
   @keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* 🔗 ลิงก์ในฟองข้อความ — ภูม 2026-12-17 "เพื่อสามารถจิ้มเข้าไปได้เลย"
+     แตะง่ายบนมือถือ (padding + inline-block) · ตัดคำได้ไม่ดันฟองล้นจอ */
+  .msg .lnk{display:inline-block;color:#f0a84a;text-decoration:underline;
+    text-underline-offset:3px;padding:2px 1px;word-break:break-all;font-weight:600}
+  .msg .lnk:active{opacity:.6}
   .me{align-self:flex-end;background:rgba(240,168,74,.14);border:1px solid rgba(240,168,74,.28);
     color:#ffe6c4;border-bottom-right-radius:5px}
   .ai{align-self:flex-start;background:rgba(255,255,255,.035);border:1px solid rgba(240,168,74,.14);
@@ -204,11 +209,27 @@ var pacredOn=false, chatLog=[], busy=false;
 function say(t){ errBox.textContent=t; errBox.classList.add("show");
   clearTimeout(say._t); say._t=setTimeout(function(){errBox.classList.remove("show")},3600); }
 
+/* 🔗 ใส่ข้อความลงฟอง + ทำลิงก์ให้กดได้ (ภูม 2026-12-17 "ขอลิงค์หน้า… เพื่อจิ้มเข้าไปได้เลย")
+   🔒 สร้าง element ทีละชิ้นเอง **ห้ามใช้ innerHTML** — ข้อความมาจาก AI
+      ถ้าเผลอ innerHTML แล้ววันหนึ่ง AI พ่น <img onerror=…> ออกมา = ฝังสคริปต์ในหน้าเราได้ทันที */
+function putText(d,text){
+  var re=/https?:\/\/[^\s<>"')]+/g, last=0, m;
+  while((m=re.exec(text))){
+    if(m.index>last) d.appendChild(document.createTextNode(text.slice(last,m.index)));
+    var url=m[0].replace(/[.,;:)\]]+$/,"");            // ตัดจุด/วงเล็บท้ายประโยคออกจากลิงก์
+    var a=document.createElement("a");
+    a.href=url; a.target="_blank"; a.rel="noopener noreferrer";
+    a.className="lnk"; a.textContent=url.replace(/^https?:\/\//,"");
+    d.appendChild(a);
+    last=m.index+url.length;
+  }
+  d.appendChild(document.createTextNode(text.slice(last)));
+}
 function bubble(who,text){
   if(hello) { hello.remove(); hello=null; }
   var d=document.createElement("div");
   d.className="msg "+(who==="me"?"me":"ai");
-  d.textContent=text;
+  putText(d,String(text==null?"":text));
   feed.appendChild(d); feed.scrollTop=feed.scrollHeight; return d;
 }
 function tag(text){
@@ -367,5 +388,23 @@ mic.onclick=function(){
 fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null})
   .then(function(j){ if(j&&j.name) document.getElementById("who").textContent=j.name; })
   .catch(function(){});
+
+/* 👋 ทักตอนเปิดหน้า — ภูม 2026-12-17 "สรุปงานตอนเช้า"
+   เปิดระบบอยู่ = แถมยอดของเข้าวันนี้ · ทักไม่ได้ = เงียบไป ไม่ขึ้นแดง
+   ⏱ หน่วงนิดให้หน้าโหลดเสร็จก่อน ไม่งั้นฟองโผล่ทับหน้าต้อนรับ */
+setTimeout(function(){
+  fetch("/jarvis/api/greet",{
+    method:"POST", credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({pacredOn:pacredOn})
+  }).then(function(r){return r.ok?r.json():null})
+    .then(function(j){
+      if(!j||!j.text) return;
+      var d=bubble("ai",j.text);
+      chatLog.push({role:"assistant",content:j.text});
+      if(typeof speak==="function") speak(j.text);
+    })
+    .catch(function(){});
+},600);
 </script>
 </body></html>

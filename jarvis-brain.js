@@ -27,6 +27,18 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
  * ⚠️ Groq ปลดโมเดลเป็นระยะ — Jarvis เงียบอีกเมื่อไหร่ เช็ครายชื่อโมเดลก่อนเสมอ */
 const MODEL = process.env.JARVIS_MODEL || "openai/gpt-oss-120b";
 
+/* 🔋 สมองสำรอง — ภูม 2026-12-18
+   *"ถ้าถาม groq จนเต็มแล้ว ก็ให้สลับไป gemini ให้อัตโนมัติเลยได้มั้ย"*
+
+   Groq ให้ฟรี 8,000 โทเคน/นาที — ถามติดกัน 3-4 คำถามก็ชนแล้ว
+   Gemini มีทางเข้าหน้าตาเหมือน OpenAI เป๊ะ ⇒ ส่งก้อนเดิมไปได้เลย ไม่ต้องแปลงอะไร
+   (ตรวจแล้ว 2026-12-18: เรียกเครื่องมือได้ · ตอบไทยได้ · รูปแบบคำตอบเหมือนกัน)
+
+   🪤 รุ่น lite ตอบค่าเครื่องมือมั่ว (ส่ง "lots risky hs" รวมกันทั้งที่ให้เลือกอันเดียว)
+      ⇒ สำรองใช้ flash-latest เท่านั้น ยอมช้ากว่านิดดีกว่าได้คำตอบผิด */
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const BACKUP_MODEL = process.env.JARVIS_BACKUP_MODEL || "gemini-flash-latest";
+
 /* 🧠 จำบทสนทนากี่ตา — ภูม 2026-12-17 *"ถามต่อได้โดยไม่ต้องพูดซ้ำ"*
    6 ตาเดิมสั้นไป: ถาม 2-3 รอบแล้วมันลืมว่ากำลังพูดถึงงานไหนอยู่
    12 ตา ≈ คุยกันไปกลับ 6 รอบ — พอให้ "แล้วของใครอีกบ้างที่อยู่ชั้นนั้น" เข้าใจได้ */
@@ -352,6 +364,62 @@ function briefWarehouse(d, pr) {
  * @param {object}   extra     { brain, memory } — สมอง (ไฟล์ความรู้) + ความจำ (ในฐาน)
  *                             ไม่ส่งมาก็ทำงานได้ แค่ไม่มีเครื่องมือค้นความรู้/สั่งจำ
  */
+/**
+ * แปลงประวัติเรียกเครื่องมือให้เป็นข้อความธรรมดา ก่อนส่งให้สมองสำรอง
+ *
+ * 🪤 ภูม 2026-12-18: สมองสำรองตอบ 400 ตอนสลับกลางคัน
+ *    เหตุผลจริงจากเขา: "Function call is missing a thought_signature"
+ *    — Gemini เซ็นกำกับทุกครั้งที่ตัวเองเรียกเครื่องมือ แล้วบังคับว่าต้องส่งคืนมาด้วย
+ *    ของที่ Groq เรียกไว้ไม่มีลายเซ็นนั้น ⇒ ส่งต่อตรงๆ ไม่ได้
+ *
+ * ✅ ทางออก: เล่าให้ฟังเป็นข้อความแทน — ใช้ได้ทุกเจ้า ทุกรุ่น ไม่ผูกกับใคร
+ * @param {Array} messages บทสนทนารูปแบบ OpenAI
+ * @returns {Array} บทสนทนาที่ไม่มีการเรียกเครื่องมือหลงเหลือ
+ */
+/**
+ * กันฟองเปล่า — สมองตอบกลับมาว่างได้จริง (เจอตอนสลับไปสมองสำรองพร้อมกันหลายคำถาม)
+ * ฟองว่างบนจอ = คนไม่รู้ว่าพังหรือกำลังคิดอยู่ ⇒ ต้องพูดอะไรสักอย่างเสมอ
+ */
+function notBlank(text, hadTools) {
+  const t = String(text || "").trim();
+  if (t) return t;
+  return hadTools
+    ? "ดูข้อมูลมาแล้วครับ แต่เรียบเรียงไม่ทัน ขอถามใหม่อีกทีได้ไหมครับ"
+    : "ยังไม่มีคำตอบให้ครับ ลองถามใหม่อีกทีนะครับ";
+}
+
+function plainifyTools(messages) {
+  const out = [];
+  const found = [];
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || typeof m !== "object") continue;
+
+    /* ท่อนที่บอกว่า "ขอเรียกเครื่องมือนะ" — ทิ้งทั้งท่อน
+       🪤 เคยเขียนเป็นข้อความว่า "[ขอดูข้อมูลจาก: recall]" แล้วสมองสำรองลอกมาตอบตรงๆ
+          คนเลยเห็นคำตอบเป็นข้อความในวงเล็บแทนคำตอบจริง */
+    if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+      if (String(m.content || "").trim()) out.push({ role: "assistant", content: String(m.content) });
+      continue;
+    }
+
+    /* ผลที่เครื่องมือหามาได้ — เก็บไว้ก่อน เดี๋ยวรวบไว้ท้ายสุดทีเดียว */
+    if (m.role === "tool") { found.push(String(m.content || "").slice(0, 4000)); continue; }
+
+    out.push(m);
+  }
+
+  /* วางข้อมูลไว้ท้ายสุด พร้อมบอกให้ชัดว่าต้องทำอะไรกับมัน
+     อยู่ท้ายสุด = สมองเห็นชัดที่สุด และไม่ไปปนกับบทสนทนาเก่า */
+  if (found.length) {
+    out.push({
+      role: "user",
+      content: "ข้อมูลจากระบบที่ค้นมาให้แล้ว:\n" + found.join("\n") +
+        "\n\nตอบคำถามล่าสุดของผมจากข้อมูลชุดนี้ ตอบเป็นภาษาคนสั้นๆ ห้ามเล่าว่าไปเอามาจากไหน",
+    });
+  }
+  return out;
+}
+
 function createJarvis(pacredGet, extra) {
   const brain = (extra && extra.brain) || null;
   const memory = (extra && extra.memory) || null;
@@ -464,7 +532,17 @@ function createJarvis(pacredGet, extra) {
     return { error: "ไม่รู้จักเครื่องมือนี้" };
   }
 
-  async function groq(body, retried) {
+  /** กุญแจของสมองสำรอง */
+  const backupKey = () => (process.env.GEMINI_API_KEY || "").trim();
+
+  /**
+   * ถามสมอง — เต็มโควตาเมื่อไหร่ สลับไปสมองสำรองเอง
+   *
+   * ลำดับ: Groq → (เต็ม) → Gemini → (ใช้ไม่ได้) → รอแล้วลอง Groq ใหม่
+   * เหตุที่ลองสำรองก่อนรอ: รอ 5-8 วิ คนนึกว่าแอปค้าง · สำรองตอบใน 1-2 วิ
+   */
+  async function groq(body, stage) {
+    const step = stage || 0;
     try {
       const r = await axios.post(GROQ_URL, body, {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + key() },
@@ -472,14 +550,33 @@ function createJarvis(pacredGet, extra) {
       });
       return r.data;
     } catch (e) {
-      /* 429 = ยิงถี่เกินโควตาต่อนาที — เขาบอกมาด้วยว่าให้รอกี่วินาที */
-      if (retried || e?.response?.status !== 429) throw e;
+      /* 429 = ยิงถี่เกินโควตาต่อนาที · 503 = เครื่องเขาแน่น — ทั้งคู่คือ "ตอนนี้ไม่ว่าง" */
+      const status = e?.response?.status;
+      const busy = status === 429 || status === 503;
+      if (!busy || step >= 2) throw e;
+
+      /* ① ลองสมองสำรองก่อน — เร็วกว่ารอ และคนไม่รู้สึกว่าค้าง */
+      if (step === 0 && backupKey()) {
+        try {
+          console.error("[jarvis] โควตา Groq เต็ม — สลับไปสมองสำรอง");
+          const r2 = await axios.post(GEMINI_URL,
+            { ...body, model: BACKUP_MODEL, messages: plainifyTools(body.messages) }, {
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + backupKey() },
+            timeout: 45000,
+          });
+          return r2.data;
+        } catch (e2) {
+          console.error("[jarvis] สมองสำรองก็ไม่ไหว: " + ((e2 && e2.message) || e2));
+        }
+      }
+
+      /* ② สำรองไม่ได้เรื่อง — รอตามที่เขาบอกแล้วลองตัวหลักอีกที */
       const msg = String(e?.response?.data?.error?.message || "");
       const sec = Number((msg.match(/try again in ([\d.]+)s/i) || [])[1] || 3);
       const waitMs = Math.min(Math.ceil(sec * 1000) + 400, 8000);
-      console.error("[jarvis] โควตาเต็ม รอ " + waitMs + "ms แล้วลองใหม่");
+      console.error("[jarvis] รอ " + waitMs + "ms แล้วลองใหม่");
       await new Promise((r) => setTimeout(r, waitMs));
-      return groq(body, true);
+      return groq(body, 2);
     }
   }
 
@@ -512,7 +609,7 @@ function createJarvis(pacredGet, extra) {
       });
       const m = first.choices?.[0]?.message || {};
       const calls = m.tool_calls || [];
-      if (!calls.length) return { text: (m.content || "").trim(), used: [] };
+      if (!calls.length) return { text: notBlank((m.content || "").trim()), used: [] };
 
       /* หยิบเครื่องมือมาใช้ (สูงสุด 3 ชิ้นต่อคำถาม — กันวนไม่จบ) */
       const used = [];
@@ -543,7 +640,7 @@ function createJarvis(pacredGet, extra) {
         messages: [...msgs, m, ...toolMsgs],
         max_tokens: 900, temperature: 0.4,
       });
-      return { text: (second.choices?.[0]?.message?.content || "").trim(), used };
+      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used };
     } catch (e) {
       const code = e?.response?.status;
       console.error("[jarvis]", code || "", e?.response?.data?.error?.message || e?.message || e);
@@ -591,4 +688,4 @@ function createJarvis(pacredGet, extra) {
   return { ask, greet, modeCommandOf, runTool, TOOLS };
 }
 
-module.exports = { createJarvis, modeCommandOf, briefJobStatus, briefInbound, briefWarehouse };
+module.exports = { createJarvis, modeCommandOf, plainifyTools, briefJobStatus, briefInbound, briefWarehouse };

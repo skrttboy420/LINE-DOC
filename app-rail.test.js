@@ -319,7 +319,7 @@ async function live() {
     });
   } finally {
     /* ปิดให้เรียบร้อยก่อนจบ — ปิดแล้ว process.exit ทันทีจะทำให้ libuv บนวินโดวส์ assert */
-    await new Promise((ok) => srv.close(ok));
+    await new Promise((ok) => { srv.closeAllConnections?.(); srv.close(ok); });
   }
 }
 

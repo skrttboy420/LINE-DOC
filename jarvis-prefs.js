@@ -28,6 +28,11 @@ const DEFAULTS = Object.freeze({
 const ORBS = Object.freeze(["mesh", "orbit", "cross", "halo", "spiral", "random"]);
 const ORB_DEFAULT = "mesh";
 
+/* 📒 ของที่ตัวอื่นฝากไว้ในค่าตั้งเดียวกัน (ตัวเฝ้าจดว่าเตือนเลขไหนไปแล้ว เมื่อไหร่)
+   🔴 ต้องขึ้นทะเบียนทีละตัวแบบนี้ ห้ามเปิดรับคีย์อะไรก็ได้ — หน้าเว็บจะยัดอะไรลงฐานก็ได้
+   ต่างจาก 4 สวิตช์ตรงที่ **ไม่มีค่าตั้งต้น** ⇒ ไม่เคยจดก็ไม่มีคีย์นี้เลย */
+const SIDE_KEYS = Object.freeze(["orb", "watchAt", "watchSeen"]);
+
 const KEYS = Object.keys(DEFAULTS);
 
 /** true/false ให้ชัด — "false" · "0" · "" ที่หลุดมาจากฟอร์ม ต้องเป็นเท็จ */
@@ -51,12 +56,15 @@ function asOrb(v) {
 
 function normalizePrefs(raw) {
   const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  /* 🔴 ภูม 2026-12-18: เดิมคืนเฉพาะคีย์ที่รู้จัก ⇒ ของที่ตัวอื่นฝากไว้หายทุกครั้งที่บันทึก
-        ตัวเฝ้าจดไว้ว่าเตือนเลขไหนไปแล้ว แล้วถูกทิ้ง ⇒ เตือนซ้ำเรื่องเดิมทุกรอบ
-     ✅ เก็บของคนอื่นไว้ให้หมด แตะเฉพาะคีย์ที่เป็นของเราเอง */
-  const out = { ...src };
+  const out = {};
   for (const k of KEYS) out[k] = asBool(src[k], DEFAULTS[k]);
-  out.orb = asOrb(src.orb);
+  /* 🔴 ภูม 2026-12-18: เดิมทิ้งทุกคีย์ที่ไม่ใช่ 4 สวิตช์
+        ⇒ ของที่ตัวเฝ้าจดไว้หายทุกครั้งที่ใครกดบันทึก แล้วเตือนซ้ำเรื่องเดิมทุกรอบ
+     ✅ คีย์ในทะเบียนเก็บไว้ แต่เฉพาะตอนที่มีค่าจริง (ไม่เคยมีก็ไม่ต้องเกิดคีย์) */
+  for (const k of SIDE_KEYS) {
+    if (src[k] === undefined || src[k] === null) continue;
+    out[k] = k === "orb" ? asOrb(src[k]) : src[k];
+  }
   return out;
 }
 
@@ -71,10 +79,11 @@ function applyPrefs(current, patch) {
   for (const k of KEYS) {
     if (Object.prototype.hasOwnProperty.call(p, k)) out[k] = asBool(p[k], base[k]);
   }
-  if (Object.prototype.hasOwnProperty.call(p, "orb")) out.orb = asOrb(p.orb);
-  /* ของที่ตัวอื่นฝากไว้ (เช่นตัวเฝ้า) — ส่งมาก็เขียนทับ ไม่ส่งก็คงไว้ */
-  for (const k of Object.keys(p)) {
-    if (!KEYS.includes(k) && k !== "orb") out[k] = p[k];
+  /* คีย์ในทะเบียน — ส่งมาก็เขียนทับ ไม่ส่งก็คงของเดิม (ค่า null = เอาออก) */
+  for (const k of SIDE_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(p, k)) continue;
+    if (p[k] === null || p[k] === undefined) { delete out[k]; continue; }
+    out[k] = k === "orb" ? asOrb(p[k]) : p[k];
   }
   return out;
 }
@@ -82,15 +91,13 @@ function applyPrefs(current, patch) {
 /** เปลี่ยนจริงไหม — ไม่เปลี่ยนก็ไม่ต้องเขียนฐาน */
 function prefsChanged(before, after) {
   const a = normalizePrefs(before), b = normalizePrefs(after);
-  if (KEYS.some((k) => a[k] !== b[k]) || a.orb !== b.orb) return true;
-  /* 🔴 ของที่ตัวอื่นฝากไว้เปลี่ยน ก็ต้องนับว่าเปลี่ยน
+  if (KEYS.some((k) => a[k] !== b[k])) return true;
+  /* 🔴 คีย์ในทะเบียนเปลี่ยนก็ต้องนับว่าเปลี่ยน
         ไม่งั้นตัวเฝ้าจดอะไรก็ไม่เคยถูกบันทึกลงฐานเลย */
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const k of keys) {
-    if (KEYS.includes(k) || k === "orb") continue;
+  for (const k of SIDE_KEYS) {
     if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return true;
   }
   return false;
 }
 
-module.exports = { DEFAULTS, KEYS, ORBS, ORB_DEFAULT, normalizePrefs, applyPrefs, prefsChanged, asBool, asOrb };
+module.exports = { DEFAULTS, KEYS, SIDE_KEYS, ORBS, ORB_DEFAULT, normalizePrefs, applyPrefs, prefsChanged, asBool, asOrb };

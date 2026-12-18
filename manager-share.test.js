@@ -99,7 +99,13 @@ async function serve(manager) {
   mountManager(app, manager);
   const srv = await new Promise((res) => { const s = app.listen(0, "127.0.0.1", () => res(s)); });
   const { port } = srv.address();
-  return { base: "http://127.0.0.1:" + port, close: () => new Promise((r) => srv.close(r)) };
+  /* 🪤 close() รอแค่ให้เลิกรับคำขอใหม่ — สายที่ fetch เปิดค้างไว้ (keep-alive) ยังอยู่
+        ⇒ Node ออกจากโปรแกรมทั้งที่ยังมีสายค้าง แล้วล้มด้วย UV_HANDLE_CLOSING
+        อาการ: เทสผ่านหมดแต่ EXIT=127 ชุดถัดไปไม่ได้รัน (เกิดบ้างไม่เกิดบ้าง) */
+  return {
+    base: "http://127.0.0.1:" + port,
+    close: () => new Promise((r) => { srv.closeAllConnections?.(); srv.close(r); }),
+  };
 }
 
 (async () => {
@@ -309,5 +315,5 @@ async function serve(manager) {
   }
 
   console.log("\n✅ manager-share: " + pass + " pass, " + fail + " fail\n");
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

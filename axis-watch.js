@@ -21,7 +21,6 @@ const WATCH_EVERY_MS = 30 * 60 * 1000;   /* เตือนห่างกัน
 const WORK_FROM = 8;                      /* เวลาไทย */
 const WORK_TO = 20;
 const MAX_SEEN = 300;                     /* จำเลขที่เคยเตือนได้เท่านี้ ไม่งั้นช่องตั้งค่าบวม */
-const MAX_IN_MSG = 5;                     /* ขึ้นในข้อความกี่เลข ที่เหลือบอกเป็นจำนวน */
 
 /* ── ตัวตัดสินล้วน (เทสได้ ไม่แตะฐาน ไม่แตะเวลา) ───────────────────────── */
 
@@ -67,16 +66,23 @@ function trimSeen(seen, added) {
   return uniq.length > MAX_SEEN ? uniq.slice(uniq.length - MAX_SEEN) : uniq;
 }
 
-/** ข้อความเตือน — ไม่มีของใหม่ = คืนค่าว่าง (แปลว่าไม่ต้องส่ง) */
+/**
+ * ข้อความเตือน — สรุปสั้น ไม่ใช่เทข้อมูลทั้งกอง
+ *
+ * 🪤 ภูม 2026-12-18: *"สรุปออกมา ไม่ใช่มันพูดยาวตามข้อมูลเลย อันนี้ไม่เอานะ"*
+ *    เดิมใส่เลขแทรค 5 ตัวลงในข้อความ — เลขละ 15 หลัก สองเรื่องก็ยาวเกินจอแจ้งเตือนแล้ว
+ *    แถมเวลาอ่านออกเสียงก็สะกดทีละตัวเหมือนลิงก์ ฟังไม่ไหว
+ * ✅ บอกแค่ "เรื่องอะไร กี่รายการ" — อยากดูเลขก็กดเข้าแอปถามได้
+ *
+ * @returns {string} ว่าง = ไม่มีของใหม่ ไม่ต้องส่ง
+ */
 function alertText(found) {
-  const lines = [];
+  const parts = [];
   for (const f of found || []) {
     if (!f || !f.keys || !f.keys.length) continue;
-    const show = f.keys.slice(0, MAX_IN_MSG).join(" · ");
-    const more = f.keys.length > MAX_IN_MSG ? " และอีก " + (f.keys.length - MAX_IN_MSG) : "";
-    lines.push(f.label + " " + f.keys.length + " รายการ — " + show + more);
+    parts.push(f.label + " " + f.keys.length + " รายการ");
   }
-  return lines.join("\n");
+  return parts.join(" · ");
 }
 
 /* ── ตัวเดินจริง ─────────────────────────────────────────────────────────── */
@@ -110,8 +116,9 @@ async function runWatch(deps) {
 
   /* ถามเว็บครั้งเดียว แล้วแจกให้ทุกคน — ไม่ยิงซ้ำตามจำนวนคน */
   const WATCH = [
-    { q: "lots-missing", label: "🔴 ของที่ MOMO แจ้งแต่ในระบบไม่ครบ" },
-    { q: "risky-tracks", label: "🎲 แทรคที่ระบบไม่กล้าอัพให้เอง" },
+    /* ป้ายสั้นๆ พอให้รู้เรื่อง — ยาวกว่านี้ล้นจอแจ้งเตือนบนมือถือ */
+    { q: "lots-missing", label: "ของขาดจาก MOMO" },
+    { q: "risky-tracks", label: "แทรคเสี่ยง" },
   ];
   const results = [];
   for (const w of WATCH) {

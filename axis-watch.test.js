@@ -49,15 +49,27 @@ async function main() {
   await it("ไม่มีของใหม่ = ไม่มีข้อความ (ไม่ส่งแจ้งเตือนเปล่า)", () => {
     assert.equal(W.alertText([]), "");
     assert.equal(W.alertText([{ label: "x", keys: [] }]), "");
-    const t = W.alertText([{ label: "🔴 ของขาด", keys: ["A1", "A2"] }]);
-    assert.ok(t.includes("2 รายการ") && t.includes("A1"));
+    assert.equal(W.alertText([{ label: "x", keys: [] }, { label: "y", keys: [] }]), "");
   });
 
-  await it("เลขเยอะ ต้องไม่ยัดลงข้อความทั้งหมด", () => {
-    const keys = Array.from({ length: 12 }, (_, i) => "T" + i);
-    const t = W.alertText([{ label: "x", keys }]);
-    assert.ok(t.includes("12 รายการ"), "บอกจำนวนจริง");
-    assert.ok(t.includes("และอีก 7"), "ที่เหลือบอกเป็นจำนวน");
+  await it("🔴 ต้องสรุปสั้น ห้ามเทเลขแทรคลงในข้อความ", () => {
+    /* ภูม: *"สรุปออกมา ไม่ใช่มันพูดยาวตามข้อมูลเลย"*
+       เลขแทรคยาว 15 หลัก ใส่ไปไม่กี่ตัวก็ล้นจอ แถมอ่านออกเสียงแล้วสะกดทีละตัว */
+    const keys = Array.from({ length: 47 }, (_, i) => "ZY20247152251" + i);
+    const t = W.alertText([{ label: "ของขาดจาก MOMO", keys }]);
+    assert.ok(t.includes("47 รายการ"), "ต้องบอกจำนวนจริง: " + t);
+    assert.ok(!/ZY2024/.test(t), "ห้ามมีเลขแทรคอยู่ในข้อความ: " + t);
+    assert.ok(t.length < 60, "ข้อความต้องสั้นพอขึ้นจอมือถือได้: " + t.length + " ตัวอักษร");
+  });
+
+  await it("หลายเรื่องรวมเป็นบรรทัดเดียว อ่านรู้เรื่องทั้งตาและหู", () => {
+    const t = W.alertText([
+      { label: "ของขาดจาก MOMO", keys: ["A1", "A2", "A3"] },
+      { label: "แทรคเสี่ยง", keys: ["B1", "B2"] },
+    ]);
+    assert.ok(t.includes("3 รายการ") && t.includes("2 รายการ"), t);
+    assert.ok(!t.includes("\n"), "ต้องอยู่บรรทัดเดียว: " + t);
+    assert.ok(t.length < 70, "ยาวเกินไป: " + t.length);
   });
 
   await it("นอกเวลาทำงาน = ไม่แตะฐาน ไม่แตะเว็บเลย", async () => {
@@ -112,7 +124,8 @@ async function main() {
       hourNow: 10, nowMs: Date.parse("2026-12-18T10:00:00Z"), log: () => {},
     });
     assert.equal(r.sent, 1);
-    assert.ok(payload.body.includes("A1"));
+    assert.ok(payload.body.includes("1 รายการ"), "บอกจำนวน: " + payload.body);
+    assert.ok(!payload.body.includes("A1"), "ห้ามมีเลขแทรคในข้อความ: " + payload.body);
     assert.equal(payload.keep, true, "เรื่องนี้ต้องค้างบนจอจนกด");
     assert.ok(saved[0].watchAt, "ต้องจดเวลาที่เตือน");
     assert.deepEqual(saved[0].watchSeen["lots-missing"], ["A1"], "ต้องจดว่าเตือนเลขไหนแล้ว");

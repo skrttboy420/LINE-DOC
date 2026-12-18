@@ -30,6 +30,47 @@
   .mode.on .d{background:var(--green);box-shadow:0 0 8px var(--green);animation:bl 2s infinite}
   @keyframes bl{0%,100%{opacity:1}50%{opacity:.35}}
 
+  /* ── ⚙️ แผงตั้งค่า (ภูม 2026-12-17 "อยากให้มีปุ่มตั้งค่า javis") ── */
+  .cog{width:30px;height:30px;flex:0 0 auto;display:grid;place-items:center;
+    background:rgba(240,168,74,.08);border:1px solid rgba(240,168,74,.25);
+    border-radius:50%;color:#c99a5c;font-size:15px;cursor:pointer;font-family:inherit;line-height:1}
+  .cog:active{background:rgba(240,168,74,.18)}
+  /* ฉากหลังทึบ — กดนอกแผงแล้วปิด */
+  .sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.66);
+    display:none;align-items:flex-end;justify-content:center}
+  .sheet.show{display:flex}
+  /* 📱 เด้งจากขอบล่าง — นิ้วโป้งถึงง่ายบนมือถือ · จอกว้างค่อยลอยกลาง */
+  .sheet .card{width:100%;max-width:440px;background:#0d0b09;
+    border:1px solid rgba(240,168,74,.22);border-radius:18px 18px 0 0;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    max-height:86vh;overflow-y:auto;animation:sheetUp .22s ease-out}
+  @media(min-width:520px){.sheet{align-items:center}
+    .sheet .card{border-radius:18px;max-height:80vh}}
+  @keyframes sheetUp{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 2px;font-size:15px;color:var(--gold);letter-spacing:.5px}
+  .sheet .sub{margin:0 0 14px;font-size:11.5px;color:var(--muted);line-height:1.6}
+  /* แถวสวิตช์ — แตะได้ทั้งแถว ไม่ต้องจิ้มปุ่มเล็กๆ */
+  .row{display:flex;align-items:center;gap:12px;padding:11px 2px;cursor:pointer;
+    border-top:1px solid rgba(240,168,74,.08)}
+  .row:first-of-type{border-top:0}
+  .row .tx{flex:1 1 auto;min-width:0}
+  .row .tx b{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+  .row .tx i{display:block;font-style:normal;font-size:11px;color:var(--muted);
+    line-height:1.5;margin-top:2px}
+  .sw{flex:0 0 auto;width:42px;height:24px;border-radius:99px;background:#2a241d;
+    border:1px solid rgba(240,168,74,.2);position:relative;transition:.2s}
+  .sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;
+    border-radius:50%;background:#6b5c47;transition:.2s}
+  .sw.on{background:rgba(23,166,106,.22);border-color:rgba(23,166,106,.5)}
+  .sw.on::after{left:21px;background:var(--green)}
+  .row.off{opacity:.45;pointer-events:none}
+  .sheet .acts{display:flex;gap:8px;margin-top:16px}
+  .sheet .acts button{flex:1 1 0;padding:11px;border-radius:11px;font-family:inherit;
+    font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid rgba(240,168,74,.25);
+    background:rgba(240,168,74,.08);color:#c99a5c}
+  .sheet .acts button.main{background:var(--gold);color:#201402;border-color:var(--gold)}
+  .sheet .note{margin:10px 0 0;font-size:11px;color:var(--muted);line-height:1.6;text-align:center}
+
   /* ── ลูกแก้ว (อยู่หลังแชท จางๆ) ── */
   .orb{position:fixed;inset:0;left:var(--arail-w,0px);z-index:0;pointer-events:none}
   canvas{width:100%;height:100%;display:block}
@@ -116,7 +157,47 @@
 
 <div class="top">
   <div class="brand"><b>JARVIS</b><span id="who">PACRED</span></div>
-  <button class="mode" id="mode" type="button"><i class="d"></i><em id="modeTx" style="font-style:normal">ยังไม่เปิดระบบ</em></button>
+  <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+    <button class="mode" id="mode" type="button"><i class="d"></i><em id="modeTx" style="font-style:normal">ยังไม่เปิดระบบ</em></button>
+    <button class="cog" id="cog" type="button" title="ตั้งค่า" aria-label="ตั้งค่า">⚙</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="card" id="sheetCard">
+    <h3>ตั้งค่า JARVIS</h3>
+    <p class="sub">ตั้งครั้งเดียวจำไว้ให้เลย — เปลี่ยนมือถือก็ยังเป็นค่าเดิม</p>
+
+    <div class="row" data-k="greet">
+      <div class="tx"><b>ทักทาย + สรุปงานตอนเปิด</b>
+        <i>เปิดแอปมาแล้วบอกยอดของเข้าวันนี้ให้เลย</i></div>
+      <div class="sw" id="sw-greet"></div>
+    </div>
+
+    <div class="row" data-k="voice">
+      <div class="tx"><b>อ่านคำตอบออกเสียง</b>
+        <i>ปิดไว้ตอนอยู่ที่ประชุมหรือที่เงียบๆ ได้</i></div>
+      <div class="sw" id="sw-voice"></div>
+    </div>
+
+    <div class="row" data-k="line">
+      <div class="tx"><b>แจ้งเตือนผ่านไลน์</b>
+        <i>ส่งเรื่องสำคัญเข้าไลน์ส่วนตัวของคุณ</i></div>
+      <div class="sw" id="sw-line"></div>
+    </div>
+
+    <div class="row" id="rowPush" data-k="push">
+      <div class="tx"><b>แจ้งเตือนบนมือถือ</b>
+        <i id="pushNote">เด้งขึ้นหน้าจอแม้ปิดแอปอยู่</i></div>
+      <div class="sw" id="sw-push"></div>
+    </div>
+
+    <div class="acts">
+      <button type="button" id="btnTest">ลองแจ้งเตือน</button>
+      <button type="button" class="main" id="btnClose">เสร็จแล้ว</button>
+    </div>
+    <p class="note" id="sheetNote"></p>
+  </div>
 </div>
 
 <div class="feed" id="feed">
@@ -303,7 +384,7 @@ function setMode(on,quiet){
   buildChips();
   if(!quiet){
     var m=pacredOn?"เปิดระบบ Pacred แล้วครับ ถามเรื่องงานได้เลย":"ปิดระบบแล้วครับ ตอนนี้ไม่ดูข้อมูลงาน";
-    bubble("ai",m); speak(m);
+    bubble("ai",m); if(prefs.voice) speak(m);
   }
 }
 modeBtn.onclick=function(){ setMode(!pacredOn); };
@@ -345,7 +426,7 @@ function send(text){
       var a=(j&&j.text)||"ขออภัยครับ ตอบไม่ได้";
       bubble("ai",a);
       if(j&&j.used&&j.used.length) tag("ดูจาก: "+j.used.map(nameOf).join(" · "));
-      speak(a);
+      if(prefs.voice) speak(a);
       chatLog.push({role:"user",content:q},{role:"assistant",content:a});
       if(chatLog.length>12) chatLog=chatLog.slice(-12);
     })
@@ -384,6 +465,137 @@ mic.onclick=function(){
   }catch(e){ say("เปิดไมค์ไม่ได้ครับ"); }
 };
 
+
+/* ══ ⚙️ ตั้งค่า JARVIS — ภูม 2026-12-17 ══════════════════════════════
+   *"อยากให้มีปุ่มตั้งค่า javis ด้วยได้มั้ย … จะได้ไม่ต้องมาตั้งบ่อยๆ"*
+   🔑 ค่าเก็บที่เซิร์ฟเวอร์ (ต่อคน) ไม่ใช่ในเครื่อง ⇒ ย้ายมือถือแล้วค่าตามไปด้วย */
+var prefs={greet:true,voice:true,line:false,push:false}, pushKey=null, pushOk=false, canSave=false;
+var sheet=document.getElementById("sheet"), sheetNote=document.getElementById("sheetNote");
+
+function paintPrefs(){
+  ["greet","voice","line","push"].forEach(function(k){
+    var el=document.getElementById("sw-"+k); if(el) el.classList.toggle("on",!!prefs[k]);
+  });
+  /* เปิดหน้าด้วยคีย์แอดมิน (ไม่ใช่ลิงก์ส่วนตัว) = ไม่รู้ว่าเก็บค่าให้ใคร ⇒ หรี่ทั้งแผง */
+  Array.prototype.forEach.call(document.querySelectorAll(".sheet .row"),function(r){
+    r.classList.toggle("off",!canSave);
+  });
+  if(!canSave){
+    sheetNote.textContent="เปิดจากลิงก์ส่วนตัวของคุณก่อนถึงจะตั้งค่าได้ครับ (ขอลิงก์ที่บอทไลน์)";
+    return;
+  }
+  var row=document.getElementById("rowPush"), note=document.getElementById("pushNote");
+  if(!row) return;
+  /* เครื่องนี้รับแจ้งเตือนไม่ได้ (iPhone ที่ยังไม่ได้ติดตั้งเป็นแอป · เบราว์เซอร์เก่า)
+     ⇒ หรี่แถวทิ้งไว้ พร้อมบอกเหตุ ดีกว่าให้กดแล้วเงียบ */
+  var can=("Notification" in window)&&("serviceWorker" in navigator)&&("PushManager" in window);
+  if(!pushOk){ row.classList.add("off"); note.textContent="เซิร์ฟเวอร์ยังไม่ได้ตั้งกุญแจแจ้งเตือน"; }
+  else if(!can){ row.classList.add("off"); note.textContent="เครื่องนี้ยังไม่รองรับ — ติดตั้งเป็นแอปก่อนแล้วลองใหม่"; }
+  else if(Notification.permission==="denied"){ row.classList.add("off");
+    note.textContent="เครื่องนี้ปิดการแจ้งเตือนไว้ — เปิดได้ที่ตั้งค่าเบราว์เซอร์"; }
+  else { row.classList.remove("off"); note.textContent="เด้งขึ้นหน้าจอแม้ปิดแอปอยู่"; }
+}
+
+function loadPrefs(){
+  return fetch("/jarvis/api/prefs",{credentials:"same-origin"})
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(j){
+      if(!j) return;
+      prefs=j.prefs&&typeof j.prefs==="object"?j.prefs:prefs;
+      pushKey=j.pushKey||null; pushOk=!!j.pushReady; canSave=!!j.canSave;
+      paintPrefs();
+    }).catch(function(){});
+}
+
+/* บันทึกแบบมองโลกในแง่ดี — ทาสีก่อน ส่งทีหลัง (กดแล้วติดหนึบ)
+   ล้มเมื่อไหร่ค่อยย้อนสีกลับ + บอกเหตุ */
+function savePref(k,v){
+  var old=prefs[k]; prefs[k]=v; paintPrefs();
+  if(!canSave){ prefs[k]=old; paintPrefs(); sheetNote.textContent="ยังบันทึกไม่ได้ครับ"; return Promise.resolve(false); }
+  var body={}; body[k]=v;
+  return fetch("/jarvis/api/prefs",{method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(j){
+      if(!j||!j.ok){ prefs[k]=old; paintPrefs(); sheetNote.textContent="บันทึกไม่สำเร็จ ลองใหม่อีกทีครับ"; return false; }
+      prefs=j.prefs||prefs; paintPrefs(); sheetNote.textContent=""; return true;
+    }).catch(function(){ prefs[k]=old; paintPrefs(); sheetNote.textContent="เน็ตสะดุด ลองใหม่อีกทีครับ"; return false; });
+}
+
+/* VAPID key มาเป็นข้อความแบบ URL — เบราว์เซอร์ขอเป็นไบต์ */
+function keyToBytes(b64){
+  var pad="=".repeat((4-b64.length%4)%4);
+  var raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));
+  var out=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i);
+  return out;
+}
+
+/* 📱 เปิดแจ้งเตือนบนเครื่องนี้ — ขอสิทธิ์ → สมัครกับเบราว์เซอร์ → ฝากที่อยู่ไว้ที่เรา */
+function turnPushOn(){
+  if(!pushOk||!pushKey){ sheetNote.textContent="เซิร์ฟเวอร์ยังไม่ได้ตั้งกุญแจแจ้งเตือนครับ"; return; }
+  sheetNote.textContent="กำลังขออนุญาต…";
+  Notification.requestPermission().then(function(perm){
+    if(perm!=="granted"){ paintPrefs(); sheetNote.textContent="ยังไม่ได้อนุญาตครับ"; return; }
+    return navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription().then(function(old){
+        return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyToBytes(pushKey)});
+      });
+    }).then(function(sub){
+      return fetch("/jarvis/api/push/subscribe",{method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({sub:sub.toJSON?sub.toJSON():sub})})
+        .then(function(r){return r.ok?r.json():null});
+    }).then(function(j){
+      if(j&&j.ok){ prefs.push=true; paintPrefs(); sheetNote.textContent="เปิดแล้วครับ — กดลองแจ้งเตือนดูได้"; }
+      else { prefs.push=false; paintPrefs(); sheetNote.textContent=(j&&j.error)||"เปิดไม่สำเร็จครับ"; }
+    });
+  }).catch(function(e){ prefs.push=false; paintPrefs();
+    sheetNote.textContent="เปิดไม่สำเร็จ: "+((e&&e.message)||"ไม่ทราบสาเหตุ"); });
+}
+
+function turnPushOff(){
+  sheetNote.textContent="กำลังปิด…";
+  navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription()})
+    .then(function(sub){
+      var ep=sub?sub.endpoint:"";
+      /* ถอนที่เครื่องด้วย ไม่งั้นเบราว์เซอร์ยังจำว่าสมัครไว้ แล้วเปิดใหม่ได้ที่อยู่เดิม */
+      if(sub) sub.unsubscribe().catch(function(){});
+      return fetch("/jarvis/api/push/unsubscribe",{method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:ep})});
+    })
+    .then(function(){ prefs.push=false; paintPrefs(); sheetNote.textContent="ปิดแล้วครับ"; })
+    .catch(function(){ prefs.push=false; paintPrefs(); sheetNote.textContent="ปิดแล้วครับ"; });
+}
+
+/* กดได้ทั้งแถว ไม่ต้องจิ้มสวิตช์เล็กๆ */
+Array.prototype.forEach.call(document.querySelectorAll(".sheet .row"),function(row){
+  row.onclick=function(){
+    var k=row.getAttribute("data-k");
+    if(k==="push"){ if(prefs.push) turnPushOff(); else turnPushOn(); return; }
+    savePref(k,!prefs[k]);
+  };
+});
+
+document.getElementById("cog").onclick=function(){
+  sheet.classList.add("show"); sheetNote.textContent=""; loadPrefs();
+};
+document.getElementById("btnClose").onclick=function(){ sheet.classList.remove("show"); };
+sheet.onclick=function(e){ if(e.target===sheet) sheet.classList.remove("show"); };
+
+document.getElementById("btnTest").onclick=function(){
+  sheetNote.textContent="กำลังส่ง…";
+  fetch("/jarvis/api/push/test",{method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},body:"{}"})
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(j){
+      if(j&&j.ok) sheetNote.textContent="ส่งแล้วครับ ("+j.sent+" เครื่อง) — ดูที่แถบแจ้งเตือน";
+      else sheetNote.textContent=(j&&j.error)||"ส่งไม่สำเร็จครับ";
+    })
+    .catch(function(){ sheetNote.textContent="ส่งไม่สำเร็จครับ"; });
+};
+
+loadPrefs();
+
 /* ชื่อคนใช้ */
 fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null})
   .then(function(j){ if(j&&j.name) document.getElementById("who").textContent=j.name; })
@@ -393,6 +605,7 @@ fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok
    เปิดระบบอยู่ = แถมยอดของเข้าวันนี้ · ทักไม่ได้ = เงียบไป ไม่ขึ้นแดง
    ⏱ หน่วงนิดให้หน้าโหลดเสร็จก่อน ไม่งั้นฟองโผล่ทับหน้าต้อนรับ */
 setTimeout(function(){
+  if(!prefs.greet) return;   /* ปิดสวิตช์ "ทักทาย" ไว้ = เงียบไปเลย */
   fetch("/jarvis/api/greet",{
     method:"POST", credentials:"same-origin",
     headers:{"Content-Type":"application/json"},
@@ -402,7 +615,7 @@ setTimeout(function(){
       if(!j||!j.text) return;
       var d=bubble("ai",j.text);
       chatLog.push({role:"assistant",content:j.text});
-      if(typeof speak==="function") speak(j.text);
+      if(typeof speak==="function" && prefs.voice) speak(j.text);
     })
     .catch(function(){});
 },600);

@@ -2441,7 +2441,7 @@ mountWarehouse(app, warehouse, null, warehouseCount, appSession);
 
 // 🧑‍💼 หน้าศูนย์จัดการโกดัง (ภูม 2026-11-20) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountManager(app, manager, appSession);
-mountJarvis(app, createJarvis(pacredGet), appSession);
+mountJarvis(app, createJarvis(pacredGet), appSession, staffRegistry);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

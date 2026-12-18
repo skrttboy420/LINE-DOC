@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node staff.test.js && node notify-template.test.js && node notify-feed.test.js && node menu.test.js && node dispatch.test.js && node line-budget.test.js && node notify-saver.test.js && node warehouse.test.js && node warehouse-count-core.test.js && node manager.test.js && node delivery.test.js && node trip-plan.test.js && node carrier-branch.test.js && node district-near.test.js && node manager-share.test.js && node manager-auth.test.js && node app-rail.test.js && node app-access.test.js && node driver-app.test.js && node route-engine.test.js && node pwa.test.js && node docs-knowledge.test.js && node pacred-links.test.js"
+    "test": "node staff.test.js && node notify-template.test.js && node notify-feed.test.js && node menu.test.js && node dispatch.test.js && node line-budget.test.js && node notify-saver.test.js && node warehouse.test.js && node warehouse-count-core.test.js && node manager.test.js && node delivery.test.js && node trip-plan.test.js && node carrier-branch.test.js && node district-near.test.js && node manager-share.test.js && node manager-auth.test.js && node app-rail.test.js && node app-access.test.js && node driver-app.test.js && node route-engine.test.js && node pwa.test.js && node docs-knowledge.test.js && node pacred-links.test.js && node jarvis-prefs.test.js && node jarvis-digest.test.js"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +16,7 @@
     "@supabase/supabase-js": "^2.95.3",
     "body-parser": "^2.2.2",
     "dotenv": "^17.3.1",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "web-push": "^4.0.0"
   }
 }

@@ -18,6 +18,7 @@
 
 const axios = require("axios");
 const { findPages, allPageNames, jobUrl } = require("./pacred-links");
+const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 /* 🪤 ภูม 17/12: Jarvis ตอบ "ตอบไม่ได้" ทุกคำถาม — ต้นเหตุคือ Groq ปลดโมเดล
@@ -91,6 +92,26 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "work_digest",
+      description:
+        "สรุปของเข้าโกดังทั้งวัน เลือกได้ว่าวันนี้หรือเมื่อวาน " +
+        "ใช้เมื่อคนขอ \"สรุปงานวันนี้\" \"สรุปงานเมื่อวาน\" \"เมื่อวานเข้าเท่าไหร่\" " +
+        "หรือขอภาพรวมของทั้งวัน (ไม่ใช่ถามของชิ้นเดียว)",
+      parameters: {
+        type: "object",
+        properties: {
+          when: {
+            type: "string",
+            description: "วันไหน — \"today\" (วันนี้) หรือ \"yesterday\" (เมื่อวาน) · ไม่ระบุ = วันนี้",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "open_page",
       description:
         "ขอลิงก์หน้างานในระบบ Pacred เพื่อกดเข้าไปทำงานต่อ " +
@@ -147,6 +168,11 @@ function systemPrompt(pacredOn, staff) {
     "ตอนนี้ 'เปิดระบบ Pacred' อยู่ — คุณดูข้อมูลงานจริงได้ผ่านเครื่องมือ\n" +
     "เวลาคนถามถึงของหรือลูกค้า ให้เรียกเครื่องมือก่อนเสมอ ห้ามเดาคำตอบเอง\n" +
     "ถ้าข้อมูลที่ได้ว่างเปล่า ให้บอกตรงๆ ว่าไม่เจอ อย่าแต่งเติม\n" +
+    /* 🔴 กับดักที่อันตรายที่สุดของงานนี้ — ภูมเกลียดการ "ตอบผ่านๆ ว่าไม่มี" ทั้งที่ระบบพัง
+       ท่อล่ม → ตอบ "ไม่พบข้อมูลเมื่อวาน" = คนเชื่อว่าเมื่อวานไม่มีของเข้าจริงๆ
+       **ไม่มีของ** กับ **ดูไม่ได้** คนละเรื่องกันคนละโลก ต้องแยกให้ขาด */
+    "⚠️ ถ้าเครื่องมือคืนช่อง error กลับมา = ระบบอ่านข้อมูลไม่ได้ **ห้ามตอบว่าไม่พบหรือไม่มี** เด็ดขาด " +
+    "ให้บอกตรงๆ ว่าตอนนี้ดูข้อมูลไม่ได้ พร้อมเหตุผลที่ได้มา\n" +
     /* 🔗 ลิงก์: จอจับ URL เต็มแล้วทำให้กดได้เอง (ดู bubble() ใน jarvis.html)
        ⇒ ต้องพิมพ์ https:// เต็มๆ ห้ามย่อ ห้ามทำเป็นมาร์กดาวน์ [ชื่อ](url) */
     "เวลาให้ลิงก์ ให้พิมพ์ URL เต็ม (ขึ้นต้น https://) ไว้บรรทัดของมันเอง " +
@@ -233,6 +259,18 @@ function createJarvis(pacredGet) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "work_digest") {
+      /* 🧮 ท่อรับแค่ days=N ⇒ เมื่อวาน = (2 วัน) − (วันนี้) · ดู jarvis-digest.js */
+      const when = whenOf(a.when || "today");
+      const one = (await pacredGet("inbound", { days: 1 })) || {};
+      if (when === "today") {
+        const g = digestOf(one.inbound);
+        return { วัน: g.day, ช่วง: "วันนี้", สรุป: digestText(g.today, "วันนี้"), ตัวเลข: g.today };
+      }
+      const two = (await pacredGet("inbound", { days: 2 })) || {};
+      const g = digestOf(one.inbound, two.inbound);
+      return { วัน: g.day, ช่วง: "เมื่อวาน", สรุป: digestText(g.yesterday, "เมื่อวาน"), ตัวเลข: g.yesterday };
     }
     if (name === "open_page") {
       /* 🔗 ไม่แตะฐานเลย — อ่านจากทะเบียนในเครื่อง (pacred-links.js) */
@@ -337,21 +375,14 @@ function createJarvis(pacredGet) {
     const hi = who ? "สวัสดีครับ " + who : "สวัสดีครับ";
     if (!pacredOn) return { text: hi + " พร้อมช่วยแล้วครับ — เปิดระบบ Pacred เมื่อไหร่ ผมดูข้อมูลงานให้ได้เลย", used: [] };
 
-    let b = null;
-    try { b = briefInbound(await pacredGet("inbound", { days: 1 })); }
+    let d = null;
+    try { d = (await pacredGet("inbound", { days: 1 })) || {}; }
     catch (e) { console.error("[jarvis/greet]", (e && e.message) || e); }
 
-    if (!b || b.error) return { text: hi + " ครับ วันนี้มีอะไรให้ช่วยไหมครับ", used: [] };
+    if (!d || !d.inbound) return { text: hi + " ครับ วันนี้มีอะไรให้ช่วยไหมครับ", used: [] };
 
-    const th = b["โกดังไทย"] || {};
-    const cn = b["โกดังจีน"] || {};
-    const n = (v) => Number(v || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
-    const parts = [];
-    if (Number(th.กล่อง || 0) > 0) parts.push("โกดังไทยเข้า " + n(th.กล่อง) + " กล่อง " + n(th.คิว) + " คิว");
-    if (Number(cn.กล่อง || 0) > 0) parts.push("โกดังจีนเข้า " + n(cn.กล่อง) + " กล่อง");
-
-    const body = parts.length ? " วันนี้" + parts.join(" · ") + " ครับ" : " วันนี้ยังไม่มีของเข้าครับ";
-    return { text: hi + body, used: ["inbound_today"] };
+    const g = digestOf(d.inbound);
+    return { text: hi + " " + digestText(g.today, "วันนี้"), used: ["work_digest"] };
   }
 
   return { ask, greet, modeCommandOf, runTool, TOOLS };

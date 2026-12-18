@@ -19,6 +19,7 @@ const { appById } = require("./app-access");
 /* 🧭 แถบเมนูซ้ายของกลาง — ภูม 2026-12-15: *"เพิ่มเมนู javis มาใน sidebar …
    จะได้ติดตั้งแค่แอปเดียวก็พอ"* ⇒ หน้านี้อยู่ในแอปเดียวกับวางแผนจัดส่ง/โกดัง/ศูนย์จัดการ */
 const { injectRail } = require("./app-rail");
+const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
 
 const APP_ID = "jarvis";
 
@@ -93,7 +94,11 @@ function tooFast(who) {
  * @param jarvis      ผลของ createJarvis(pacredGet)
  * @param session     ด่านกลาง (createAppSession)
  */
-function mountJarvis(app, jarvis, session) {
+/**
+ * @param {object} staffReg ทะเบียนพนักงาน — ไว้เก็บการตั้งค่า JARVIS รายคน
+ *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
+ */
+function mountJarvis(app, jarvis, session, staffReg) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -152,6 +157,108 @@ function mountJarvis(app, jarvis, session) {
     } catch (e) {
       console.error("[jarvis/voice]", (e && e.message) || e);
       res.status(502).json({ error: "ขอเสียงไม่สำเร็จ" });
+    }
+  });
+
+  /* ── ⚙️ ตั้งค่า JARVIS (ภูม 2026-12-17) ──
+     *"อยากให้มีปุ่มตั้งค่า javis … จะได้ไม่ต้องมาตั้งบ่อยๆ"*
+     🔑 เก็บต่อคน ⇒ ย้ายมือถือแล้วค่าตามไปด้วย (ไม่ใช่ localStorage) */
+  app.get("/jarvis/api/prefs", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    try {
+      const prefs = staffReg ? await staffReg.jarvisPrefs(staff.line_user_id) : null;
+      const subs = staffReg ? await staffReg.pushSubs(staff.line_user_id) : [];
+      res.json({
+        prefs: prefs || {},
+        /* ยังไม่ตั้งกุญแจที่เซิร์ฟเวอร์ = ไม่ต้องโชว์สวิตช์แจ้งเตือนให้คนกดแล้วงง */
+        pushReady: pushReady(),
+        pushKey: pushReady() ? publicKey() : null,
+        devices: Array.isArray(subs) ? subs.length : 0,
+        canSave: !!(staffReg && staff.line_user_id),
+      });
+    } catch (e) {
+      console.error("[jarvis/prefs]", (e && e.message) || e);
+      res.status(500).json({ error: "อ่านการตั้งค่าไม่ได้" });
+    }
+  });
+
+  app.post("/jarvis/api/prefs", express.json({ limit: "4kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
+    if (!staff.line_user_id) {
+      return res.status(400).json({
+        error: "ตั้งค่าได้เฉพาะตอนเปิดจากลิงก์ส่วนตัวของคุณ (ขอลิงก์ที่บอทไลน์)",
+      });
+    }
+    try {
+      const prefs = await staffReg.setJarvisPrefs(staff.line_user_id, req.body || {});
+      res.json({ ok: true, prefs });
+    } catch (e) {
+      console.error("[jarvis/prefs:save]", (e && e.message) || e);
+      res.status(500).json({ error: (e && e.message) || "บันทึกไม่ได้" });
+    }
+  });
+
+  /* ── 📱 แจ้งเตือนบนมือถือแบบแอป ──
+     *"แจ้งเตือนมือถือ แบบ android ก็ทำให้แจ้งเตือนแบบแอพจริงไปเลย"*
+     🔑 สมัครจากเครื่องไหน เครื่องนั้นได้รับ · คนเดียวมีได้หลายเครื่อง */
+  app.post("/jarvis/api/push/subscribe", express.json({ limit: "8kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
+    if (!pushReady()) return res.status(503).json({ error: "เซิร์ฟเวอร์ยังไม่ได้ตั้งกุญแจแจ้งเตือน" });
+    try {
+      const n = await staffReg.addPushSub(
+        staff.line_user_id,
+        (req.body && req.body.sub) || req.body,
+        req.get("user-agent"),
+      );
+      /* เปิดสวิตช์ให้เลยตอนสมัครสำเร็จ — คนกดอนุญาตแล้วย่อมอยากได้ */
+      await staffReg.setJarvisPrefs(staff.line_user_id, { push: true });
+      res.json({ ok: true, devices: n });
+    } catch (e) {
+      console.error("[jarvis/push:sub]", (e && e.message) || e);
+      res.status(500).json({ error: (e && e.message) || "สมัครไม่สำเร็จ" });
+    }
+  });
+
+  app.post("/jarvis/api/push/unsubscribe", express.json({ limit: "8kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
+    try {
+      const ep = (req.body && req.body.endpoint) || "";
+      const n = await staffReg.removePushSub(staff.line_user_id, ep);
+      await staffReg.setJarvisPrefs(staff.line_user_id, { push: false });
+      res.json({ ok: true, devices: Math.max(0, n) });
+    } catch (e) {
+      console.error("[jarvis/push:unsub]", (e && e.message) || e);
+      res.status(500).json({ error: "ปิดไม่สำเร็จ" });
+    }
+  });
+
+  /* 🧪 ลองส่งให้ตัวเอง — กดจากแผงตั้งค่า เพื่อพิสูจน์ว่าเด้งจริงบนเครื่องนั้น */
+  app.post("/jarvis/api/push/test", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!staffReg) return res.status(503).json({ error: "ยังส่งไม่ได้" });
+    try {
+      const subs = await staffReg.pushSubs(staff.line_user_id);
+      if (!subs.length) return res.json({ ok: false, error: "ยังไม่ได้เปิดแจ้งเตือนบนเครื่องไหนเลย" });
+      const r = await sendToSubs(subs, {
+        title: "JARVIS",
+        body: "ลองแจ้งเตือน — ถ้าเห็นข้อความนี้แปลว่าใช้ได้แล้วครับ",
+        url: "/jarvis",
+        tag: "jarvis-test",
+      });
+      /* 🧹 endpoint ตายแล้วลบทิ้งทันที ไม่งั้นสะสมขยะและยิงช้าลงเรื่อยๆ */
+      if (r.dead.length) await staffReg.removePushSub(staff.line_user_id, r.dead);
+      res.json({ ok: r.sent > 0, sent: r.sent, dead: r.dead.length, failed: r.failed });
+    } catch (e) {
+      console.error("[jarvis/push:test]", (e && e.message) || e);
+      res.status(500).json({ error: "ส่งไม่สำเร็จ" });
     }
   });
 

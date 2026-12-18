@@ -212,6 +212,9 @@ function explainDbError(err) {
  * @param {object} supabase  client ของบอท (ตัวเดียวกับที่ index.js สร้าง)
  * @param {(q: string, params?: object) => Promise<any>} pacredGet  ตัวถามเว็บ Pacred
  */
+const { normalizePrefs, applyPrefs, prefsChanged } = require("./jarvis-prefs");
+const { addSub, removeSubs } = require("./jarvis-push");
+
 function createStaffRegistry(supabase, pacredGet) {
   // ── ผูกไลน์ ────────────────────────────────────────────────────────
   /** ไลน์ไอดีนี้คือใคร · null = ยังไม่ผูก */
@@ -397,6 +400,75 @@ function createStaffRegistry(supabase, pacredGet) {
     return clean;
   }
 
+  // ── 🪐 ตั้งค่า JARVIS รายคน (ภูม 2026-12-17) ────────────────────────
+  //
+  // ภูม: *"อยากให้มีปุ่มตั้งค่า javis ด้วยได้มั้ย … จะได้ไม่ต้องมาตั้งบ่อยๆ"*
+  // 🔑 เก็บต่อคน ไม่ใช่ต่อเครื่อง ⇒ ย้ายมือถือแล้วค่าตามไปด้วย
+
+  /** ตั้งค่าของคนนี้ — ไม่เคยตั้ง/อ่านไม่ได้ = ค่าตั้งต้น (ไม่โยน error ใส่หน้าเว็บ) */
+  async function jarvisPrefs(lineUserId) {
+    if (!lineUserId) return normalizePrefs(null);
+    const { data, error } = await supabase
+      .from("bot_staff").select("jarvis_prefs").eq("line_user_id", lineUserId).maybeSingle();
+    if (error) {
+      console.error("[staff/jarvisPrefs]", explainDbError(error));
+      return normalizePrefs(null);
+    }
+    return normalizePrefs(data && data.jarvis_prefs);
+  }
+
+  /** บันทึกเฉพาะคีย์ที่กดเปลี่ยน · ไม่เปลี่ยนจริงก็ไม่เขียนฐาน */
+  async function setJarvisPrefs(lineUserId, patch) {
+    if (!lineUserId) throw new Error("ไม่รู้ว่าเป็นใคร");
+    const before = await jarvisPrefs(lineUserId);
+    const after = applyPrefs(before, patch);
+    if (!prefsChanged(before, after)) return after;
+    const { error } = await supabase
+      .from("bot_staff").update({ jarvis_prefs: after }).eq("line_user_id", lineUserId);
+    if (error) throw new Error(explainDbError(error));
+    return after;
+  }
+
+  /** เครื่องที่รับแจ้งเตือนได้ของคนนี้ */
+  async function pushSubs(lineUserId) {
+    if (!lineUserId) return [];
+    const { data, error } = await supabase
+      .from("bot_staff").select("push_subs").eq("line_user_id", lineUserId).maybeSingle();
+    if (error) {
+      console.error("[staff/pushSubs]", explainDbError(error));
+      return [];
+    }
+    return Array.isArray(data && data.push_subs) ? data.push_subs : [];
+  }
+
+  /** สมัครรับแจ้งเตือนจากเครื่องนี้ (endpoint เดิมทับของเก่า) */
+  async function addPushSub(lineUserId, sub, ua) {
+    if (!lineUserId) throw new Error("ไม่รู้ว่าเป็นใคร");
+    const next = addSub(await pushSubs(lineUserId), sub, ua);
+    const { error } = await supabase
+      .from("bot_staff").update({ push_subs: next }).eq("line_user_id", lineUserId);
+    if (error) throw new Error(explainDbError(error));
+    return next.length;
+  }
+
+  /**
+   * ถอนเครื่องออก — ใช้ทั้งตอนคนกดปิดเอง และตอนตัวส่งเจอ endpoint ตาย
+   * 🪤 ตัวส่งเรียกตัวนี้เบื้องหลัง ⇒ ล้มแล้ว **ห้ามโยนต่อ** (แจ้งเตือนส่งไปแล้ว)
+   */
+  async function removePushSub(lineUserId, endpoints) {
+    if (!lineUserId) return 0;
+    try {
+      const next = removeSubs(await pushSubs(lineUserId), endpoints);
+      const { error } = await supabase
+        .from("bot_staff").update({ push_subs: next }).eq("line_user_id", lineUserId);
+      if (error) throw new Error(explainDbError(error));
+      return next.length;
+    } catch (e) {
+      console.error("[staff/removePushSub]", (e && e.message) || e);
+      return -1;
+    }
+  }
+
   // ── 🔗 ลิงก์ส่วนตัว + สิทธิ์เข้าแอป (ภูม 2026-12-14) ────────────────
   /**
    * โทเคนของคนนี้ — ไม่มีก็ออกให้เลย (คนที่ผูกไลน์ไว้ก่อนรอบนี้ยังไม่มี)
@@ -542,6 +614,7 @@ function createStaffRegistry(supabase, pacredGet) {
     whoIs, gate, issueInvite, redeemInvite, INVITE_RE,
     syncFromPacred, recipientsFor, listLinked, setNotify, unlink,
     staffFromPacred, pendingInvites, explainDbError,
+    jarvisPrefs, setJarvisPrefs, pushSubs, addPushSub, removePushSub,
   };
 }
 

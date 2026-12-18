@@ -52,8 +52,19 @@ const VOICE_RATE = process.env.JARVIS_VOICE_RATE || "-5%";       /* ช้าล
 const voiceCache = new Map();
 const VOICE_CACHE_MAX = 120;
 
+/* 🚦 คิวขอเสียง — ยิงพร้อมกันหลายอันคือทางตรงสู่การโดนกัน
+      (เปิดหลายแท็บ หรือพูดจบแล้วถามต่อทันที) ⇒ ต่อคิวให้ทีละอัน */
+let voiceQueue = Promise.resolve();
+
 /** แปลงข้อความไทยเป็นเสียงพูด (MP3) — มีที่เก็บ + ลองใหม่ตอนโดนกัน */
-async function sayThai(text) {
+function sayThai(text) {
+  const job = voiceQueue.then(() => sayThaiOnce(text), () => sayThaiOnce(text));
+  /* คิวต้องเดินต่อแม้อันก่อนล้ม — ไม่งั้นพังครั้งเดียวแล้วเงียบตลอดกาล */
+  voiceQueue = job.catch(() => {});
+  return job;
+}
+
+async function sayThaiOnce(text) {
   const key = VOICE_NAME + "|" + VOICE_PITCH + "|" + VOICE_RATE + "|" + text;
   const hit = voiceCache.get(key);
   if (hit) return hit;
@@ -61,8 +72,14 @@ async function sayThai(text) {
   /* โหลดตอนใช้จริง — เครื่องที่ยังไม่ได้ติดตั้งจะได้ไม่ล้มทั้งแอปตอนเปิดเซิร์ฟเวอร์ */
   const { EdgeTTS } = require("@andresaya/edge-tts");
 
+  /* 🪤 ภูม 2026-12-18: *"ถามว่าสรุปงานเมื่อวาน เสียงกลายเป็นเสียงแหลมๆ"*
+        ต้นเหตุ: Microsoft ตอบ 429 เมื่อขอถี่ ⇒ เสียงคนจริงไม่มา ⇒ ตกไปใช้เสียงเครื่อง
+        วัดจริง: ขอ 4 ครั้งใน 6 วินาที ครั้งที่ 4 โดนกันทันที
+        เดิมรอแค่ 0.7 + 1.4 วิ แล้วยอมแพ้ — สั้นเกินกว่าที่เขาจะปล่อย
+     ✅ รอนานขึ้นและลองหลายรอบ ยอมช้า 2-3 วิ ดีกว่าได้เสียงคนละตัว */
   let last = null;
-  for (let round = 0; round < 3; round++) {
+  const waits = [1200, 2600, 5200];
+  for (let round = 0; round <= waits.length; round++) {
     try {
       const tts = new EdgeTTS();
       await tts.synthesize(text, VOICE_NAME, { rate: VOICE_RATE, pitch: VOICE_PITCH, volume: "0%" });
@@ -74,9 +91,9 @@ async function sayThai(text) {
       return buf;
     } catch (e) {
       last = e;
-      const busy = /429|too many|rate/i.test(String((e && e.message) || ""));
-      if (!busy || round === 2) break;
-      await new Promise((r) => setTimeout(r, 700 * (round + 1)));   /* รอแล้วลองใหม่ */
+      const busy = /429|too many|rate|timeout|ECONNRESET|socket/i.test(String((e && e.message) || ""));
+      if (!busy || round === waits.length) break;
+      await new Promise((r) => setTimeout(r, waits[round]));
     }
   }
   throw last || new Error("ขอเสียงไม่สำเร็จ");

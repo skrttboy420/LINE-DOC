@@ -389,8 +389,13 @@ if(window.speechSynthesis){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoi
    ✅ สลับเป็น: ใช้เสียง Niwat (ชายไทยของ Microsoft Edge) จากเซิร์ฟเวอร์เป็นหลัก
       เสียงเครื่องเหลือเป็นตัวสำรองตอนเน็ตมีปัญหาเท่านั้น */
 var audio=null;
+/* 🔇 เสียงสำรองของเครื่อง — ใช้เฉพาะตอนมีเสียงไทยจริงเท่านั้น
+   🪤 ภูม 2026-12-18: *"เสียงมันกลายเป็นเสียงแหลมๆเลย"*
+      เครื่องที่ไม่มีเสียงไทย เบราว์เซอร์จะเอาเสียงอังกฤษมาอ่านไทย = แหลมและฟังไม่รู้เรื่อง
+      เงียบไปเลยดีกว่า — ข้อความยังอยู่บนจอให้อ่านอยู่แล้ว */
 function speakOnDevice(t){
   if(!window.speechSynthesis) return;
+  if(!HAS_TH) return;
   try{
     var u=new SpeechSynthesisUtterance(t);
     u.lang="th-TH"; if(HAS_TH && VOICE) u.voice=VOICE;

@@ -123,6 +123,21 @@
     border-radius:99px;padding:12px 17px;color:var(--ink);font-family:inherit;font-size:14px;outline:none}
   .ask::placeholder{color:#6b5c4a}
   .ask:focus{border-color:rgba(240,168,74,.45)}
+  /* 🖼 รูปที่เราส่งไป — โชว์ในฟองของเราเลย จะได้รู้ว่าส่งรูปไหนไป */
+  .msg .shot{display:block;max-width:220px;max-height:220px;width:auto;border-radius:10px;
+    margin:0 0 6px;object-fit:cover}
+  .msg .cap{font-size:12px;opacity:.72;margin-bottom:2px}
+  /* 📎 ไฟล์ที่รอส่ง — วางเหนือช่องพิมพ์ ให้เห็นชัดว่ากำลังถือไฟล์อยู่ */
+  .hold{display:flex;gap:8px;align-items:center;margin:0 14px 6px;padding:7px 10px;
+    background:rgba(240,168,74,.09);border:1px solid rgba(240,168,74,.26);border-radius:12px}
+  .hold img{width:38px;height:38px;object-fit:cover;border-radius:8px;flex:0 0 auto}
+  .hold .ic{width:38px;height:38px;display:grid;place-items:center;flex:0 0 auto;
+    background:rgba(240,168,74,.12);border-radius:8px;font-size:18px}
+  .hold .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:13px;color:#e8d5bb}
+  .hold .sz{font-size:11px;color:#9a8468;flex:0 0 auto}
+  .hold .x{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(240,168,74,.14);color:#c99a5c;font-size:15px;line-height:1;padding:0}
   /* 📎 ปุ่มแนบไฟล์ — เล็กกว่าไมค์ เพราะใช้น้อยกว่า แต่ยังแตะง่าย (40px) */
   .clip{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(240,168,74,.22);
     background:rgba(240,168,74,.06);color:#c99a5c;display:grid;place-items:center;cursor:pointer;padding:0}
@@ -216,6 +231,10 @@
 
 <div class="chips" id="chips"></div>
 
+<!-- 📎 ไฟล์ที่แนบไว้ รอส่งพร้อมข้อความ — ภูม 2026-12-18
+     *"เวลาแนบไฟล์ภาพไป ให้ไฟล์มาอยู่ที่แชทก่อนได้ไหม เผื่อจะพิมพ์ไปด้วย"* -->
+<div class="hold" id="hold" hidden></div>
+
 <div class="bot">
   <!-- 📎 แนบรูป/ไฟล์ — ภูม 2026-12-18 *"ส่งรูป หรือ ส่งไฟล์ ให้อ่านและตอบกลับ"* -->
   <button class="clip" id="clip" type="button" aria-label="แนบไฟล์" title="แนบรูปหรือไฟล์">
@@ -258,10 +277,17 @@
       p.tail.push({x:Math.sin(p.ph)*Math.cos(p.th),y:Math.cos(p.ph),z:Math.sin(p.ph)*Math.sin(p.th)}); } }
 
   var rot=0, idle=0;
+  /* 🔊 กำลังพูดอยู่แค่ไหน (0-1) — ภูม 2026-12-18
+     *"เวลา axis ตอบ อยากให้มีไดนามิกที่ลูกแก้ว แบบพอดูด้วยตาแล้วรู้เลยว่ากำลังพูดอยู่"*
+     ค่านี้มาจากเสียงจริงที่กำลังเล่น ⇒ ลูกแก้วเต้นตามคำพูด ไม่ใช่เต้นมั่ว */
+  var voice=0, voiceGoal=0;
+
   function draw(){
     cx.clearRect(0,0,W,H);
-    var R=Math.min(W,H)*.34, CX=W/2, CY=H*.42;
-    rot+=.0019+idle*.004;
+    /* ไล่เข้าหาค่าจริงแบบนุ่มๆ ไม่งั้นกระตุกเป็นจังหวะเฟรม */
+    voice += (voiceGoal - voice) * (voiceGoal > voice ? .35 : .12);
+    var R=Math.min(W,H)*.34*(1+voice*.075), CX=W/2, CY=H*.42;
+    rot+=.0019+idle*.004+voice*.006;
     var cr=Math.cos(rot), sr=Math.sin(rot);
     function proj(q){ var x=q.x*cr-q.z*sr, z=q.x*sr+q.z*cr;
       return {X:CX+x*R, Y:CY+q.y*R, z:z}; }
@@ -272,7 +298,7 @@
         var v={x:Math.cos(th)*g.r,y:Math.sin(th)*Math.cos(g.ax)*g.r,z:Math.sin(th)*Math.sin(g.ax)*g.r};
         var yy=v.y*Math.cos(g.tl)-v.z*Math.sin(g.tl), zz=v.y*Math.sin(g.tl)+v.z*Math.cos(g.tl);
         var q=proj({x:v.x,y:yy,z:zz}); a?cx.lineTo(q.X,q.Y):cx.moveTo(q.X,q.Y); }
-      cx.strokeStyle="rgba(240,168,74,.1)"; cx.lineWidth=.7; cx.stroke(); }
+      cx.strokeStyle="rgba(240,168,74,"+(.1+voice*.26).toFixed(3)+")"; cx.lineWidth=.7+voice*.8; cx.stroke(); }
 
     for(var i2=0;i2<N;i2++){ var p=P[i2];
       stepPath(p);
@@ -282,13 +308,18 @@
       for(var t2=0;t2<p.tail.length;t2++){ var q=proj(p.tail[t2]);
         t2?cx.lineTo(q.X,q.Y):cx.moveTo(q.X,q.Y); }
       var front=proj(p.tail[p.tail.length-1]).z;
-      var al=p.a*(front>0?.5:.22)*(idle?1.5:1);
+      var al=p.a*(front>0?.5:.22)*(idle?1.5:1)*(1+voice*1.1);
       cx.strokeStyle="rgba(255,"+(170+((front>0?40:0)|0))+","+(110+((front>0?60:0)|0))+","+al.toFixed(3)+")";
       cx.lineWidth=p.w*(front>0?1:.65); cx.stroke(); }
     requestAnimationFrame(draw);
   }
   draw();
   window.__orbBusy=function(on){ idle=on?1:0; };
+  /** 0 = เงียบ · 1 = ดังสุด — เรียกถี่ๆ ได้ ตัววาดไล่ตามให้เอง */
+  window.__orbVoice=function(level){
+    var v=Number(level);
+    voiceGoal = v>0 ? (v>1?1:v) : 0;
+  };
 })();
 
 /* ══ แชท ══ */
@@ -364,20 +395,79 @@ function speakOnDevice(t){
     var u=new SpeechSynthesisUtterance(t);
     u.lang="th-TH"; if(HAS_TH && VOICE) u.voice=VOICE;
     u.rate=0.95; u.pitch=0.55; u.volume=1;
+    u.onstart=function(){ bounceVoice(null); };
+    u.onend=function(){ try{window.__orbVoice&&window.__orbVoice(0);}catch(e){} };
     speechSynthesis.speak(u);
   }catch(e){}
 }
+/* 🗣 เตรียมข้อความก่อนพูด
+   ตัวจริงอยู่ฝั่งเซิร์ฟเวอร์ (axis-speech.js) — ที่นี่ทำแค่พอให้เสียงสำรองของเครื่องไม่อ่านเพี้ยน
+   เพราะเสียงเครื่องไม่ได้ผ่านเซิร์ฟเวอร์ จึงไม่ได้ถูกแปลงคำอ่านมาก่อน */
+function sayShort(text){
+  var t=String(text==null?"":text);
+  t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,"$1");
+  t=t.replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi,"ลิงก์ด้านล่าง");
+  t=t.replace(/[*_#`>|•·]/g," ");
+  return t.replace(/\s+/g," ").trim().slice(0,600);
+}
+
+/* 🔊 ให้ลูกแก้วเต้นตามเสียงที่กำลังพูดจริง — ภูม 2026-12-18
+   🪤 ถ้าตัววิเคราะห์เสียงมีปัญหา ห้ามทำให้เสียงเงียบไปด้วย
+      ⇒ หุ้ม try ไว้ทุกชั้น · ล้มเมื่อไหร่ก็แค่ไม่มีไดนามิก เสียงยังดังปกติ */
+var actx=null;
+function watchVoice(el){
+  if(!window.__orbVoice) return;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return bounceVoice(el);
+    if(!actx) actx=new AC();
+    if(actx.state==="suspended") actx.resume().catch(function(){});
+    var src=actx.createMediaElementSource(el);
+    var an=actx.createAnalyser(); an.fftSize=256; an.smoothingTimeConstant=.72;
+    src.connect(an); an.connect(actx.destination);   /* ต้องต่อถึงลำโพง ไม่งั้นเงียบ */
+    var buf=new Uint8Array(an.frequencyBinCount);
+    (function tick(){
+      if(el.paused||el.ended){ window.__orbVoice(0); return; }
+      an.getByteFrequencyData(buf);
+      var sum=0; for(var i=0;i<buf.length;i++) sum+=buf[i];
+      /* เสียงพูดอยู่ย่านกลาง ค่าดิบราว 0-120 ⇒ ขยายให้เต็มช่วง 0-1 */
+      window.__orbVoice(Math.min(1,(sum/buf.length)/58));
+      requestAnimationFrame(tick);
+    })();
+  }catch(e){ bounceVoice(el); }
+}
+
+/** เต้นแบบจำลอง — ใช้ตอนวัดเสียงจริงไม่ได้ (เสียงของเครื่อง · เบราว์เซอร์ไม่ยอม) */
+function bounceVoice(el){
+  if(!window.__orbVoice) return;
+  var t0=Date.now();
+  (function tick(){
+    var done = el ? (el.paused||el.ended)
+      : !(window.speechSynthesis && speechSynthesis.speaking);
+    if(done){ window.__orbVoice(0); return; }
+    var t=(Date.now()-t0)/1000;
+    /* ซ้อนคลื่นหลายจังหวะ ให้ดูเป็นคำพูด ไม่ใช่เต้นเป็นเครื่องจักร */
+    var v=.42+.3*Math.sin(t*9.1)+.18*Math.sin(t*14.7+1.3)+.1*Math.sin(t*23.3);
+    window.__orbVoice(Math.max(0,Math.min(1,v)));
+    requestAnimationFrame(tick);
+  })();
+}
+
 function speak(text){
-  var t=String(text||"").replace(/[*_#`•]/g,"").trim().slice(0,600);
+  var t=sayShort(text);
   if(!t) return;
   try{ if(audio){audio.pause();audio=null;} }catch(e){}
   try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+  try{ window.__orbVoice&&window.__orbVoice(0); }catch(e){}
 
   /* ① เสียงคนจริงจากเซิร์ฟเวอร์ (Niwat) — เสียงหลัก */
   try{
     var a=new Audio("/jarvis/api/voice?t="+encodeURIComponent(t));
     audio=a;
+    a.crossOrigin="anonymous";   /* ไม่ตั้ง = ตัววิเคราะห์อ่านไม่ได้ เสียงจะเงียบสนิท */
     a.onerror=function(){ if(audio===a){ audio=null; speakOnDevice(t); } };
+    a.onplay=function(){ watchVoice(a); };
+    a.onended=function(){ try{window.__orbVoice&&window.__orbVoice(0);}catch(e){} };
     a.play().catch(function(){ if(audio===a){ audio=null; speakOnDevice(t); } });
     return;
   }catch(e){}
@@ -421,7 +511,18 @@ buildChips();
 /* ── ถาม ── */
 function send(text){
   var q=String(text||ask.value||"").trim();
-  if(!q||busy) return;
+  if(busy) return;
+
+  /* 📎 ถือไฟล์อยู่ = ส่งไปพร้อมกันทีเดียว (ภูม 2026-12-18)
+     ไม่ต้องมีข้อความก็ส่งได้ — กดคลิปแล้วกดส่งเลยก็ถือว่า "ดูให้หน่อย" */
+  if(held){
+    var f=held; held=null; paintHold();
+    ask.value="";
+    sendMedia(f,q);
+    return;
+  }
+
+  if(!q) return;
   ask.value="";
   bubble("me",q);
 
@@ -545,17 +646,52 @@ function keyToBytes(b64){
   return out;
 }
 
+/* 🔧 หาตัวช่วยเบื้องหลัง (service worker) แบบที่ไม่มีวันค้าง
+   🪤 ภูม 2026-12-18 *"กดเปิดแจ้งเตือน แล้วขึ้นกำลังขออนุญาตินานมาก น่าจะค้าง"*
+      navigator.serviceWorker.ready จะรอ "ตัวที่คุมหน้านี้อยู่" — ถ้าไม่มี มันรอตลอดกาล
+      ไม่ reject ไม่ timeout ไม่มีอะไรเลย เงียบสนิท
+      หน้านี้อยู่ที่ /jarvis แต่ขอบเขตตัวช่วยคือ /jarvis/ ⇒ ไม่ครอบหน้านี้ ⇒ ค้างแน่นอน
+   ✅ ทางที่ใช้ได้: ลงทะเบียนเอาเองแล้วใช้ registration นั้นตรงๆ
+      pushManager ใช้งานได้จาก registration ไม่ต้องรอให้มันคุมหน้าเรา */
+function swReg(){
+  if(!("serviceWorker" in navigator)) return Promise.reject(new Error("เบราว์เซอร์นี้ไม่รองรับแจ้งเตือน"));
+  if(!window.isSecureContext) return Promise.reject(new Error("ต้องเปิดผ่าน https ถึงจะเปิดแจ้งเตือนได้"));
+  var go = navigator.serviceWorker.getRegistration("/jarvis/")
+    .then(function(reg){
+      if(reg) return reg;
+      return navigator.serviceWorker.register("/jarvis/app-sw.js",{scope:"/jarvis/"});
+    })
+    .then(function(reg){
+      if(reg.active) return reg;
+      /* เพิ่งลงทะเบียน — รอให้มันพร้อมก่อน ไม่งั้นสมัครไม่ได้ */
+      return new Promise(function(done){
+        var w = reg.installing || reg.waiting;
+        if(!w) return done(reg);
+        w.addEventListener("statechange",function(){ if(w.state==="activated") done(reg); });
+      });
+    });
+  /* กันค้างอีกชั้น — ถึงจะคิดว่าครอบทุกทางแล้วก็ตาม */
+  return Promise.race([go, new Promise(function(_,bad){
+    setTimeout(function(){ bad(new Error("ตัวช่วยเบื้องหลังไม่ตอบ ลองปิดแอปแล้วเปิดใหม่ครับ")); }, 15000);
+  })]);
+}
+
 /* 📱 เปิดแจ้งเตือนบนเครื่องนี้ — ขอสิทธิ์ → สมัครกับเบราว์เซอร์ → ฝากที่อยู่ไว้ที่เรา */
 function turnPushOn(){
   if(!pushOk||!pushKey){ sheetNote.textContent="เซิร์ฟเวอร์ยังไม่ได้ตั้งกุญแจแจ้งเตือนครับ"; return; }
+  if(typeof Notification==="undefined"){ sheetNote.textContent="เบราว์เซอร์นี้ไม่รองรับแจ้งเตือนครับ"; return; }
+  if(Notification.permission==="denied"){
+    sheetNote.textContent="เครื่องนี้ปิดแจ้งเตือนของเว็บไว้ — เปิดที่ตั้งค่าเบราว์เซอร์ก่อนครับ"; return;
+  }
   sheetNote.textContent="กำลังขออนุญาต…";
   Notification.requestPermission().then(function(perm){
     if(perm!=="granted"){ paintPrefs(); sheetNote.textContent="ยังไม่ได้อนุญาตครับ"; return; }
-    return navigator.serviceWorker.ready.then(function(reg){
+    sheetNote.textContent="กำลังเตรียมเครื่อง…";
+    return swReg().then(function(reg){
       return reg.pushManager.getSubscription().then(function(old){
         return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyToBytes(pushKey)});
       });
-    }).then(function(sub){
+    }).then(function(sub){ sheetNote.textContent="กำลังบันทึก…"; return sub; }).then(function(sub){
       return fetch("/jarvis/api/push/subscribe",{method:"POST",credentials:"same-origin",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({sub:sub.toJSON?sub.toJSON():sub})})
         .then(function(r){return r.ok?r.json():null});
@@ -569,7 +705,7 @@ function turnPushOn(){
 
 function turnPushOff(){
   sheetNote.textContent="กำลังปิด…";
-  navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription()})
+  swReg().then(function(reg){return reg.pushManager.getSubscription()})
     .then(function(sub){
       var ep=sub?sub.endpoint:"";
       /* ถอนที่เครื่องด้วย ไม่งั้นเบราว์เซอร์ยังจำว่าสมัครไว้ แล้วเปิดใหม่ได้ที่อยู่เดิม */
@@ -628,7 +764,28 @@ function sendMedia(file, askText) {
   if (clipBtn) clipBtn.classList.add("busy");
 
   var isAudio = /^audio\//.test(file.type) || /^video\/webm/.test(file.type);
-  bubble("me", isAudio ? "🎙 เสียงที่อัดไว้" : "📎 " + (file.name || "ไฟล์"));
+
+  /* ฟองของเรา — เห็นทั้งไฟล์และสิ่งที่พิมพ์ถามไปพร้อมกัน
+     🪤 รูปต้องสร้าง element เอง ห้ามต่อสตริงเป็น HTML (ชื่อไฟล์เป็นข้อความของคนอื่น) */
+  var meBox = bubble("me", "");
+  if (/^image\//.test(file.type) && meBox) {
+    var im = document.createElement("img");
+    im.src = URL.createObjectURL(file);
+    im.className = "shot";
+    im.onload = function () { URL.revokeObjectURL(im.src); feed.scrollTop = feed.scrollHeight; };
+    meBox.appendChild(im);
+  }
+  if (meBox) {
+    var cap = document.createElement("div");
+    cap.className = "cap";
+    cap.textContent = (isAudio ? "🎙 เสียงที่อัดไว้" : "📎 " + (file.name || "ไฟล์"));
+    meBox.appendChild(cap);
+    if (askText) {
+      var qt = document.createElement("div");
+      qt.textContent = askText;
+      meBox.appendChild(qt);
+    }
+  }
   typing(true);
 
   /* ไทยในหัวคำขอต้องเข้ารหัสก่อน ไม่งั้นพัง (หัวคำขอรับได้แค่ตัวอักษรละติน) */
@@ -676,16 +833,67 @@ function sendMedia(file, askText) {
   });
 }
 
+/* 📎 ไฟล์ที่ถืออยู่ รอส่งพร้อมข้อความ — ภูม 2026-12-18
+   *"บางที ส่งรูปไป ไม่ได้จะถามเกี่ยวกับเรื่องที่มันวิเคราะห์ออกมาเลย มันจะเปลืองโทเคนเอาป่าว"*
+   ถูกครับ — ส่งทันทีแล้วค่อยถาม = อ่านไฟล์ 2 รอบ
+   ถือไว้ก่อนแล้วส่งทีเดียว = อ่านรอบเดียว ตอบตรงเรื่องที่อยากรู้ */
+var held = null;
+var holdBox = document.getElementById("hold");
+
+function sizeText(n) {
+  return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+}
+
+/** วาดไฟล์ที่ถืออยู่ — รูปขึ้นรูปย่อ อย่างอื่นขึ้นไอคอน */
+function paintHold() {
+  if (!holdBox) return;
+  holdBox.textContent = "";
+  if (!held) {
+    holdBox.hidden = true;
+    ask.placeholder = "พิมพ์ถาม หรือกดไมค์พูด…";
+    return;
+  }
+  holdBox.hidden = false;
+  ask.placeholder = "พิมพ์สิ่งที่อยากรู้จากไฟล์นี้ แล้วกดส่ง…";
+
+  var thumb;
+  if (/^image\//.test(held.type)) {
+    thumb = document.createElement("img");
+    thumb.src = URL.createObjectURL(held);
+    thumb.onload = function () { URL.revokeObjectURL(thumb.src); };
+  } else {
+    thumb = document.createElement("div");
+    thumb.className = "ic";
+    thumb.textContent = /^audio\/|^video\//.test(held.type) ? "🎙" : "📄";
+  }
+  holdBox.appendChild(thumb);
+
+  var nm = document.createElement("div");
+  nm.className = "nm";
+  nm.textContent = held.name || "ไฟล์";
+  holdBox.appendChild(nm);
+
+  var sz = document.createElement("div");
+  sz.className = "sz";
+  sz.textContent = sizeText(held.size || 0);
+  holdBox.appendChild(sz);
+
+  var x = document.createElement("button");
+  x.className = "x"; x.type = "button"; x.textContent = "✕";
+  x.setAttribute("aria-label", "เอาไฟล์ออก");
+  x.onclick = function () { held = null; paintHold(); ask.focus(); };
+  holdBox.appendChild(x);
+}
+
 if (clipBtn && pick) {
   clipBtn.onclick = function () { pick.click(); };
   pick.onchange = function () {
     var f = pick.files && pick.files[0];
     pick.value = "";            /* ล้างทิ้ง ไม่งั้นเลือกไฟล์เดิมซ้ำไม่ติด */
     if (!f) return;
-    /* มีข้อความในช่องพิมพ์อยู่ = ใช้เป็นคำถามประกอบไฟล์ */
-    var q = ask.value.trim();
-    ask.value = "";
-    sendMedia(f, q);
+    held = f;
+    paintHold();
+    ask.focus();               /* พร้อมพิมพ์ต่อทันที ไม่ต้องจิ้มช่องเอง */
   };
 }
 
@@ -741,6 +949,24 @@ function startHoldRecording() {
     if (recorder) stopHoldRecording();
   }, { passive: true });
 });
+
+/* 🗣 เปิดมาจากแจ้งเตือน = อ่านเรื่องที่เตือนให้ฟังเลย (ภูม 2026-12-18)
+   *"เวลามีแจ้งเตือนเด้งมา มีเสียง axis พูดออกมาจากมือถือให้เองเลยได้ไหม"*
+   มือถือเด้งแล้วพูดเองไม่ได้ (ตัวช่วยเบื้องหลังไม่มีลำโพงให้ใช้) — แต่กดเข้ามาแล้วพูดได้ทันที
+   🔒 ข้อความมาจากที่อยู่เว็บ ⇒ ใส่เป็นข้อความล้วนเท่านั้น ห้ามประกอบเป็น HTML */
+(function(){
+  var m=/[?&]say=([^&]+)/.exec(location.search);
+  if(!m) return;
+  var said="";
+  try{ said=decodeURIComponent(m[1]).slice(0,400); }catch(e){ return; }
+  if(!said) return;
+  /* ล้างออกจากที่อยู่เว็บ กดรีเฟรชจะได้ไม่พูดซ้ำ */
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  setTimeout(function(){
+    bubble("ai",said);
+    if(typeof speak==="function" && prefs.voice) speak(said);
+  },700);
+})();
 
 /* ชื่อคนใช้ */
 fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null})

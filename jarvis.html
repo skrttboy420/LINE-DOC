@@ -123,6 +123,20 @@
     border-radius:99px;padding:12px 17px;color:var(--ink);font-family:inherit;font-size:14px;outline:none}
   .ask::placeholder{color:#6b5c4a}
   .ask:focus{border-color:rgba(240,168,74,.45)}
+  /* 🧠 รายการความจำ — อยู่ในแผงตั้งค่า เลื่อนดูได้ ไม่ดันแผงจนล้นจอ */
+  .mini{flex:0 0 auto;border:1px solid rgba(240,168,74,.3);background:rgba(240,168,74,.08);
+    color:#e0b273;border-radius:9px;padding:6px 12px;font-size:12.5px;cursor:pointer}
+  .mems{max-height:230px;overflow:auto;margin:2px 0 8px;display:flex;flex-direction:column;gap:6px}
+  .mem{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;
+    background:rgba(255,255,255,.03);border:1px solid rgba(240,168,74,.12)}
+  .mem .mt{flex:1;min-width:0}
+  .mem b{display:block;font-size:12.5px;color:#e8d5bb;margin-bottom:2px}
+  .mem i{display:block;font-size:11.5px;color:#9a8468;font-style:normal;line-height:1.45}
+  .mem .tagx{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:6px;
+    background:rgba(240,168,74,.16);color:#d8a765;vertical-align:middle}
+  .mem .del{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(220,70,70,.14);color:#e08a8a;font-size:14px;line-height:1;padding:0}
+  .mems .empty{font-size:12.5px;color:#9a8468;padding:10px;text-align:center}
   /* 🖼 รูปที่เราส่งไป — โชว์ในฟองของเราเลย จะได้รู้ว่าส่งรูปไหนไป */
   .msg .shot{display:block;max-width:220px;max-height:220px;width:auto;border-radius:10px;
     margin:0 0 6px;object-fit:cover}
@@ -212,6 +226,14 @@
         <i id="pushNote">เด้งขึ้นหน้าจอแม้ปิดแอปอยู่</i></div>
       <div class="sw" id="sw-push"></div>
     </div>
+
+    <!-- 🧠 ความจำ — ภูม 2026-12-18: เปิดให้จำเองแล้ว ต้องดูและลบได้ด้วย -->
+    <div class="row" id="rowMem">
+      <div class="tx"><b>เรื่องที่ผมจำไว้</b>
+        <i id="memNote">ยังไม่ได้ดู</i></div>
+      <button type="button" class="mini" id="btnMem">เปิดดู</button>
+    </div>
+    <div class="mems" id="mems" hidden></div>
 
     <div class="acts">
       <button type="button" id="btnTest">ลองแจ้งเตือน</button>
@@ -836,6 +858,91 @@ function sendMedia(file, askText) {
     busy = false;
     if (clipBtn) clipBtn.classList.remove("busy");
   });
+}
+
+/* ══ 🧠 เรื่องที่ A.X.I.S. จำไว้ — ดูและลบได้ (ภูม 2026-12-18) ══════════
+   🔴 เปิดให้มันจำเองแล้ว ถ้าฟังผิดแล้วจำผิด ต้องมีทางแก้
+   🔒 วาดด้วย element ทีละชิ้น ห้าม innerHTML — เนื้อความมาจากบทสนทนา */
+var memBtn=document.getElementById("btnMem"),
+    memBox=document.getElementById("mems"),
+    memNote=document.getElementById("memNote"),
+    memOpen=false;
+
+function whenText(iso){
+  if(!iso) return "";
+  var d=new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  var day=String(d.getDate()).padStart(2,"0"), mon=String(d.getMonth()+1).padStart(2,"0");
+  return day+"/"+mon+"/"+String(d.getFullYear()+543).slice(2);
+}
+
+function drawMems(rows){
+  memBox.textContent="";
+  if(!rows.length){
+    var e=document.createElement("div"); e.className="empty";
+    e.textContent="ยังไม่ได้จำอะไรไว้ครับ";
+    memBox.appendChild(e); return;
+  }
+  rows.forEach(function(m){
+    var row=document.createElement("div"); row.className="mem";
+    var tx=document.createElement("div"); tx.className="mt";
+
+    var b=document.createElement("b");
+    b.textContent=m.topic||"(ไม่มีหัวข้อ)";
+    if(m.shared){
+      var tg=document.createElement("span"); tg.className="tagx"; tg.textContent="ทั้งทีม";
+      b.appendChild(tg);
+    }
+    tx.appendChild(b);
+
+    var i=document.createElement("i");
+    var when=whenText(m.at);
+    i.textContent=(m.body||"")+(when?"  ·  "+when:"");
+    tx.appendChild(i);
+    row.appendChild(tx);
+
+    var del=document.createElement("button");
+    del.className="del"; del.type="button"; del.textContent="🗑";
+    del.setAttribute("aria-label","ให้ลืมเรื่องนี้");
+    del.onclick=function(){
+      /* ลบของถาวร — ถามก่อนเสมอ ไม่งั้นนิ้วลั่นแล้วหายเลย */
+      if(!confirm("ให้ผมลืมเรื่องนี้เลยไหมครับ\n\n"+(m.topic||"")+"\n"+(m.body||""))) return;
+      del.disabled=true;
+      fetch("/jarvis/api/memory/forget",{method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id})})
+        .then(function(r){return r.json()})
+        .then(function(j){
+          if(j&&j.ok){ row.remove(); loadMems(true); }
+          else { del.disabled=false; sheetNote.textContent=(j&&j.error)||"ลบไม่สำเร็จครับ"; }
+        })
+        .catch(function(){ del.disabled=false; sheetNote.textContent="ลบไม่สำเร็จครับ"; });
+    };
+    row.appendChild(del);
+    memBox.appendChild(row);
+  });
+}
+
+function loadMems(quiet){
+  if(!quiet) memNote.textContent="กำลังเปิด…";
+  return fetch("/jarvis/api/memory",{credentials:"same-origin"})
+    .then(function(r){return r.json()})
+    .then(function(j){
+      if(j&&j.needLink){ memNote.textContent="เปิดจากลิงก์ส่วนตัวก่อนครับ"; return; }
+      if(j&&j.off){ memNote.textContent=j.note||"ยังต่อความจำไม่ได้"; return; }
+      var rows=(j&&j.rows)||[];
+      memNote.textContent=rows.length?("จำไว้ "+rows.length+" เรื่อง"):"ยังไม่ได้จำอะไร";
+      drawMems(rows);
+    })
+    .catch(function(){ memNote.textContent="อ่านไม่ได้ครับ"; });
+}
+
+if(memBtn){
+  memBtn.onclick=function(){
+    memOpen=!memOpen;
+    memBox.hidden=!memOpen;
+    memBtn.textContent=memOpen?"ซ่อน":"เปิดดู";
+    if(memOpen) loadMems();
+  };
 }
 
 /* 📎 ไฟล์ที่ถืออยู่ รอส่งพร้อมข้อความ — ภูม 2026-12-18

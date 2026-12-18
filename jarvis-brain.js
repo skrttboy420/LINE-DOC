@@ -155,6 +155,21 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "forget",
+      description:
+        "ลืมเรื่องที่เคยจำไว้ (ลืมเรื่อง… ลบที่จำไว้… ไม่ต้องจำแล้ว) — ค้นด้วยคำ แล้วลบเรื่องที่ตรงที่สุด",
+      parameters: {
+        type: "object",
+        properties: {
+          about: { type: "string", description: "เรื่องที่จะให้ลืม" },
+        },
+        required: ["about"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "work_digest",
       description:
         "สรุปของเข้าโกดังทั้งวัน (วันนี้/เมื่อวาน) — ใช้เมื่อขอภาพรวมทั้งวัน ไม่ใช่ถามของชิ้นเดียว",
@@ -463,6 +478,31 @@ function createJarvis(pacredGet, extra) {
       }
       const d = await pacredGet(m.q, args);
       return { เรื่อง: m.label, ...(d && typeof d === "object" ? d : { ผล: d }) };
+    }
+    if (name === "forget") {
+      if (!memory) return { error: "ยังต่อความจำไม่ได้" };
+      if (!staff || !staff.line_user_id) {
+        return { error: "ลืมให้ไม่ได้ เพราะยังไม่รู้ว่าเป็นใคร — ต้องเปิดจากลิงก์ส่วนตัว" };
+      }
+      try {
+        /* ค้นก่อนว่าหมายถึงเรื่องไหน — ลบผิดเรื่องแล้วเอาคืนไม่ได้ */
+        const hits = await memory.recall(staff.line_user_id, String(a.about || ""), 3);
+        if (!hits.length) {
+          return { ลืมแล้ว: false, note: "ไม่เจอเรื่องนี้ในความจำครับ" };
+        }
+        /* เจอหลายเรื่องใกล้เคียง = ไม่เดา ให้คนเลือกเอง */
+        if (hits.length > 1 && hits[1].score >= hits[0].score * 0.8) {
+          return {
+            ลืมแล้ว: false,
+            note: "มีหลายเรื่องใกล้เคียงกัน บอกให้ชัดกว่านี้หน่อยครับ ว่าจะให้ลืมอันไหน",
+            เรื่องที่เจอ: hits.map((h) => h.topic),
+          };
+        }
+        await memory.forget(staff.line_user_id, hits[0].id);
+        return { ลืมแล้ว: true, เรื่อง: hits[0].topic || "" };
+      } catch (e) {
+        return { error: (e && e.message) || "ลืมไม่สำเร็จ" };
+      }
     }
     if (name === "recall") {
       const q = String(a.q || "").trim();

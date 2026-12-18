@@ -2476,7 +2476,8 @@ const axisBrain = createBrain([
   ...String(process.env.AXIS_BRAIN_DIRS || "").split(",").map((x) => x.trim()).filter(Boolean),
 ]);
 const axisMemory = createMemory(supabase);
-mountJarvis(app, createJarvis(pacredGet, { brain: axisBrain, memory: axisMemory }), appSession, staffRegistry);
+mountJarvis(app, createJarvis(pacredGet, { brain: axisBrain, memory: axisMemory }),
+  appSession, staffRegistry, axisMemory);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

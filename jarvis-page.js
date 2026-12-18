@@ -130,7 +130,7 @@ function tooFast(who) {
  * @param {object} staffReg ทะเบียนพนักงาน — ไว้เก็บการตั้งค่า JARVIS รายคน
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg) {
+function mountJarvis(app, jarvis, session, staffReg, memory) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -249,6 +249,47 @@ function mountJarvis(app, jarvis, session, staffReg) {
         return res.status(500).json({ error: (e && e.message) || "อ่านไฟล์ไม่สำเร็จครับ" });
       }
     });
+
+  /* ── 🧠 ความจำ: ดูว่าจำอะไรไว้ และลบได้ (ภูม 2026-12-18) ──
+     🔴 เปิดให้ A.X.I.S. จำเองแล้ว แต่ไม่มีทางดูว่ามันจำอะไร และลบไม่ได้
+        มันฟังผิดแล้วจำผิดเมื่อไหร่ = เอาไปตอบผิดเรื่อยๆ โดยไม่มีใครแก้ได้
+     🔒 เห็นเฉพาะของตัวเอง + ของกลาง — ของคนอื่นมองไม่เห็นเลย */
+  app.get("/jarvis/api/memory", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    const me = personOf(staff);
+    if (!memory) return res.json({ rows: [], off: true, note: "ยังต่อความจำไม่ได้" });
+    if (!me?.line_user_id) return res.json({ rows: [], needLink: true });
+    try {
+      const rows = await memory.mine(me.line_user_id, 300);
+      res.json({
+        rows: rows.map((r) => ({
+          id: r.id,
+          topic: r.topic || "",
+          body: r.body || "",
+          shared: !r.owner,
+          at: r.created_at || null,
+          by: r.created_by || "",
+        })),
+      });
+    } catch (e) {
+      console.error("[jarvis/memory]", (e && e.message) || e);
+      res.status(500).json({ error: "อ่านความจำไม่ได้ครับ" });
+    }
+  });
+
+  app.post("/jarvis/api/memory/forget", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    const me = personOf(staff);
+    if (!memory || !me?.line_user_id) return res.status(400).json({ error: "ลบไม่ได้ครับ" });
+    try {
+      const ok = await memory.forget(me.line_user_id, (req.body || {}).id);
+      res.json({ ok, note: ok ? "ลืมแล้วครับ" : "ไม่เจอเรื่องนี้" });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "ลืมไม่สำเร็จ" });
+    }
+  });
 
   /* ── ⚙️ ตั้งค่า JARVIS (ภูม 2026-12-17) ──
      *"อยากให้มีปุ่มตั้งค่า javis … จะได้ไม่ต้องมาตั้งบ่อยๆ"*

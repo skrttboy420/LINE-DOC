@@ -150,10 +150,35 @@ function createMemory(supabase) {
   }
 
   /** ลืมเรื่องที่สั่ง — ลบได้เฉพาะของตัวเอง (ของกลางต้องลบในฐาน) */
+  /**
+   * ลืมเรื่องหนึ่ง
+   *
+   * 🔒 ลบได้เฉพาะของตัวเอง — ของส่วนตัวดูที่เจ้าของ · ของกลางดูที่คนจด
+   * 🪤 เดิมเช็คแค่ owner ⇒ ของกลาง (owner ว่าง) ไม่มีใครลบได้เลย แม้แต่คนที่จดเอง
+   *    จำผิดทีเดียวก็ค้างถาวร ต้องให้ทีมพัฒนาเข้าฐานไปลบให้
+   */
   async function forget(lineUserId, id) {
     const n = Number(id);
-    if (!Number.isFinite(n)) throw new Error("ไม่รู้ว่าจะลืมเรื่องไหน");
-    const { error } = await supabase.from(TABLE).delete().eq("id", n).eq("owner", lineUserId);
+    /* 🪤 Number("") และ Number(null) ได้ 0 ซึ่งผ่าน isFinite ⇒ กลายเป็นไปหาแถว id 0
+          รหัสจริงเริ่มที่ 1 เสมอ ⇒ บังคับว่าต้องมากกว่า 0 */
+    if (!Number.isFinite(n) || n <= 0) throw new Error("ไม่รู้ว่าจะลืมเรื่องไหน");
+    const who = String(lineUserId || "");
+    if (!who) throw new Error("ไม่รู้ว่าเป็นใคร");
+
+    const { data: row, error: readErr } = await supabase
+      .from(TABLE).select("id,owner,created_by").eq("id", n).maybeSingle();
+    if (readErr) throw new Error(readErr.message || "อ่านความจำไม่ได้");
+    if (!row) return false;
+
+    /* ของส่วนตัว = เจ้าของเท่านั้น · ของกลาง = ใครในทีมก็ลบได้
+       🪤 คอลัมน์คนจดเก็บ "ชื่อเล่น" ไม่ใช่รหัสประจำตัว ⇒ เทียบหาเจ้าของไม่ได้
+          ถ้าบังคับว่าต้องเป็นคนจด ของกลางจะกลายเป็นลบไม่ได้เลยสักเรื่อง
+          ทีมใช้ของกลางร่วมกันอยู่แล้ว ⇒ ให้ลบได้ ดีกว่าค้างถาวร */
+    const isMine = row.owner === who;
+    const isShared = !row.owner;
+    if (!isMine && !isShared) throw new Error("เรื่องนี้เป็นของคนอื่น ลบให้ไม่ได้ครับ");
+
+    const { error } = await supabase.from(TABLE).delete().eq("id", n);
     if (error) throw new Error(error.message || "ลืมไม่สำเร็จ");
     return true;
   }

@@ -23,6 +23,19 @@ const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
 
 const APP_ID = "jarvis";
 
+/**
+ * 👤 ข้อมูลคนที่เปิดหน้าอยู่ — **ด่านคืนก้อนห่อ `{kind, staff, reason}` ไม่ใช่ตัวคน**
+ *
+ * 🪤 กับดักที่เคยพลาดจริง (ภูม 2026-12-18 *"ลองเทสถามชื่อภูมิ มันยังตอบไม่รู้อยู่เลย"*):
+ *    เขียน `me?.nickname` ตรงๆ = ได้ undefined เงียบๆ ทุกครั้ง ไม่มี error ให้เห็น
+ *    ⇒ หัวหน้าจอขึ้น "PACRED" แทนชื่อคนมาตั้งแต่แรก และ JARVIS เรียกชื่อใครไม่ได้เลย
+ *
+ * 🔑 เจ้าของบอทที่เปิดด้วยคีย์ (`?key=…`) ไม่มีตัวคน ⇒ คืน null (ตัวเรียกต้องเผื่อไว้)
+ */
+function personOf(who) {
+  return (who && who.staff) || null;
+}
+
 /* ── 🔊 เสียงไทยของ Microsoft Edge (ภูมหามาให้ 2026-12-15: *"ใช้ไฟล์ที่ภูมิส่งไปให้แทนได้หรือป่าว"*)
  *    ก่อนหน้านี้ใช้เสียงจาก Google Translate ⇒ ภูมบอก *"มันดูเป็นโรบอทเลยอะ"*
  *    Edge มีเสียงไทย 2 ตัว — Niwat (ชาย) · Premwadee (หญิง) · ฟังเป็นคนพูดจริง
@@ -116,12 +129,13 @@ function mountJarvis(app, jarvis, session, staffReg) {
     /* กดลิงก์ในแอปไลน์ = โชว์หน้าชวนก๊อปไปเปิดใน Chrome (ของกลาง ใช้ร่วมกับแอปอื่น) */
     const staff = await session.pageGuard(req, res, APP_ID, { cleanUrl: "/jarvis" });
     if (!staff) return;
+    const me = personOf(staff);
 
     const meta = appById(APP_ID) || {};
     if (inAppBrowser(req) && String(req.query.go || "") !== "1") {
       const base = String(process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || "").replace(/[/]+$/, "");
       return res.type("html").send(welcomePage({
-        name: (staff.nickname || staff.name || "") + (staff.code ? " · " + staff.code : ""),
+        name: (me?.nickname || me?.name || "") + (me?.code ? " · " + me?.code : ""),
         url: base + "/jarvis",
         ua: req.headers["user-agent"],
         appLabel: meta.label || "JARVIS",
@@ -135,7 +149,8 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.get("/jarvis/api/me", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
-    res.json({ name: (staff.nickname || staff.name || "PACRED") + (staff.code ? " · " + staff.code : "") });
+    const me = personOf(staff);
+    res.json({ name: (me?.nickname || me?.name || "PACRED") + (me?.code ? " · " + me?.code : "") });
   });
 
   /* ── 🔊 เสียงไทยจากเซิร์ฟเวอร์ ──────────────────────────────────────
@@ -147,6 +162,7 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.get("/jarvis/api/voice", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     const t = String(req.query.t || "").trim().slice(0, 600);
     if (!t) return res.status(400).json({ error: "ไม่มีข้อความ" });
     try {
@@ -166,16 +182,17 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.get("/jarvis/api/prefs", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     try {
-      const prefs = staffReg ? await staffReg.jarvisPrefs(staff.line_user_id) : null;
-      const subs = staffReg ? await staffReg.pushSubs(staff.line_user_id) : [];
+      const prefs = staffReg ? await staffReg.jarvisPrefs(me?.line_user_id) : null;
+      const subs = staffReg ? await staffReg.pushSubs(me?.line_user_id) : [];
       res.json({
         prefs: prefs || {},
         /* ยังไม่ตั้งกุญแจที่เซิร์ฟเวอร์ = ไม่ต้องโชว์สวิตช์แจ้งเตือนให้คนกดแล้วงง */
         pushReady: pushReady(),
         pushKey: pushReady() ? publicKey() : null,
         devices: Array.isArray(subs) ? subs.length : 0,
-        canSave: !!(staffReg && staff.line_user_id),
+        canSave: !!(staffReg && me?.line_user_id),
       });
     } catch (e) {
       console.error("[jarvis/prefs]", (e && e.message) || e);
@@ -186,14 +203,15 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/prefs", express.json({ limit: "4kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
-    if (!staff.line_user_id) {
+    if (!me?.line_user_id) {
       return res.status(400).json({
         error: "ตั้งค่าได้เฉพาะตอนเปิดจากลิงก์ส่วนตัวของคุณ (ขอลิงก์ที่บอทไลน์)",
       });
     }
     try {
-      const prefs = await staffReg.setJarvisPrefs(staff.line_user_id, req.body || {});
+      const prefs = await staffReg.setJarvisPrefs(me?.line_user_id, req.body || {});
       res.json({ ok: true, prefs });
     } catch (e) {
       console.error("[jarvis/prefs:save]", (e && e.message) || e);
@@ -207,16 +225,17 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/push/subscribe", express.json({ limit: "8kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
     if (!pushReady()) return res.status(503).json({ error: "เซิร์ฟเวอร์ยังไม่ได้ตั้งกุญแจแจ้งเตือน" });
     try {
       const n = await staffReg.addPushSub(
-        staff.line_user_id,
+        me?.line_user_id,
         (req.body && req.body.sub) || req.body,
         req.get("user-agent"),
       );
       /* เปิดสวิตช์ให้เลยตอนสมัครสำเร็จ — คนกดอนุญาตแล้วย่อมอยากได้ */
-      await staffReg.setJarvisPrefs(staff.line_user_id, { push: true });
+      await staffReg.setJarvisPrefs(me?.line_user_id, { push: true });
       res.json({ ok: true, devices: n });
     } catch (e) {
       console.error("[jarvis/push:sub]", (e && e.message) || e);
@@ -227,11 +246,12 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/push/unsubscribe", express.json({ limit: "8kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     if (!staffReg) return res.status(503).json({ error: "ยังบันทึกไม่ได้" });
     try {
       const ep = (req.body && req.body.endpoint) || "";
-      const n = await staffReg.removePushSub(staff.line_user_id, ep);
-      await staffReg.setJarvisPrefs(staff.line_user_id, { push: false });
+      const n = await staffReg.removePushSub(me?.line_user_id, ep);
+      await staffReg.setJarvisPrefs(me?.line_user_id, { push: false });
       res.json({ ok: true, devices: Math.max(0, n) });
     } catch (e) {
       console.error("[jarvis/push:unsub]", (e && e.message) || e);
@@ -243,9 +263,10 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/push/test", express.json({ limit: "2kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     if (!staffReg) return res.status(503).json({ error: "ยังส่งไม่ได้" });
     try {
-      const subs = await staffReg.pushSubs(staff.line_user_id);
+      const subs = await staffReg.pushSubs(me?.line_user_id);
       if (!subs.length) return res.json({ ok: false, error: "ยังไม่ได้เปิดแจ้งเตือนบนเครื่องไหนเลย" });
       const r = await sendToSubs(subs, {
         title: "JARVIS",
@@ -254,7 +275,7 @@ function mountJarvis(app, jarvis, session, staffReg) {
         tag: "jarvis-test",
       });
       /* 🧹 endpoint ตายแล้วลบทิ้งทันที ไม่งั้นสะสมขยะและยิงช้าลงเรื่อยๆ */
-      if (r.dead.length) await staffReg.removePushSub(staff.line_user_id, r.dead);
+      if (r.dead.length) await staffReg.removePushSub(me?.line_user_id, r.dead);
       res.json({ ok: r.sent > 0, sent: r.sent, dead: r.dead.length, failed: r.failed });
     } catch (e) {
       console.error("[jarvis/push:test]", (e && e.message) || e);
@@ -268,9 +289,10 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/greet", express.json({ limit: "4kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
     try {
       const r = await jarvis.greet(
-        { nickname: staff.nickname || null, name: staff.name || null, code: staff.code || null },
+        { nickname: me?.nickname || null, name: me?.name || null, code: me?.code || null },
         !!(req.body && req.body.pacredOn),
       );
       res.json({ text: r.text || "", used: r.used || [] });
@@ -284,12 +306,13 @@ function mountJarvis(app, jarvis, session, staffReg) {
   app.post("/jarvis/api/ask", express.json({ limit: "32kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
+    const me = personOf(staff);
 
     const b = req.body || {};
     const q = String(b.q || "").trim();
     if (!q) return res.status(400).json({ error: "ยังไม่ได้พิมพ์คำถาม" });
 
-    if (tooFast(staff.line_user_id || staff.code || "?")) {
+    if (tooFast(me?.line_user_id || me?.code || "?")) {
       return res.status(429).json({ error: "ถามถี่ไปครับ พักสักครู่แล้วลองใหม่" });
     }
 
@@ -303,9 +326,9 @@ function mountJarvis(app, jarvis, session, staffReg) {
       /* 👤 ภูม 2026-12-17 — ส่ง "คุยกับใคร" เข้าสมองด้วย ไม่งั้นเรียกชื่อไม่ได้
          (ชื่อมาจากหน้าตั้งสิทธิ์อยู่แล้ว เดิมส่งไปโชว์บนจอเฉยๆ) */
       const r = await jarvis.ask(q, !!b.pacredOn, history, {
-        nickname: staff.nickname || null,
-        name: staff.name || null,
-        code: staff.code || null,
+        nickname: me?.nickname || null,
+        name: me?.name || null,
+        code: me?.code || null,
       });
       res.json({ text: r.text || "ขออภัยครับ ตอบไม่ได้", used: r.used || [] });
     } catch (e) {
@@ -315,4 +338,4 @@ function mountJarvis(app, jarvis, session, staffReg) {
   });
 }
 
-module.exports = { mountJarvis };
+module.exports = { mountJarvis, personOf };

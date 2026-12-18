@@ -115,8 +115,8 @@ function mountJarvis(app, jarvis, session, staffReg) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
-    name: "JARVIS · Pacred",
-    short: "JARVIS",
+    name: "A.X.I.S. · Pacred",
+    short: "AXIS",
     themeColor: "#060504",
     bgColor: "#060504",
     startUrl: "/jarvis",

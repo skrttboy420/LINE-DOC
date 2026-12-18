@@ -569,7 +569,7 @@ function createJarvis(pacredGet, extra) {
     try { d = (await pacredGet("inbound", { days: 1 })) || {}; }
     catch (e) { console.error("[jarvis/greet]", (e && e.message) || e); }
 
-    if (!d || !d.inbound) return { text: hi + " ครับ วันนี้มีอะไรให้ช่วยไหมครับ", used: [] };
+    if (!d || !d.inbound) return { text: hi + " วันนี้มีอะไรให้ช่วยไหมครับ", used: [] };
 
     const g = digestOf(d.inbound);
     return { text: hi + " " + digestText(g.today, "วันนี้"), used: ["work_digest"] };

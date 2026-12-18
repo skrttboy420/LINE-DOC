@@ -38,11 +38,13 @@ function fakeApp() {
   console.log("\n📱 pwa");
 
   // ── ไฟล์ครบ ──────────────────────────────────────────────
-  await ok("ไอคอนทั้ง 3 ขนาดมีจริงและเป็น PNG ถูกขนาด", () => {
-    for (const [size, name] of Object.entries(PWA.ICONS)) {
+  await ok("ไอคอนทุกขนาดมีจริงและเป็น PNG ถูกขนาด", () => {
+    for (const [key, name] of Object.entries(PWA.ICONS)) {
+      /* คีย์ "512m" = ตัวที่เผื่อขอบให้แอนดรอยด์ครอป — กว้างเท่า 512 เหมือนกัน */
+      const size = Number(String(key).replace(/[^0-9]/g, ""));
       const b = fs.readFileSync(__dirname + "/" + PWA.ICON_DIR + "/" + name);
       assert.equal(b.slice(0, 8).toString("hex"), "89504e470d0a1a0a", name + " ไม่ใช่ PNG");
-      assert.equal(b.readUInt32BE(16), Number(size), name + " กว้างไม่ตรงชื่อ");
+      assert.equal(b.readUInt32BE(16), size, name + " กว้างไม่ตรงชื่อ");
       assert.equal(b.readUInt32BE(20), Number(size), name + " สูงไม่ตรงชื่อ");
     }
   });

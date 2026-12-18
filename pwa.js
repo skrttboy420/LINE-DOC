@@ -23,14 +23,21 @@ const path = require("path");
 /** สีแบรนด์ Pacred — ใช้เป็นสีแถบบนของแอปกับพื้นตอนเปิด */
 const BRAND = "#B30000";
 
-/** ไอคอนที่มี (วาดจากโลโก้กล่อง 3D บนแถบเมนู · พื้นแดงแบรนด์) */
+/** ไอคอนที่มี — โลโก้กล่อง 3D ตัว P แดง R ทอง (ภูม 2026-12-18)
+ *  🪤 แอนดรอยด์ครอปไอคอนเป็นวงกลม/สี่เหลี่ยมมนตามเครื่อง ⇒ ต้องมีตัว maskable
+ *     ที่เผื่อขอบไว้ 17% รอบด้าน ไม่งั้นมุมโลโก้โดนกินหายไป */
 const ICON_DIR = "app-icons";
-const ICONS = { 180: "icon-180.png", 192: "icon-192.png", 512: "icon-512.png" };
+const ICONS = {
+  180: "icon-180.png", 192: "icon-192.png", 512: "icon-512.png",
+  "512m": "icon-512-maskable.png",
+};
 
 let iconCache = {};
 function readIcon(size) {
-  if (!iconCache[size]) iconCache[size] = fs.readFileSync(path.join(__dirname, ICON_DIR, ICONS[size]));
-  return iconCache[size];
+  const key = size === "512-maskable" ? "512m" : size;
+  if (!ICONS[key]) throw new Error("ไม่มีไอคอนขนาดนี้");
+  if (!iconCache[key]) iconCache[key] = fs.readFileSync(path.join(__dirname, ICON_DIR, ICONS[key]));
+  return iconCache[key];
 }
 
 /**
@@ -172,7 +179,7 @@ function mountPwa(app, opt) {
       icons: [
         { src: base + "/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
         { src: base + "/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-        { src: base + "/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        { src: base + "/app-icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       ],
     }, null, 2));
   });
@@ -183,7 +190,7 @@ function mountPwa(app, opt) {
     res.type("application/javascript").send(swSource());
   });
 
-  for (const size of [180, 192, 512]) {
+  for (const size of [180, 192, 512, "512-maskable"]) {
     app.get(base + "/app-icon-" + size + ".png", (req, res) => {
       try {
         res.set("cache-control", "public, max-age=86400");

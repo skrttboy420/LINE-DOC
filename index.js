@@ -103,6 +103,9 @@ const { mountManager, managerLink } = require("./manager-page");
 const { createJarvis } = require("./jarvis-brain");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
+const { createPlans } = require("./plan-calendar");
+const planWatch = require("./plan-watch");
+const { mountPlan } = require("./plan-page");
 const { mountJarvis } = require("./jarvis-page");
 const staffRegistry = createStaffRegistry(supabase, pacredGet);
 const warehouse = createWarehouse(supabase, pacredGet, pacredPost);
@@ -854,6 +857,22 @@ async function runAxisWatch() {
   if (r && r.sent) console.log("[axis-watch] เตือน " + r.found + " รายการ ไป " + r.sent + " เครื่อง");
 }
 
+/* 📅 เตือนล่วงหน้า 1 วันว่าพรุ่งนี้มีนัดอะไร (ภูม 2026-12-19)
+   🪤 ปฏิทินถูกสร้างท้ายไฟล์ — ตัวนี้ถูกเรียกจาก setInterval เท่านั้น ตอนนั้นมีค่าแล้ว */
+async function runPlanWatch() {
+  if (typeof axisPlans === "undefined" || !axisPlans) return;
+  const b = bkkParts(new Date().toISOString());
+  const r = await planWatch.runPlanWatch({
+    staffReg: staffRegistry,
+    plans: axisPlans,
+    push: require("./jarvis-push"),
+    hourNow: b ? Number(b.hour) : -1,
+    nowMs: Date.now(),
+    log: (m) => console.error(m),
+  });
+  if (r && r.sent) console.log("[plan-watch] เตือนงานพรุ่งนี้ " + r.found + " นัด ไป " + r.sent + " เครื่อง");
+}
+
 // ⏱ แบบ A — ถามเว็บทุก 5 นาที (ภูมเคาะ 2026-10-15)
 const PENDING_POLL_MS = 5 * 60 * 1000;
 // 👥 2026-10-20 — เดิมเปิดเฉพาะตอนตั้ง NOTIFY_TO · ตอนนี้คนในทะเบียนก็เป็นผู้รับได้ ⇒ เปิดเสมอ
@@ -866,6 +885,8 @@ setInterval(function () {
   // 🔔 ตัวเฝ้าของ A.X.I.S. — เตือนเองก่อนคนถาม (ภูม 2026-12-18)
   //    เกาะรอบเดียวกัน แต่ข้างในเตือนห่างกันครึ่งชั่วโมง + เฉพาะเวลาทำงาน
   runAxisWatch().catch(e => console.error("[axis-watch]", (e && e.message) || e));
+  // 📅 เตือนงานพรุ่งนี้ — เกาะรอบเดียวกัน ข้างในส่งแค่วันละครั้งตอนเย็น
+  runPlanWatch().catch(e => console.error("[plan-watch]", (e && e.message) || e));
 }, PENDING_POLL_MS);
 console.log("⏱ เช็คงานรอตอบพิกัด + แจ้งเตือนตามหมวด ทุก " + (PENDING_POLL_MS / 60000) + " นาที");
 console.log(SAVER_ON
@@ -2478,6 +2499,11 @@ const axisBrain = createBrain([
 const axisMemory = createMemory(supabase);
 mountJarvis(app, createJarvis(pacredGet, { brain: axisBrain, memory: axisMemory }),
   appSession, staffRegistry, axisMemory);
+
+/* 📅 ปฏิทินแพลนงาน — ภูม 2026-12-19
+   นัดเก็บในฐานของบอท · สถานะ "ส่งแล้ว" ถามระบบ Pacred สดทุกครั้ง */
+const axisPlans = createPlans(supabase, pacredGet);
+mountPlan(app, appSession, axisPlans);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

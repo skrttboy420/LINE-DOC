@@ -46,6 +46,14 @@ const APP_LIST = [
     rail: true,
   },
   {
+    id: "plan",
+    label: "ปฏิทินแพลนงาน",
+    emoji: "📅",
+    desc: "นัดรับ–ส่งที่ CS กับเซลแจ้งไว้ · โกดังเช็คก่อนจัดของ (ติดตั้งลงมือถือได้)",
+    href: "/plan",
+    rail: true,
+  },
+  {
     id: "jarvis",
     label: "AXIS",
     emoji: "🪐",

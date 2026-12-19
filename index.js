@@ -103,6 +103,7 @@ const { mountManager, managerLink } = require("./manager-page");
 const { createJarvis } = require("./jarvis-brain");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
+const { withCache } = require("./pacred-cache");
 const { createPlans } = require("./plan-calendar");
 const planWatch = require("./plan-watch");
 const { mountPlan } = require("./plan-page");
@@ -2497,7 +2498,12 @@ const axisBrain = createBrain([
   ...String(process.env.AXIS_BRAIN_DIRS || "").split(",").map((x) => x.trim()).filter(Boolean),
 ]);
 const axisMemory = createMemory(supabase);
-mountJarvis(app, createJarvis(pacredGet, { brain: axisBrain, memory: axisMemory }),
+/* ⚡ แคชสั้น 20 วิ เฉพาะทางที่ AXIS ใช้ถาม (ภูม 2026-12-19 *"ตอนนี้มันยังช้าไปนิด"*)
+   คนถามต่อเนื่องเรื่องเดิม ("PR1156 อยู่ชั้นไหน" → "กี่กล่อง") ⇒ เดิมยิงท่อข้ามเน็ตใหม่ทุกครั้ง
+   🔒 ทางอื่นในไฟล์นี้ยังใช้ pacredGet ตรงเหมือนเดิม — ของสดเสมอ */
+const axisGet = withCache(pacredGet);
+
+mountJarvis(app, createJarvis(axisGet, { brain: axisBrain, memory: axisMemory }),
   appSession, staffRegistry, axisMemory);
 
 /* 📅 ปฏิทินแพลนงาน — ภูม 2026-12-19

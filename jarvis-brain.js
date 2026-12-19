@@ -89,6 +89,23 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "track_find",
+      description:
+        "ค้นกล่องจาก **เลขแทรค** — ใส่เลขเต็มหรือแค่ 6 ตัวท้ายก็ได้ " +
+        "ใช้เมื่อคนถามถึงเลขแทรคตรงๆ เช่น \"แทรคที่ลงท้ายด้วย 242488 ยิงรับเข้าแล้วยัง\" " +
+        "\"กล่อง 242488 ของใคร\" \"แทรคนี้ถึงไทยยัง\" \"แทรคนี้อยู่ชั้นไหน\"",
+      parameters: {
+        type: "object",
+        properties: {
+          tracking: { type: "string", description: "เลขแทรคเต็ม หรือ 6 ตัวท้าย เช่น 242488" },
+        },
+        required: ["tracking"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "warehouse_shelf",
       description:
         "ของอยู่ชั้นไหน/ช่องไหนบนชั้นวางในโกดังไทย " +
@@ -275,6 +292,11 @@ function systemPrompt(pacredOn, staff) {
        ยาวไปบนมือถือ = เลื่อนไม่จบ · อ่านออกเสียงแล้วฟังไม่ไหว */
     "• ปกติตอบไม่เกิน 3-4 บรรทัด ตอบยาวได้เฉพาะตอนถูกขอให้อธิบายละเอียด\n" +
     "• เห็นความเสี่ยงต้องพูด **แม้ไม่มีใครถาม** (เลขผิดปกติ · ของค้างนาน · งานซ้ำ)\n" +
+    /* 📦 ภูม 2026-12-19 — ลูกค้ารายเดียวมีได้สิบกว่าแทรค ถ้าไล่เลขเต็มทุกใบ
+       ฟังไม่ไหว (อ่านออกเสียงเลข 15 หลัก × 10 ใบ) ⇒ เสียงพูดสั้น · ข้อความแจงครบ */
+    "📦 **เลขแทรคเวลาพูด ใช้ 6 ตัวท้ายพอ** (เช่น \"ท้าย 242488\") ไม่ต้องไล่เลขเต็ม\n" +
+    "   · ถามว่าของอยู่ชั้นไหน = บอกเฉพาะใบที่**มีช่องแล้ว** แล้วปิดท้ายว่าที่เหลืออีกกี่ใบยังไม่มีโลเคชั่น\n" +
+    "   · **แต่ในข้อความที่พิมพ์ตอบ ให้แจงเลขแทรคเต็มของใบที่ยังไม่มีโลเคชั่นด้วย** (เสียงพูดไม่ต้อง)\n" +
     "• ไม่เห็นด้วยได้ ถ้ามีเหตุผล — บอกเหตุผลมาด้วย อย่าเออออตามไปหมด\n" +
     "• เสนอแนะเองได้ ถ้าเห็นว่ามีประโยชน์ — แต่สั้นๆ ไม่ยัดเยียด\n" +
     "• **ห้ามลงมือทำอะไรที่กระทบงานจริงโดยไม่ขออนุญาตก่อน**\n" +
@@ -351,22 +373,146 @@ function briefInbound(d) {
   };
 }
 
+/**
+ * 6 ตัวท้ายของเลขแทรค — ใช้ตอนพูด ให้สั้นพอฟังรู้เรื่อง
+ *
+ * 🪤 ภูม 2026-12-19 (วัดของจริง PR1156) — กล่องแตกเลขลงท้ายด้วย `-3/3` `-4/7`
+ *    เอา 6 ตัวท้ายดิบๆ ได้ "72-3/3" ซึ่งอ่านออกเสียงแล้วงง
+ *    ⇒ ตัดเลขใบ (`-n/m`) ออกก่อน แล้วค่อยหยิบ 6 ตัวท้ายของเลขฐาน
+ */
+function tail6(v) {
+  const t = String(v == null ? "" : v).trim().toUpperCase();
+  const base = t.replace(/-\d+\/\d+$/, "");
+  return base.length <= 6 ? base : base.slice(-6);
+}
+
+/** เลขใบของกล่องแตก (`-3/3`) — ไม่มี = null */
+function pieceOf(v) {
+  const m = String(v == null ? "" : v).trim().match(/-(\d+\/\d+)$/);
+  return m ? m[1] : null;
+}
+
+/**
+ * ค้นกล่องจากเลขแทรค — ใส่เลขเต็มหรือ 6 ตัวท้ายก็ได้
+ *
+ * 🔴 ภูม 2026-12-19 *"ให้สามารถถามเลขแทรคได้ อาจจะพูดแค่เลขแทรค 6 ตัวท้าย …
+ *    แล้ว Axis ก็ตอบมาพร้อมกับบอกด้วยว่า แทรคเต็มคืออะไร เป็นของรหัสลูกค้าคนไหน
+ *    ทั้งหมดมีกี่กล่อง แล้วแทรคนี่ยิงรับเข้ามาครบมั้ย"*
+ *
+ * 🪤 กล่องแตก (SF123-1/5 … -5/5) = หลายแถว เลขฐานเดียวกัน ⇒ ต้องรวมให้เห็นภาพทั้งชุด
+ *    ไม่งั้นตอบ "1 กล่อง" ทั้งที่ลูกค้ามี 5 กล่อง
+ */
+function briefTrack(d, tracking) {
+  const q = String(tracking == null ? "" : tracking).trim().toUpperCase();
+  if (!q) return { error: "ยังไม่ได้บอกเลขแทรค" };
+
+  const w = (d && d.warehouse) || {};
+  const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+
+  /* ใส่เลขเต็ม = ต้องตรงหรือเป็นเลขฐานของกล่องแตก · ใส่สั้น = เทียบท้าย */
+  const hit = rows.filter((r) => {
+    const t = String(r.tracking || "").trim().toUpperCase();
+    if (!t) return false;
+    if (t === q) return true;
+    const base = t.split("-")[0];           // ตัด -1/5 ออก ได้เลขฐาน
+    if (base === q) return true;
+    return q.length >= 4 && (t.endsWith(q) || base.endsWith(q));
+  });
+
+  if (!hit.length) {
+    return {
+      found: 0,
+      note: `ไม่เจอกล่องที่ตรงกับ "${q}" บนชั้นวางในโกดังไทย — อาจยังไม่ถึงไทย หรือส่งออกไปแล้ว`,
+    };
+  }
+
+  const boxesOf = (r) => (Number.isFinite(Number(r.boxes)) ? Number(r.boxes) : 0);
+  const arrived = hit.filter((r) => String(r.arrivedAt || "").trim());
+  const onShelf = hit.filter((r) => {
+    const v = String(r.location || "").trim().toUpperCase();
+    return v && v !== "TEMP";
+  });
+  const owners = Array.from(new Set(hit.map((r) => String(r.memberCode || "").toUpperCase()).filter(Boolean)));
+
+  return {
+    ถามถึง: q,
+    เจอ: hit.length + " ใบ",
+    /* 🔑 ภูมขอ: แทรคเต็มคืออะไร */
+    แทรคเต็ม: hit.slice(0, 10).map((r) => r.tracking),
+    ท้าย6: tail6(hit[0] && hit[0].tracking),
+    รหัสลูกค้า: owners.length === 1 ? owners[0] : owners,
+    กล่องรวม: hit.reduce((n, r) => n + boxesOf(r), 0),
+    /* 🔑 ภูมขอ: ยิงรับเข้ามาครบมั้ย */
+    ยิงรับเข้าแล้ว: arrived.length + " จาก " + hit.length + " ใบ",
+    ครบไหม: arrived.length === hit.length ? "ครบแล้ว" : "ยังไม่ครบ",
+    ใบที่ยังไม่ได้ยิงรับ: hit.filter((r) => !String(r.arrivedAt || "").trim()).map((r) => r.tracking).slice(0, 10),
+    อยู่บนชั้น: onShelf.map((r) => ({ ชั้น: String(r.location).toUpperCase(), แทรค: r.tracking })),
+    ยังไม่มีชั้น: hit.length - onShelf.length,
+    วิธีตอบ:
+      "พูด: บอกแทรคเต็ม ของใคร กี่กล่อง ยิงรับครบไหม · ถ้ามีชั้นบอกช่องด้วย · " +
+      "เขียนในแชท: แจงใบที่ยังไม่ได้ยิงรับ/ยังไม่มีชั้นให้ครบ",
+  };
+}
+
+/**
+ * ของรหัสลูกค้านี้อยู่ชั้นไหน
+ *
+ * 🔴 ภูม 2026-12-19 *"ถามไปว่า PR1156 อยู่ชั้นไหน มันตอบไม่ได้ บอกไม่มีรหัสบนชั้นวาง
+ *    แต่บางแทรคมันมีโลเคชั่นชั้นแล้วนะ"*
+ *    เหตุจริง: ท่อฝั่งเว็บคืนช่องชื่อ **jobs** (ดู /api/bot?q=warehouse) แต่ตรงนี้มองหา `rows`
+ *    ⇒ ได้อาเรย์ว่างทุกครั้ง ⇒ ตอบว่า "ไม่เจอ" ทั้งที่ข้อมูลมาถึงแล้ว
+ *    และรหัสลูกค้าอยู่ช่อง `memberCode` · ช่องชั้นอยู่ `location` (จาก fpallet ของ Pacred)
+ *
+ * 🔑 ภูม: พูดให้กระชับ — บอกเฉพาะใบที่ **มีชั้นแล้ว** ส่วนที่เหลือสรุปเป็นจำนวน
+ *    แต่ข้อความในแชทต้องแจงว่าใบไหนยังไม่มีชั้น ⇒ ส่งทั้ง 2 ชุดให้สมองเลือกใช้
+ */
 function briefWarehouse(d, pr) {
   const w = (d && d.warehouse) || {};
-  let rows = Array.isArray(w.rows) ? w.rows : Array.isArray(d && d.rows) ? d.rows : [];
+  const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+  let list = rows;
   if (pr) {
     const want = String(pr).toUpperCase();
-    rows = rows.filter((r) => String(r.pr || r.userid || "").toUpperCase() === want);
+    list = rows.filter((r) => String(r.memberCode || r.pr || r.userid || "").toUpperCase() === want);
   }
-  if (!rows.length) return { found: 0, note: pr ? "ไม่เจอของรหัสนี้บนชั้นวาง" : "ยังไม่มีของบนชั้น" };
-  return {
-    found: rows.length,
-    items: rows.slice(0, 15).map((r) => ({
-      pr: r.pr || r.userid || null,
+  if (!list.length) {
+    return { found: 0, note: pr ? `ไม่เจองานของ ${String(pr).toUpperCase()} บนชั้นวางในโกดังไทย` : "ยังไม่มีของบนชั้น" };
+  }
+
+  const slotOf = (r) => {
+    const v = String(r.location || r.shelf || r.slot || "").trim().toUpperCase();
+    /* TEMP = ที่พักของ ยังไม่เก็บเข้าชั้น ⇒ นับเป็น "ยังไม่มีชั้น" เหมือนช่องว่าง */
+    return v && v !== "TEMP" ? v : null;
+  };
+  const onShelf = [];
+  const noSlot = [];
+  for (const r of list) {
+    const slot = slotOf(r);
+    const one = {
       tracking: r.tracking || null,
-      ชั้น: r.shelf || r.slot || r.location || null,
+      ท้าย6: tail6(r.tracking),
+      /* กล่องแตก = บอกว่าใบที่เท่าไหร่ของชุด ("ท้าย 242488 ใบ 3/3") */
+      ใบที่: pieceOf(r.tracking),
       กล่อง: r.boxes ?? null,
-    })),
+      ชั้น: slot,
+    };
+    (slot ? onShelf : noSlot).push(one);
+  }
+
+  return {
+    pr: pr ? String(pr).toUpperCase() : null,
+    ทั้งหมด: list.length,
+    อยู่บนชั้นแล้ว: onShelf.length,
+    ยังไม่มีชั้น: noSlot.length,
+    /* 🗣 พูดสั้นๆ ใช้ชุดนี้ — ใบที่มีชั้นแล้วเท่านั้น (เรียงตามช่อง ให้คนเดินเก็บง่าย) */
+    ของที่อยู่บนชั้น: onShelf
+      .slice(0, 15)
+      .sort((a, b) => String(a.ชั้น).localeCompare(String(b.ชั้น)))
+      .map((x) => ({ ชั้น: x.ชั้น, ท้าย6: x.ท้าย6, ใบที่: x.ใบที่, กล่อง: x.กล่อง })),
+    /* 💬 ข้อความในแชทต้องแจงชุดนี้ด้วย (ภูมสั่ง) — เสียงพูดสรุปเป็นจำนวนพอ */
+    แทรคที่ยังไม่มีชั้น: noSlot.slice(0, 20).map((x) => x.tracking),
+    วิธีตอบ:
+      "พูด: บอกเฉพาะใบที่อยู่บนชั้น (ใช้ท้าย 6 ตัว) แล้วปิดท้ายว่าที่เหลืออีกกี่ใบยังไม่มีโลเคชั่น · " +
+      "เขียนในแชท: แจงเลขแทรคเต็มของใบที่ยังไม่มีชั้นด้วย",
   };
 }
 
@@ -453,6 +599,10 @@ function createJarvis(pacredGet, extra) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "track_find") {
+      const d = await pacredGet("warehouse");
+      return briefTrack(d, a.tracking);
     }
     if (name === "work_board") {
       /* 6 ท่อที่มีอยู่แล้วฝั่งเว็บ Pacred — รวมไว้ที่เดียว ไม่แตกเป็นเครื่องมือละตัว */
@@ -728,4 +878,4 @@ function createJarvis(pacredGet, extra) {
   return { ask, greet, modeCommandOf, runTool, TOOLS };
 }
 
-module.exports = { createJarvis, modeCommandOf, plainifyTools, briefJobStatus, briefInbound, briefWarehouse };
+module.exports = { createJarvis, modeCommandOf, plainifyTools, briefJobStatus, briefInbound, briefWarehouse, briefTrack, tail6, pieceOf };

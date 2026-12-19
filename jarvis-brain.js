@@ -18,6 +18,7 @@
 
 const axios = require("axios");
 const { findPages, allPageNames, jobUrl } = require("./pacred-links");
+const { topicOf, topicHint } = require("./axis-topic");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -856,8 +857,15 @@ function createJarvis(pacredGet, extra) {
   async function ask(question, pacredOn, history, staff) {
     if (!key()) return { text: "ยังไม่ได้ตั้งกุญแจ AI ที่เซิร์ฟเวอร์ครับ (GROQ_API_KEY)", used: [] };
 
+    /* 🧵 บอกสมองตรงๆ ว่าคุยเรื่องอะไรอยู่ (ภูม 2026-12-19 *"เหมือนคุยกับคน"*)
+       เดิม: ถาม "PR1156 อยู่ชั้นไหน" แล้วถามต่อ "กี่กล่อง" ⇒ สมองเห็นประวัติก็จริง
+             แต่ตอนเรียกเครื่องมือมันต้องกรอก pr เอง ไม่กรอก = ได้ทั้งโกดัง
+       🔑 คำถามบอกรหัสมาเองแล้ว = ไม่ส่ง (ไม่เปลืองคำสั่ง) */
+    const topic = topicOf(history, null);
+    const hint = pacredOn ? topicHint(topic, question) : "";
+
     const msgs = [
-      { role: "system", content: systemPrompt(pacredOn, staff) },
+      { role: "system", content: systemPrompt(pacredOn, staff) + hint },
       ...(Array.isArray(history) ? history.slice(-HISTORY_TURNS) : []),
       { role: "user", content: String(question || "").slice(0, 2000) },
     ];

@@ -1,0 +1,86 @@
+/**
+ * 🧵 จำว่ากำลังคุยเรื่องอะไรอยู่ — ภูม 2026-12-19
+ *
+ * ภูม: *"อยากให้มันเป็นผู้ช่วยที่ใครใช้ก็ใช้งานได้ง่าย เหมือนคุยกับคน"*
+ *
+ * ปัญหา: ถาม "PR1156 อยู่ชั้นไหน" แล้วถามต่อ "กี่กล่อง"
+ *        ⇒ สมองเห็นประวัติก็จริง แต่ตอนเรียกเครื่องมือมันต้องกรอก pr เอง
+ *           ไม่กรอก = ได้ทั้งโกดัง · กรอกมั่ว = ตอบผิด
+ *
+ * 🔑 ทางแก้: ดึง "รหัสลูกค้า/เลขแทรคที่คุยล่าสุด" ออกมาบอกสมองตรงๆ
+ *    ไม่ต้องให้มันเดาเอง · ล่าสุดชนะเสมอ (คนเปลี่ยนเรื่องแล้วต้องตามทัน)
+ */
+
+const PR_RE = /\b(PR|PW)[A-Z0-9]{1,12}\b/gi;
+/* เลขแทรค: ตัวเลขติดกัน 6+ ตัว (มี/ไม่มีตัวอักษรนำ) — เกณฑ์เดียวกับ axis-label */
+const TRACK_RE = /\b[A-Z]{0,4}\d{6,}[A-Z0-9]*\b/gi;
+
+/** คำที่แปลว่า "เรื่องเดิม" — ไม่ได้บอกรหัสใหม่ แต่ถามต่อ */
+const FOLLOW_UP = /^(แล้ว|ส่วน|อัน|มัน|นั่น|นี่|เอา|ขอ|แบบ|ถ้า|ที่เหลือ|อีก)/;
+
+/**
+ * หาว่าบทสนทนานี้กำลังคุยเรื่องอะไร
+ * @param {Array<{role:string,content:string}>} history ประวัติ (เก่า → ใหม่)
+ * @param {string} [current] คำถามล่าสุดที่ยังไม่อยู่ใน history
+ * @returns {{pr: string|null, track: string|null}}
+ */
+function topicOf(history, current) {
+  const turns = (Array.isArray(history) ? history : [])
+    .filter((m) => m && typeof m.content === "string")
+    .map((m) => m.content);
+  if (current) turns.push(String(current));
+
+  let pr = null;
+  let track = null;
+  /* ไล่จากใหม่ → เก่า · เจอตัวแรกคือล่าสุด */
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const t = turns[i].toUpperCase();
+    if (!pr) {
+      const m = t.match(PR_RE);
+      if (m) pr = m[m.length - 1].toUpperCase();
+    }
+    if (!track) {
+      const m = t.match(TRACK_RE);
+      if (m) {
+        /* รหัสลูกค้าไม่ใช่เลขแทรค */
+        const cand = m.filter((x) => !/^(PR|PW)/i.test(x));
+        if (cand.length) track = cand[cand.length - 1].toUpperCase();
+      }
+    }
+    if (pr && track) break;
+  }
+  return { pr, track };
+}
+
+/**
+ * ข้อความบอกสมองว่าคุยเรื่องอะไรอยู่ — ต่อท้ายคำสั่งสอน
+ * คืน "" เมื่อไม่มีบริบท (จะได้ไม่เปลืองคำสั่งโดยเปล่าประโยชน์)
+ */
+function topicHint(topic, question) {
+  const t = topic || {};
+  if (!t.pr && !t.track) return "";
+  /* คำถามล่าสุดบอกรหัสมาเองแล้ว = ไม่ต้องย้ำ */
+  const q = String(question || "").toUpperCase();
+  const saidPr = t.pr && q.includes(t.pr);
+  const saidTrack = t.track && q.includes(t.track);
+  if (saidPr || saidTrack) return "";
+
+  const bits = [];
+  if (t.pr) bits.push("รหัสลูกค้า " + t.pr);
+  if (t.track) bits.push("เลขแทรค " + t.track);
+  return (
+    "\n\n🧵 เรื่องที่คุยอยู่: " + bits.join(" · ") +
+    "\nถ้าคำถามนี้ไม่ได้บอกรหัสใหม่ ให้ถือว่าถามถึงอันนี้ และกรอกลงเครื่องมือให้ด้วย " +
+    "(ถ้าเขาบอกรหัสใหม่มา ใช้ของใหม่)"
+  );
+}
+
+/** คำถามนี้ดูเหมือนถามต่อเรื่องเดิมไหม (ใช้ตัดสินตอนไม่มีรหัสในคำถาม) */
+function looksFollowUp(question) {
+  const q = String(question || "").trim();
+  if (!q) return false;
+  if (PR_RE.test(q) || /\d{6,}/.test(q)) return false;   /* บอกรหัสมาเอง = เรื่องใหม่ */
+  return FOLLOW_UP.test(q) || q.length <= 20;             /* สั้นๆ มักถามต่อ */
+}
+
+module.exports = { topicOf, topicHint, looksFollowUp };

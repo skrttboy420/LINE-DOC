@@ -170,6 +170,9 @@
     background:radial-gradient(circle at 50% 35%,rgba(240,168,74,.3),rgba(240,168,74,.06));
     display:grid;place-items:center;cursor:pointer;position:relative;padding:0}
   .mic svg{width:21px;height:21px;fill:var(--gold-hi)}
+  /* 🎙 โหมดคุยต่อเนื่อง — เขียวค้างไว้ให้รู้ว่ายังฟังอยู่ (ภูม 2026-12-19) */
+  .mic.chat{border-color:#22c55e;background:radial-gradient(circle at 50% 35%,rgba(34,197,94,.3),rgba(34,197,94,.06))}
+  .mic.chat svg{fill:#86efac}
   .mic.rec{border-color:#ff6b4a;background:radial-gradient(circle at 50% 35%,rgba(255,107,74,.4),rgba(255,107,74,.08))}
   .mic.rec svg{fill:#ffb9a3}
   .mic.rec::after{content:"";position:absolute;inset:-7px;border-radius:50%;
@@ -738,35 +741,108 @@ function send(text){
       var m=(e&&e.error)||"ติดต่อเซิร์ฟเวอร์ไม่ได้";
       bubble("ai","⚠️ "+m);
     })
-    .then(function(){ busy=false; window.__orbBusy&&window.__orbBusy(false); });
+    .then(function(){
+      busy=false; window.__orbBusy&&window.__orbBusy(false);
+      /* 🔁 โหมดคุยต่อเนื่อง: ตอบจบแล้วฟังต่อเอง (ภูม 2026-12-19)
+         หน่วง 600ms ให้เสียงเริ่มพูดก่อน ไมค์จะได้ไม่จับเสียงตัวเองทันที */
+      if(typeof chatMode!=="undefined" && chatMode && !recOn) setTimeout(function(){
+        if(chatMode && !recOn && !busy) micStart();
+      }, 600);
+    });
 }
 function nameOf(k){
   return k==="job_status"?"สถานะของ":k==="inbound_today"?"ยอดของเข้า":k==="warehouse_shelf"?"ชั้นวางโกดัง":k;
 }
 ask.addEventListener("keydown",function(e){ if(e.key==="Enter") send(); });
 
-/* ── ไมค์ ── */
+/* ══ 🎙 ไมค์ + โหมดคุยต่อเนื่อง (ภูม 2026-12-19) ══════════════════════
+   ภูม: *"อยากให้มันเป็นผู้ช่วยที่ใครใช้ก็ใช้งานได้ง่าย เหมือนคุยกับคน
+         ไม่ใช่คุยกับหุ่นยนตร์"*
+
+   เดิม: พูดจบ → ต้องกดไมค์ใหม่ทุกครั้ง ⇒ รู้สึกเหมือนสั่งงานเครื่อง
+   ตอนนี้: **กดค้างที่ไมค์** = เปิดโหมดคุยต่อเนื่อง
+     • ตอบจบแล้วฟังต่อเอง ไม่ต้องกดใหม่ (เหมือนโทรคุย)
+     • **พูดแทรกได้** ระหว่างที่มันกำลังพูด เสียงเก่าหยุดทันที
+     • เงียบ 8 วิ = ปิดเอง (จะได้ไม่ฟังค้างทั้งวัน)
+   กดสั้น = ทำงานแบบเดิม (ฟังรอบเดียว) — คนที่ชินของเดิมไม่ต้องเรียนรู้ใหม่ */
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, recOn=false;
-mic.onclick=function(){
+var chatMode=false;        /* โหมดคุยต่อเนื่อง */
+var chatIdle=null;         /* ตัวนับเงียบ */
+var CHAT_IDLE_MS=8000;
+
+/* 🔇 หยุดเสียงที่กำลังพูดอยู่ — ใช้ตอนคนพูดแทรก */
+function hushNow(){
+  try{ if(typeof audio!=="undefined" && audio){ audio.pause(); audio=null; } }catch(e){}
+  try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+  try{ window.__orbVoice&&window.__orbVoice(0); }catch(e){}
+}
+
+function chatIdleReset(){
+  if(chatIdle) clearTimeout(chatIdle);
+  if(!chatMode) return;
+  chatIdle=setTimeout(function(){
+    if(!chatMode) return;
+    setChatMode(false);
+    tag("ปิดโหมดคุยต่อเนื่องแล้ว (เงียบไปสักพัก)");
+  }, CHAT_IDLE_MS);
+}
+
+function setChatMode(on){
+  chatMode=!!on;
+  mic.classList.toggle("chat", chatMode);
+  mic.title = chatMode ? "โหมดคุยต่อเนื่อง — กดเพื่อปิด" : "กดพูด · กดค้างเพื่อคุยต่อเนื่อง";
+  if(chatMode){ tag("โหมดคุยต่อเนื่อง — พูดได้เลย ไม่ต้องกดไมค์อีก"); chatIdleReset(); }
+  else { if(chatIdle) clearTimeout(chatIdle); try{rec&&rec.stop()}catch(e){} }
+}
+
+function micStart(){
   if(!SR){ say("เบราว์เซอร์นี้ยังพูดใส่ไม่ได้ — พิมพ์ถามได้เลยครับ"); ask.focus(); return; }
-  if(recOn){ try{rec.stop()}catch(e){} return; }
+  if(recOn) return;
   try{
     rec=new SR(); rec.lang="th-TH"; rec.interimResults=true; rec.continuous=false;
-    rec.onstart=function(){ recOn=true; mic.classList.add("rec"); ask.placeholder="กำลังฟัง…"; };
+    rec.onstart=function(){ recOn=true; mic.classList.add("rec"); ask.placeholder=chatMode?"คุยต่อได้เลย…":"กำลังฟัง…"; };
     rec.onresult=function(ev){
       var t=""; for(var i=0;i<ev.results.length;i++) t+=ev.results[i][0].transcript;
       ask.value=t;
+      /* 🔇 ได้ยินเสียงคนแล้ว = หยุดที่กำลังพูดทันที (พูดแทรกได้) */
+      if(t.trim()) hushNow();
+      chatIdleReset();
       if(ev.results[ev.results.length-1].isFinal){ try{rec.stop()}catch(e){} send(t); }
     };
     rec.onerror=function(ev){
       recOn=false; mic.classList.remove("rec"); ask.placeholder="พิมพ์ถาม หรือกดไมค์พูด…";
-      if(ev&&ev.error==="not-allowed") say("ยังไม่ได้อนุญาตให้ใช้ไมค์ — เปิดในตั้งค่าเบราว์เซอร์");
-      else if(ev&&ev.error==="no-speech") say("ไม่ได้ยินเสียงครับ ลองใหม่");
+      if(ev&&ev.error==="not-allowed"){ setChatMode(false); say("ยังไม่ได้อนุญาตให้ใช้ไมค์ — เปิดในตั้งค่าเบราว์เซอร์"); }
+      else if(ev&&ev.error==="no-speech" && !chatMode) say("ไม่ได้ยินเสียงครับ ลองใหม่");
+      /* โหมดคุยต่อเนื่อง + ไม่ได้ยินเสียง = เงียบๆ ฟังต่อ ไม่ต้องบ่น */
     };
-    rec.onend=function(){ recOn=false; mic.classList.remove("rec"); ask.placeholder="พิมพ์ถาม หรือกดไมค์พูด…"; };
+    rec.onend=function(){
+      recOn=false; mic.classList.remove("rec");
+      ask.placeholder=chatMode?"คุยต่อได้เลย…":"พิมพ์ถาม หรือกดไมค์พูด…";
+      /* 🔁 โหมดคุยต่อเนื่อง: ฟังต่อเอง เว้นแต่กำลังรอคำตอบอยู่ (ตัวส่งเรียกกลับมาเอง) */
+      if(chatMode && !busy) setTimeout(function(){ if(chatMode && !recOn && !busy) micStart(); }, 300);
+    };
     rec.start();
   }catch(e){ say("เปิดไมค์ไม่ได้ครับ"); }
-};
+}
+
+/* กดสั้น = ฟังรอบเดียว (ของเดิม) · กดค้าง 500ms = เปิด/ปิดโหมดคุยต่อเนื่อง */
+var micHold=null, micHeld=false;
+function micDown(){
+  micHeld=false;
+  micHold=setTimeout(function(){ micHeld=true; setChatMode(!chatMode); if(chatMode) micStart(); }, 500);
+}
+function micUp(){
+  if(micHold) clearTimeout(micHold);
+  if(micHeld) return;                          /* กดค้างไปแล้ว ไม่ต้องทำซ้ำ */
+  if(chatMode){ setChatMode(false); return; }   /* อยู่ในโหมดคุย = กดเพื่อปิด */
+  if(recOn){ try{rec.stop()}catch(e){} return; }
+  micStart();
+}
+mic.addEventListener("mousedown", micDown);
+mic.addEventListener("mouseup", micUp);
+mic.addEventListener("mouseleave", function(){ if(micHold) clearTimeout(micHold); });
+mic.addEventListener("touchstart", function(e){ e.preventDefault(); micDown(); }, {passive:false});
+mic.addEventListener("touchend", function(e){ e.preventDefault(); micUp(); }, {passive:false});
 
 
 /* ══ ⚙️ ตั้งค่า JARVIS — ภูม 2026-12-17 ══════════════════════════════

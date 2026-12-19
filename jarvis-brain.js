@@ -360,10 +360,16 @@ function briefJobStatus(d) {
     customer: j.customer,
     total: j.total,
     summary: j.summary,
+    /* 🔴 ภูม 2026-12-19 — AXIS พูดว่า "(ท้าย 1809)" แล้วพอถามกลับ มันบอกไม่รู้
+          ต้นเหตุ: ที่นี่ส่งแต่เลขเต็ม แต่คำสั่งบอกให้ "พูด 6 ตัวท้าย"
+                  ⇒ สมองย่อเอง แล้วย่อผิด (SF1586650891809-2/2 ได้ "1809" ไม่ใช่ "891809")
+          ⇒ ย่อให้เสร็จแล้วส่งไปเลย สมองไม่ต้องเดา */
     latest: (j.pieces || []).slice(0, 8).map((p) => ({
-      tracking: p.tracking, boxes: p.boxes, cbm: p.cbm, now: p.now,
+      tracking: p.tracking, ท้าย6: tail6(p.tracking), ใบที่: pieceOf(p.tracking),
+      boxes: p.boxes, cbm: p.cbm, now: p.now,
       lastDate: (p.steps || []).filter((s) => s.date).slice(-1).map((s) => s.date)[0] || null,
     })),
+    วิธีตอบ: "พูด: ใช้เลขใน ท้าย6 เท่านั้น **ห้ามย่อเลขเต็มเอง** · เขียนในแชท: ใส่เลขเต็มได้",
   };
 }
 
@@ -679,7 +685,20 @@ function createJarvis(pacredGet, extra) {
     }
     if (name === "track_find") {
       const d = await pacredGet("warehouse");
-      return briefTrack(d, a.tracking);
+      const r = briefTrack(d, a.tracking);
+      /* 🪤 ภูม 2026-12-19 — ท่อโกดังมีเฉพาะ "ของที่อยู่บนชั้นในโกดังไทย"
+            ⇒ ของที่ยังอยู่จีน / ส่งออกไปแล้ว หาไม่เจอ แล้วตอบว่า "ไม่พบ" ทั้งที่มีในระบบ
+            ⇒ หาไม่เจอในโกดัง ให้ถามท่อสถานะงานต่อ (ตัวนั้นเห็นทุกขั้น) */
+      if (r && r.found === 0) {
+        try {
+          const j = await pacredGet("job-status", { ask: String(a.tracking || "") });
+          const s2 = briefJobStatus(j);
+          if (s2 && !s2.error && s2.total) {
+            return { ...s2, หมายเหตุ: "ไม่ได้อยู่บนชั้นในโกดังไทย — นี่คือสถานะล่าสุดในระบบ" };
+          }
+        } catch (e) { /* ถามต่อไม่ได้ ก็ตอบเท่าที่รู้ */ }
+      }
+      return r;
     }
     if (name === "work_board") {
       /* 6 ท่อที่มีอยู่แล้วฝั่งเว็บ Pacred — รวมไว้ที่เดียว ไม่แตกเป็นเครื่องมือละตัว */

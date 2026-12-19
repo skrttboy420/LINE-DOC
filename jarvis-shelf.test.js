@@ -6,7 +6,7 @@
  *    ต้นเหตุ: ท่อฝั่งเว็บคืนช่องชื่อ `jobs` แต่โค้ดมองหา `rows` ⇒ ได้ว่างทุกครั้ง
  */
 const assert = require("node:assert/strict");
-const { briefWarehouse, briefTrack, tail6, pieceOf, cleanTrack, splitPrs } = require("./jarvis-brain");
+const { briefWarehouse, briefTrack, tail6, pieceOf, cleanTrack, splitPrs , briefJobStatus } = require("./jarvis-brain");
 
 let pass = 0, fail = 0;
 function it(name, fn) {
@@ -271,6 +271,33 @@ it("🔴 เลขเดียวที่เสียงแทรกช่อ�
   const r = briefTrack(feed, "552 111");
   assert.equal(r.ถามหลายเลข, undefined, "ช่องว่างไม่ใช่ตัวคั่น");
   assert.equal(r.เจอ, "1 ใบ");
+});
+
+console.log("\n📋 สถานะงาน — เลขย่อต้องถูก (ภูมเจอ 12-19)");
+
+it("🔴 ส่งเลขย่อไปให้สมอง ไม่ให้มันย่อเอง", () => {
+  const r = briefJobStatus({ jobStatus: { ok:true, asked:"PR168", total:1, summary:"เข้าโกดังจีน",
+    pieces:[{ tracking:"SF1586650891809-2/2", boxes:1, now:"เข้าโกดังจีน", steps:[] }] }});
+  assert.equal(r.latest[0].ท้าย6, "891809", "ของจริงที่ภูมเจอ — เคยพูดผิดเป็น 1809");
+  assert.equal(r.latest[0].ใบที่, "2/2");
+  assert.equal(r.latest[0].tracking, "SF1586650891809-2/2", "เลขเต็มยังอยู่");
+});
+
+it("มีวิธีตอบกำกับ ห้ามย่อเอง", () => {
+  const r = briefJobStatus({ jobStatus: { ok:true, total:1,
+    pieces:[{ tracking:"79055599897463", boxes:1, steps:[] }] }});
+  assert.match(r.วิธีตอบ, /ห้ามย่อเลขเต็มเอง/);
+  assert.equal(r.latest[0].ท้าย6, "897463");
+});
+
+it("ไม่เจอในระบบ = ไม่มี latest ไม่พัง", () => {
+  const r = briefJobStatus({ jobStatus: { ok:true, total:0 } });
+  assert.equal(r.found, 0);
+});
+
+it("อ่านไม่ได้ = บอกตรงๆ", () => {
+  assert.ok(briefJobStatus({ jobStatus: { ok:false, error:"พัง" } }).error);
+  assert.ok(briefJobStatus({}).error);
 });
 
 console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");

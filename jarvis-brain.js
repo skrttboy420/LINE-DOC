@@ -97,7 +97,10 @@ const TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          tracking: { type: "string", description: "เลขแทรคเต็ม หรือ 6 ตัวท้าย เช่น 242488" },
+          tracking: {
+            type: "string",
+            description: "เลขแทรคเต็ม หรือ 6 ตัวท้าย เช่น 242488 · **หลายเลขพร้อมกันได้** คั่นด้วยจุลภาค",
+          },
         },
         required: ["tracking"],
       },
@@ -113,7 +116,12 @@ const TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          pr: { type: "string", description: "รหัสลูกค้า เช่น PR479 (ไม่ใส่ = เอาทั้งโกดัง)" },
+          pr: {
+            type: "string",
+            description:
+              "รหัสลูกค้า เช่น PR479 · **ถามหลายรายพร้อมกันได้** คั่นด้วยจุลภาค เช่น \"PR1156, PR1223\" " +
+              "(ไม่ใส่ = เอาทั้งโกดัง)",
+          },
         },
       },
     },
@@ -368,6 +376,30 @@ function briefInbound(d) {
   };
 }
 
+/** ตัวเลขไทย → อารบิก (ตัวจับเสียงบางตัวคืน ๕๕๒ มา) */
+const THAI_DIGITS = { "๐": "0", "๑": "1", "๒": "2", "๓": "3", "๔": "4", "๕": "5", "๖": "6", "๗": "7", "๘": "8", "๙": "9" };
+
+/**
+ * ล้างเลขแทรคที่ "คนพูด" ให้เทียบได้
+ *
+ * 🔴 ภูม 2026-12-19 *"ภูมิพูดไปว่า 552111 แต่มันจับเสียงแล้วมันกลับแยกเป็น 552 111
+ *    เว้นวรรคให้อะ Ai มันเลยหาข้อมูลให้ไม่เจออะดิ"*
+ *
+ * ตัวจับเสียงชอบใส่ช่องว่างคั่นเลขเป็นกลุ่ม (552 111) · บางทีได้ขีดหรือจุดคั่นมาด้วย
+ * ⇒ ตัดทุกอย่างที่ไม่ใช่ตัวอักษร/ตัวเลขออก แล้วค่อยเทียบ
+ * 🔑 ไม่ตัด `-3/3` ของกล่องแตกทิ้ง — เก็บไว้เป็นรูปแบบมาตรฐาน `ฐาน-n/m`
+ */
+function cleanTrack(v) {
+  let t = String(v == null ? "" : v).trim().toUpperCase();
+  t = t.replace(/[๐-๙]/g, (d) => THAI_DIGITS[d] || d);
+  /* เก็บเลขใบของกล่องแตกไว้ก่อน (ช่องว่างในนั้นก็โดนล้างด้วย) */
+  const piece = t.match(/-\s*(\d+)\s*\/\s*(\d+)\s*$/);
+  if (piece) t = t.slice(0, piece.index);
+  /* ตัดทุกอย่างที่ไม่ใช่ A-Z 0-9 — ช่องว่าง · ขีด · จุด · ลูกน้ำ ที่เสียงแทรกมา */
+  t = t.replace(/[^A-Z0-9]/g, "");
+  return piece ? t + "-" + piece[1] + "/" + piece[2] : t;
+}
+
 /**
  * 6 ตัวท้ายของเลขแทรค — ใช้ตอนพูด ให้สั้นพอฟังรู้เรื่อง
  *
@@ -376,14 +408,13 @@ function briefInbound(d) {
  *    ⇒ ตัดเลขใบ (`-n/m`) ออกก่อน แล้วค่อยหยิบ 6 ตัวท้ายของเลขฐาน
  */
 function tail6(v) {
-  const t = String(v == null ? "" : v).trim().toUpperCase();
-  const base = t.replace(/-\d+\/\d+$/, "");
+  const base = cleanTrack(v).replace(/-\d+\/\d+$/, "");
   return base.length <= 6 ? base : base.slice(-6);
 }
 
 /** เลขใบของกล่องแตก (`-3/3`) — ไม่มี = null */
 function pieceOf(v) {
-  const m = String(v == null ? "" : v).trim().match(/-(\d+\/\d+)$/);
+  const m = cleanTrack(v).match(/-(\d+\/\d+)$/);
   return m ? m[1] : null;
 }
 
@@ -398,20 +429,36 @@ function pieceOf(v) {
  *    ไม่งั้นตอบ "1 กล่อง" ทั้งที่ลูกค้ามี 5 กล่อง
  */
 function briefTrack(d, tracking) {
-  const q = String(tracking == null ? "" : tracking).trim().toUpperCase();
+  /* 🧺 หลายเลขพร้อมกัน — คั่นด้วยจุลภาค (ภูม 2026-12-19)
+        🪤 แต่เสียงพูดก็แทรกช่องว่างกลางเลขเดียว ("552 111") ⇒ ใช้ช่องว่างเป็นตัวคั่นไม่ได้
+           ⇒ คั่นด้วย **จุลภาค/เซมิโคลอนเท่านั้น** · ช่องว่างถือว่าเป็นเลขเดียวกัน */
+  const many = String(tracking == null ? "" : tracking)
+    .split(/[,;]+/).map((x) => cleanTrack(x)).filter(Boolean);
+  if (many.length > 1) {
+    return {
+      ถามหลายเลข: many.length,
+      รายละเอียด: many.slice(0, 10).map((one) => ({ เลข: one, ...briefTrack(d, one) })),
+      วิธีตอบ: "พูด: ไล่ทีละเลข สั้นๆ · เขียนในแชท: แจงแทรคเต็มของแต่ละเลขด้วย",
+    };
+  }
+
+  /* 🔴 เสียงพูดแทรกช่องว่างให้ ("552 111") ⇒ ต้องล้างก่อนเทียบ ไม่งั้นหาไม่เจอ (ภูม 12-19) */
+  const q = cleanTrack(tracking);
   if (!q) return { error: "ยังไม่ได้บอกเลขแทรค" };
 
   const w = (d && d.warehouse) || {};
   const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
 
   /* ใส่เลขเต็ม = ต้องตรงหรือเป็นเลขฐานของกล่องแตก · ใส่สั้น = เทียบท้าย */
+  /* เลขในฐานก็ล้างด้วย — กันกรณีมีช่องว่าง/ขีดปนมาตอนคีย์ */
+  const qBase = q.replace(/-\d+\/\d+$/, "");
   const hit = rows.filter((r) => {
-    const t = String(r.tracking || "").trim().toUpperCase();
+    const t = cleanTrack(r.tracking);
     if (!t) return false;
     if (t === q) return true;
-    const base = t.split("-")[0];           // ตัด -1/5 ออก ได้เลขฐาน
-    if (base === q) return true;
-    return q.length >= 4 && (t.endsWith(q) || base.endsWith(q));
+    const base = t.replace(/-\d+\/\d+$/, "");
+    if (base === qBase) return true;
+    return qBase.length >= 4 && (t.endsWith(qBase) || base.endsWith(qBase));
   });
 
   if (!hit.length) {
@@ -461,16 +508,50 @@ function briefTrack(d, tracking) {
  * 🔑 ภูม: พูดให้กระชับ — บอกเฉพาะใบที่ **มีชั้นแล้ว** ส่วนที่เหลือสรุปเป็นจำนวน
  *    แต่ข้อความในแชทต้องแจงว่าใบไหนยังไม่มีชั้น ⇒ ส่งทั้ง 2 ชุดให้สมองเลือกใช้
  */
+/** แยกรหัสลูกค้าหลายตัวจากข้อความ — "PR1156, PR1223" หรือ "pr1156 pr1223" */
+function splitPrs(v) {
+  const out = [];
+  const seen = new Set();
+  for (const p of String(v == null ? "" : v).toUpperCase().split(/[\s,;]+/)) {
+    const t = p.trim().replace(/[^A-Z0-9]/g, "");
+    if (!t || seen.has(t)) continue;
+    seen.add(t);
+    out.push(t);
+  }
+  return out;
+}
+
 function briefWarehouse(d, pr) {
   const w = (d && d.warehouse) || {};
   const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+  /* 🧺 ภูม 2026-12-19 — ถามหลายรายพร้อมกันได้ ("PR1156 กับ PR1223 อยู่ชั้นไหนบ้าง") */
+  const wants = splitPrs(pr);
   let list = rows;
-  if (pr) {
-    const want = String(pr).toUpperCase();
-    list = rows.filter((r) => String(r.memberCode || r.pr || r.userid || "").toUpperCase() === want);
+  if (wants.length) {
+    const set = new Set(wants);
+    list = rows.filter((r) => set.has(String(r.memberCode || r.pr || r.userid || "").toUpperCase()));
   }
   if (!list.length) {
-    return { found: 0, note: pr ? `ไม่เจองานของ ${String(pr).toUpperCase()} บนชั้นวางในโกดังไทย` : "ยังไม่มีของบนชั้น" };
+    return {
+      found: 0,
+      note: wants.length
+        ? `ไม่เจองานของ ${wants.join(" · ")} บนชั้นวางในโกดังไทย`
+        : "ยังไม่มีของบนชั้น",
+    };
+  }
+
+  /* ถามหลายราย = แยกให้ทีละราย ไม่ปนกันจนคนฟังงง */
+  if (wants.length > 1) {
+    const perPr = wants.map((code) => {
+      const mine = list.filter((r) => String(r.memberCode || r.pr || r.userid || "").toUpperCase() === code);
+      const one = briefWarehouse({ jobs: mine }, code);
+      return { รหัส: code, ...(one.found === 0 ? { ไม่มีของบนชั้น: true } : one) };
+    });
+    return {
+      ถามหลายราย: wants,
+      รายละเอียด: perPr,
+      วิธีตอบ: "พูด: ไล่ทีละราย สั้นๆ รายละ 1 บรรทัด · เขียนในแชท: แจงแทรคที่ยังไม่มีชั้นของแต่ละรายด้วย",
+    };
   }
 
   const slotOf = (r) => {
@@ -890,4 +971,4 @@ function createJarvis(pacredGet, extra) {
   return { ask, greet, modeCommandOf, runTool, TOOLS };
 }
 
-module.exports = { createJarvis, modeCommandOf, plainifyTools, briefJobStatus, briefInbound, briefWarehouse, briefTrack, tail6, pieceOf };
+module.exports = { createJarvis, modeCommandOf, plainifyTools, briefJobStatus, briefInbound, briefWarehouse, briefTrack, tail6, pieceOf, cleanTrack, splitPrs };

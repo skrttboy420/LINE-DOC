@@ -1010,6 +1010,15 @@ function sendMedia(file, askText) {
       busy = false;
       return send(heard);   /* ส่งเข้าสมองเหมือนคนพิมพ์มาเอง */
     }
+    /* 🏷 ป้ายกล่อง — อ่านเลขแทรคได้แล้ว ส่งถาม AXIS ต่อเหมือนคนพิมพ์เอง (ภูม 2026-12-19)
+       โชว์ก่อนว่าอ่านได้เลขอะไร คนจะได้รู้ว่าอ่านผิดตรงไหนถ้าคำตอบเพี้ยน */
+    if (res.j.kind === "label" && res.j.ask) {
+      var got = res.j.found || {};
+      var seen = (got.tracks || []).concat(got.codes || []);
+      if (seen.length) tag("อ่านป้ายได้: " + seen.join(" · "));
+      busy = false;
+      return send(res.j.ask);
+    }
     var t = res.j.text || "อ่านแล้วแต่ไม่มีอะไรจะบอกครับ";
     bubble("ai", t);
     chatLog.push({ role: "assistant", content: t });

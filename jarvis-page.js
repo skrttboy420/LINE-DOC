@@ -21,6 +21,7 @@ const { appById } = require("./app-access");
 const { injectRail } = require("./app-rail");
 const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
 const { transcribe, readFiles, canRead, MAX_AUDIO, MAX_FILE } = require("./axis-media");
+const { LABEL_PROMPT, pickFromLabel, askFromLabel } = require("./axis-label");
 const { sayable } = require("./axis-speech");
 
 const APP_ID = "jarvis";
@@ -242,6 +243,32 @@ function mountJarvis(app, jarvis, session, staffReg, memory) {
           return res.status(415).json({ error: "ไฟล์ชนิดนี้ยังอ่านไม่ได้ครับ (รับรูป · PDF · Excel · Word · ข้อความ)" });
         }
         if (buf.length > MAX_FILE) return res.status(413).json({ error: "ไฟล์ใหญ่เกิน 12 MB ครับ" });
+        /* 🏷 ถ่ายป้ายกล่องมา (รูป + ไม่ได้พิมพ์คำถามอะไรมาด้วย) — ภูม 2026-12-19
+              อ่านเลขแทรคจากป้าย แล้วส่งคำถามกลับให้หน้าเว็บถาม AXIS ต่อ
+              ⇒ ได้คำตอบเต็มรูปแบบ (ของใคร · อยู่ชั้นไหน · ยิงรับยัง) เหมือนพิมพ์ถามเอง
+           🔑 พิมพ์คำถามมาด้วย = เขาอยากรู้อย่างอื่น ⇒ ทำตามที่ถาม ไม่ไปเดาว่าเป็นป้าย */
+        const isPhoto = String(mime || "").startsWith("image/");
+        if (isPhoto && !String(ask || "").trim()) {
+          try {
+            const lab = await readFiles([{ buf, mime, name }], LABEL_PROMPT);
+            const found = pickFromLabel(lab.text);
+            const follow = askFromLabel(found);
+            if (follow) {
+              return res.json({
+                kind: "label",
+                text: "อ่านป้ายได้แล้วครับ กำลังหาให้…",
+                found,
+                ask: follow,   /* หน้าเว็บเอาไปยิงถาม AXIS ต่อเอง */
+              });
+            }
+            /* อ่านเลขไม่ได้ = ตอบตามที่เห็นไปก่อน ดีกว่าเงียบ */
+            return res.json({ kind: "file", text: lab.text });
+          } catch (e) {
+            console.error("[jarvis/label]", (e && e.message) || e);
+            /* อ่านป้ายไม่สำเร็จ ⇒ ถอยไปทางเดิม (สรุปรูปธรรมดา) */
+          }
+        }
+
         const r = await readFiles([{ buf, mime, name }], ask);
         return res.json({ kind: "file", text: r.text });
       } catch (e) {

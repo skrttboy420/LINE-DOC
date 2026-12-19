@@ -6,7 +6,7 @@
  *    ต้นเหตุ: ท่อฝั่งเว็บคืนช่องชื่อ `jobs` แต่โค้ดมองหา `rows` ⇒ ได้ว่างทุกครั้ง
  */
 const assert = require("node:assert/strict");
-const { briefWarehouse, briefTrack, tail6, pieceOf } = require("./jarvis-brain");
+const { briefWarehouse, briefTrack, tail6, pieceOf, cleanTrack, splitPrs } = require("./jarvis-brain");
 
 let pass = 0, fail = 0;
 function it(name, fn) {
@@ -167,6 +167,110 @@ it("🔴 กล่องแตกของชุดเดียวกันอ�
   assert.equal(r.เจอ, "2 ใบ");
   assert.equal(r.อยู่บนชั้น.length, 2);
   assert.deepEqual(r.อยู่บนชั้น.map((x) => x.ชั้น).sort(), ["C0104", "C0202"]);
+});
+
+console.log("\n🎙 เสียงพูดแทรกช่องว่าง (ภูมเจอจริง 12-19)");
+
+it("🔴 พูด 552111 แต่เสียงจับได้ 552 111 = ต้องหาเจอ", () => {
+  const feed = { jobs: [{ tracking: "SF1234552111", memberCode: "PR9", location: "A0101", boxes: 1, arrivedAt: "2026-12-18" }] };
+  const r = briefTrack(feed, "552 111");
+  assert.equal(r.เจอ, "1 ใบ");
+  assert.deepEqual(r.แทรคเต็ม, ["SF1234552111"]);
+});
+
+it("เสียงแทรกช่องว่างหลายจุด", () => {
+  assert.equal(cleanTrack("55 2 11 1"), "552111");
+  assert.equal(cleanTrack("SF 158 004 724 2488"), "SF1580047242488");
+});
+
+it("ขีด / จุด / ลูกน้ำ ที่เสียงแทรกมา ก็ล้างออก", () => {
+  assert.equal(cleanTrack("552-111"), "552111");
+  assert.equal(cleanTrack("552.111"), "552111");
+  assert.equal(cleanTrack("552,111"), "552111");
+});
+
+it("ตัวเลขไทยก็อ่านได้", () => {
+  assert.equal(cleanTrack("๕๕๒๑๑๑"), "552111");
+  assert.equal(cleanTrack("๕๕๒ ๑๑๑"), "552111");
+});
+
+it("🪤 เลขใบของกล่องแตกไม่โดนล้างทิ้ง", () => {
+  assert.equal(cleanTrack("SF123-3/3"), "SF123-3/3");
+  assert.equal(cleanTrack("SF 123 - 3 / 3"), "SF123-3/3", "เสียงแทรกช่องว่างรอบขีดด้วย");
+  assert.equal(tail6("SF1580047242488 - 3/3"), "242488");
+});
+
+it("ตัวพิมพ์เล็กก็ได้", () => {
+  assert.equal(cleanTrack("sf123"), "SF123");
+});
+
+it("ว่าง/null = ว่าง ไม่พัง", () => {
+  assert.equal(cleanTrack(""), "");
+  assert.equal(cleanTrack(null), "");
+  assert.equal(cleanTrack(undefined), "");
+});
+
+it("🔴 เลขในฐานที่มีช่องว่างปนตอนคีย์ ก็ยังหาเจอ", () => {
+  const feed = { jobs: [{ tracking: "SF 1234 552111", memberCode: "PR9", location: "A0101", boxes: 1 }] };
+  const r = briefTrack(feed, "552111");
+  assert.equal(r.เจอ, "1 ใบ");
+});
+
+console.log("\n🧺 ถามหลายรายพร้อมกัน");
+
+it("แยกรหัสหลายตัว คั่นจุลภาคหรือเว้นวรรค", () => {
+  assert.deepEqual(splitPrs("PR1156, PR1223"), ["PR1156", "PR1223"]);
+  assert.deepEqual(splitPrs("pr1156 pr1223"), ["PR1156", "PR1223"]);
+  assert.deepEqual(splitPrs("PR1156,PR1156"), ["PR1156"], "ซ้ำนับครั้งเดียว");
+  assert.deepEqual(splitPrs(""), []);
+});
+
+it("ถาม 2 รายพร้อมกัน = แยกให้ทีละราย ไม่ปนกัน", () => {
+  const feed = { jobs: [
+    { tracking: "T1", memberCode: "PR1156", location: "C0102", boxes: 1, arrivedAt: "2026-12-18" },
+    { tracking: "T2", memberCode: "PR1223", location: "A0501", boxes: 2, arrivedAt: "2026-12-18" },
+    { tracking: "T3", memberCode: "PR1223", location: "", boxes: 1, arrivedAt: null },
+  ] };
+  const r = briefWarehouse(feed, "PR1156, PR1223");
+  assert.deepEqual(r.ถามหลายราย, ["PR1156", "PR1223"]);
+  assert.equal(r.รายละเอียด.length, 2);
+  assert.equal(r.รายละเอียด[0].รหัส, "PR1156");
+  assert.equal(r.รายละเอียด[0].อยู่บนชั้นแล้ว, 1);
+  assert.equal(r.รายละเอียด[1].อยู่บนชั้นแล้ว, 1);
+  assert.equal(r.รายละเอียด[1].ยังไม่มีชั้น, 1);
+});
+
+it("🔴 รายที่ไม่มีของ ต้องบอกด้วย ไม่ใช่หายไปเฉยๆ", () => {
+  const feed = { jobs: [{ tracking: "T1", memberCode: "PR1156", location: "C0102", boxes: 1 }] };
+  const r = briefWarehouse(feed, "PR1156, PR9999");
+  assert.equal(r.รายละเอียด.length, 2);
+  assert.equal(r.รายละเอียด[1].รหัส, "PR9999");
+  assert.ok(r.รายละเอียด[1].ไม่มีของบนชั้น);
+});
+
+it("ถามรายเดียวยังได้ทรงเดิม (ไม่พังของเก่า)", () => {
+  const feed = { jobs: [{ tracking: "T1", memberCode: "PR1156", location: "C0102", boxes: 1 }] };
+  const r = briefWarehouse(feed, "PR1156");
+  assert.equal(r.ทั้งหมด, 1);
+  assert.equal(r.ถามหลายราย, undefined);
+});
+
+it("ค้นแทรคหลายเลขพร้อมกัน", () => {
+  const feed = { jobs: [
+    { tracking: "SF111222", memberCode: "PR1", location: "A0101", boxes: 1, arrivedAt: "2026-12-01" },
+    { tracking: "SF333444", memberCode: "PR2", location: "", boxes: 1, arrivedAt: null },
+  ] };
+  const r = briefTrack(feed, "111222, 333444");
+  assert.equal(r.ถามหลายเลข, 2);
+  assert.equal(r.รายละเอียด[0].รหัสลูกค้า, "PR1");
+  assert.equal(r.รายละเอียด[1].ครบไหม, "ยังไม่ครบ");
+});
+
+it("🔴 เลขเดียวที่เสียงแทรกช่องว่าง ต้องไม่ถูกหั่นเป็นหลายเลข", () => {
+  const feed = { jobs: [{ tracking: "SF1234552111", memberCode: "PR9", location: "A0101", boxes: 1 }] };
+  const r = briefTrack(feed, "552 111");
+  assert.equal(r.ถามหลายเลข, undefined, "ช่องว่างไม่ใช่ตัวคั่น");
+  assert.equal(r.เจอ, "1 ใบ");
 });
 
 console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");

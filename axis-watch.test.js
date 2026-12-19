@@ -29,6 +29,9 @@ async function main() {
     assert.equal(W.keyOf({ ftracking: " B2 " }), "B2");
     assert.equal(W.keyOf("C3"), "C3");
     assert.equal(W.keyOf({ อะไรไม่รู้: 1 }), "");
+    /* 🚨 ท่อ stuck ส่ง key มาเอง — ต้องชนะช่องอื่น ไม่งั้นใบเดียวกันที่ค้าง 2 แบบจะทับกัน */
+    assert.equal(W.keyOf({ key: "no-shelf:A1", tracking: "A1" }), "no-shelf:A1");
+    assert.equal(W.keyOf({ key: "partial:A1 @ C1", tracking: "A1" }), "partial:A1 @ C1");
     assert.equal(W.keyOf(null), "");
   });
 

@@ -42,7 +42,8 @@ function dueNow(lastAt, nowMs) {
 function keyOf(row) {
   if (!row) return "";
   if (typeof row === "string") return row.trim();
-  const v = row.track || row.tracking || row.ftracking || row.code || row.no || row.id;
+  /* 🔑 ท่อ stuck ส่ง key มาเอง (กันชนกันระหว่าง "ไม่ขึ้นชั้น" กับ "มาไม่ครบ" ของใบเดียวกัน) */
+  const v = row.key || row.track || row.tracking || row.ftracking || row.code || row.no || row.id;
   return String(v == null ? "" : v).trim();
 }
 
@@ -119,6 +120,10 @@ async function runWatch(deps) {
     /* ป้ายสั้นๆ พอให้รู้เรื่อง — ยาวกว่านี้ล้นจอแจ้งเตือนบนมือถือ */
     { q: "lots-missing", label: "ของขาดจาก MOMO" },
     { q: "risky-tracks", label: "แทรคเสี่ยง" },
+    /* 🚨 ภูม 2026-12-19 — *"บอกเองเมื่อของค้างผิดปกติ"*
+       ถึงไทยเกิน 5 วันยังไม่เก็บเข้าชั้น · กล่องแตกในตู้เดียวมาไม่ครบ
+       🔴 ท่อนับ "ครบไหม" ทีละตู้ ไม่ใช่ทั้งชุด — ชุดเดียวมาคนละตู้ได้ (ภูมถามเอง) */
+    { q: "stuck", label: "ของค้างในโกดัง" },
   ];
   const results = [];
   for (const w of WATCH) {

@@ -171,6 +171,19 @@
     display:grid;place-items:center;cursor:pointer;position:relative;padding:0}
   .mic svg{width:21px;height:21px;fill:var(--gold-hi)}
   /* 🎙 โหมดคุยต่อเนื่อง — เขียวค้างไว้ให้รู้ว่ายังฟังอยู่ (ภูม 2026-12-19) */
+  /* 🔊 แผงเลือกเสียง (ภูม 2026-12-20) */
+  .vrow{display:block}
+  .vgrp{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .vbtn{flex:1 1 auto;min-width:64px;padding:8px 10px;border-radius:10px;cursor:pointer;
+        border:1px solid rgba(240,168,74,.28);background:rgba(240,168,74,.06);
+        color:var(--ink);font:inherit;font-size:13px;transition:.15s}
+  .vbtn:hover{background:rgba(240,168,74,.14)}
+  .vbtn.on{border-color:var(--gold-hi);background:rgba(240,168,74,.22);color:var(--gold-hi);font-weight:600}
+  .vtest{margin-top:10px;width:100%;padding:9px;border-radius:10px;cursor:pointer;
+         border:1px solid rgba(240,168,74,.4);background:rgba(240,168,74,.12);
+         color:var(--gold-hi);font:inherit;font-size:13px;font-weight:600}
+  .vtest:hover{background:rgba(240,168,74,.2)}
+  .vtest:disabled{opacity:.5;cursor:default}
   .mic.chat{border-color:#22c55e;background:radial-gradient(circle at 50% 35%,rgba(34,197,94,.3),rgba(34,197,94,.06))}
   .mic.chat svg{fill:#86efac}
   .mic.rec{border-color:#ff6b4a;background:radial-gradient(circle at 50% 35%,rgba(255,107,74,.4),rgba(255,107,74,.08))}
@@ -224,6 +237,17 @@
       <div class="tx"><b>อ่านคำตอบออกเสียง</b>
         <i>ปิดไว้ตอนอยู่ที่ประชุมหรือที่เงียบๆ ได้</i></div>
       <div class="sw" id="sw-voice"></div>
+    </div>
+
+    <!-- 🔊 เลือกเสียง — ภูม 2026-12-20 *"ปุ่มตั้งค่าเพศชายหญิง · ปรับความเร็ว · ปุ่มทดสอบ"* -->
+    <div class="row vrow" id="voicePick">
+      <div class="tx" style="width:100%">
+        <b>เสียงที่ใช้พูด</b>
+        <i>เลือกแล้วกดทดสอบฟังได้เลย</i>
+        <div class="vgrp" id="vGender"></div>
+        <div class="vgrp" id="vRate"></div>
+        <button type="button" class="vtest" id="vTest">▶︎ ทดสอบเสียง</button>
+      </div>
     </div>
 
     <div class="row" data-k="line">
@@ -689,9 +713,44 @@ var CHIPS_ON=["สรุปงานวันนี้","PR847 ตอนนี�
               "สรุปงานเมื่อวาน","PR479 อยู่ชั้นไหนในโกดัง","ของที่ MOMO แจ้งแต่ไม่ครบ",
               "รอบมอบงานคนขับวันนี้","งานรอตอบพิกัด","หัก ณ ที่จ่ายของเราคิดยังไง"];
 var CHIPS_OFF=["เปิดระบบ Pacred","ช่วยอะไรได้บ้าง","จำไว้นะว่า…"];
+
+/* 💡 ปุ่มลัดฉลาด — ภูม 2026-12-20 *"ตอนนี้ปุ่มใต้แชทเป็นชุดเดิมตลอด … อันนี้ดีเลย เอามาด้วย"*
+   ถาม PR มา = ขึ้นปุ่มที่ถามต่อเรื่องรายนั้นได้เลย ไม่ต้องพิมพ์รหัสซ้ำ
+   🔑 ยึดเรื่องล่าสุดที่คุย ไม่ใช่คำถามเดียว (คุยต่อหลายตาก็ยังตรงเรื่อง) */
+var chipTopic=null;
+
+function chipsFor(topic){
+  if(!pacredOn) return CHIPS_OFF;
+  var t=topic||{};
+  if(t.pr) return [
+    t.pr+" อยู่ชั้นไหน",
+    t.pr+" กี่กล่อง",
+    t.pr+" นัดรับวันไหน",
+    t.pr+" ตอนนี้สถานะอะไร",
+    "วันนี้มีนัดอะไรบ้าง",
+  ];
+  if(t.track) return [
+    "แทรค "+t.track+" ของใคร",
+    "แทรค "+t.track+" ยิงรับเข้าแล้วยัง",
+    "แทรค "+t.track+" อยู่ชั้นไหน",
+    "สรุปงานวันนี้",
+  ];
+  return CHIPS_ON;
+}
+
+/* ดึงเรื่องที่คุยอยู่จากข้อความ — รหัสลูกค้าชนะเลขแทรค (คนถามถึงรายคนบ่อยกว่า) */
+function topicFromText(text){
+  var t=String(text||"").toUpperCase();
+  var pr=t.match(/\b(PR|PW)[A-Z0-9]{1,12}\b/g);
+  if(pr && pr.length) return { pr: pr[pr.length-1] };
+  var tk=t.match(/\b[A-Z]{0,4}\d{6,}[A-Z0-9]*\b/g);
+  if(tk && tk.length) return { track: tk[tk.length-1] };
+  return null;
+}
+
 function buildChips(){
   chips.innerHTML="";
-  (pacredOn?CHIPS_ON:CHIPS_OFF).forEach(function(t){
+  chipsFor(chipTopic).forEach(function(t){
     var b=document.createElement("button"); b.className="chip"; b.type="button"; b.textContent=t;
     b.onclick=function(){ send(t); };
     chips.appendChild(b);
@@ -733,6 +792,9 @@ function send(text){
       bubble("ai",a);
       if(j&&j.used&&j.used.length) tag("ดูจาก: "+j.used.map(nameOf).join(" · "));
       if(prefs.voice) speak(a);
+      /* 💡 ปุ่มลัดตามเรื่องที่เพิ่งคุย — คำถามก่อน ถ้าไม่มีค่อยดูคำตอบ (ภูม 2026-12-20) */
+      var nt=topicFromText(q)||topicFromText(a);
+      if(nt){ chipTopic=nt; buildChips(); }
       chatLog.push({role:"user",content:q},{role:"assistant",content:a});
       if(chatLog.length>12) chatLog=chatLog.slice(-12);
     })
@@ -769,6 +831,32 @@ var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, recOn
 var chatMode=false;        /* โหมดคุยต่อเนื่อง */
 var chatIdle=null;         /* ตัวนับเงียบ */
 var CHAT_IDLE_MS=8000;
+
+/* 🔊 เรียกชื่อแล้วตื่น — ภูม 2026-12-20
+   🪤 ตัวจับเสียงไทยสะกด "แอ๊กซิส" ได้หลายแบบ (ไม่ใช่คำในพจนานุกรม) ⇒ รับหลายรูป
+   ⚠️ ชุดคำนี้ต้องตรงกับ axis-greet.js ฝั่งเซิร์ฟเวอร์ (ที่นั่นมีเทสคุม) */
+var WAKE_WORDS=["แอกซิส","แอ๊กซิส","แอคซิส","แอ็คซิส","แอ็กซิส","แอคซิล","แอกซิล","แอ็กซี","แอกซี","แอคซี","axis","แอ็คซี่","แอคซี่","แอกซี่","แอ๊กซี่"];
+var WAKE_REPLIES=["ว่าไงครับ","ครับผม","ครับ ว่ามาเลย","มีอะไรครับ","ฟังอยู่ครับ","ว่าไงครับ{ชื่อ}","ครับ{ชื่อ}","ว่ามาเลยครับ","จัดมาเลยครับ","ครับ ผมอยู่นี่"];
+
+function wakeMatch(text){
+  var t=String(text||"").trim().toLowerCase();
+  if(!t) return null;
+  t=t.replace(/^(เฮ้|เฮ้ย|เห้ย|นี่|โอเค|ok|hey|hi)\s*/i,"").trim();
+  for(var i=0;i<WAKE_WORDS.length;i++){
+    var w=WAKE_WORDS[i];
+    if(t.indexOf(w)!==0) continue;
+    return { rest: t.slice(w.length).replace(/^[\s,.!?ๆ]+/,"").trim() };
+  }
+  return null;
+}
+
+/* 🗣 ตอบรับแบบสุ่ม — ภูม: *"ไม่ใช่พอเรียก แล้วมันก็จะตอบแต่ ว่าไงครับ … ดูโรบอทไป"* */
+function wakeReply(){
+  var me=(window.__AXIS_NAME__||"").trim();
+  var useName=me && Math.random()<0.4;
+  var pick=WAKE_REPLIES[Math.floor(Math.random()*WAKE_REPLIES.length)];
+  return pick.replace("{ชื่อ}", useName?" "+me:"");
+}
 
 /* 🔇 หยุดเสียงที่กำลังพูดอยู่ — ใช้ตอนคนพูดแทรก */
 function hushNow(){
@@ -807,7 +895,24 @@ function micStart(){
       /* 🔇 ได้ยินเสียงคนแล้ว = หยุดที่กำลังพูดทันที (พูดแทรกได้) */
       if(t.trim()) hushNow();
       chatIdleReset();
-      if(ev.results[ev.results.length-1].isFinal){ try{rec.stop()}catch(e){} send(t); }
+      if(ev.results[ev.results.length-1].isFinal){
+        try{rec.stop()}catch(e){}
+        /* 🔊 เรียกชื่อเฉยๆ = ตอบรับสั้นๆ แล้วฟังต่อ ไม่ต้องส่งเข้าสมอง (ภูม 2026-12-20) */
+        var w=wakeMatch(t);
+        if(w && !w.rest){
+          ask.value="";
+          var r=wakeReply();
+          bubble("ai", r);
+          if(prefs.voice) speak(r);
+          if(!chatMode) setChatMode(true);   /* เรียกชื่อ = เปิดโหมดคุยต่อเนื่องให้เลย */
+          else chatIdleReset();
+          busy=false;
+          setTimeout(function(){ if(chatMode && !recOn && !busy) micStart(); }, 400);
+          return;
+        }
+        /* เรียกชื่อแล้วสั่งต่อในประโยคเดียว = ตัดชื่อออก ส่งแต่คำสั่ง */
+        send(w && w.rest ? w.rest : t);
+      }
     };
     rec.onerror=function(ev){
       recOn=false; mic.classList.remove("rec"); ask.placeholder="พิมพ์ถาม หรือกดไมค์พูด…";
@@ -884,7 +989,7 @@ function loadPrefs(){
       pushKey=j.pushKey||null; pushOk=!!j.pushReady; canSave=!!j.canSave;
       /* 🔮 ตั้งหน้าตาลูกแก้วตามที่เคยเลือกไว้ ("สุ่มทุกครั้ง" จะสุ่มใหม่ตรงนี้) */
       if(window.__orbSkin) window.__orbSkin(prefs.orb||"mesh");
-      paintPrefs(); paintOrbs();
+      paintPrefs(); paintOrbs(); paintVoicePick();
     }).catch(function(){});
 }
 
@@ -902,6 +1007,62 @@ function savePref(k,v){
       prefs=j.prefs||prefs; paintPrefs(); sheetNote.textContent=""; return true;
     }).catch(function(){ prefs[k]=old; paintPrefs(); sheetNote.textContent="เน็ตสะดุด ลองใหม่อีกทีครับ"; return false; });
 }
+
+/* ══ 🔊 แผงเลือกเสียง — ภูม 2026-12-20 ═════════════════════════════
+   *"ทำเป็นปุ่มตั้งค่าเพศชายหญิงเลยก็ได้นะ ให้ปรับความเร็วพูดได้
+     แล้วทำปุ่มทดสอบเสียงมาด้วย ว่าพูดเร็วหรือช้าแค่ไหน"*
+   ⚠️ รายการนี้ต้องตรงกับ axis-voice.js ฝั่งเซิร์ฟเวอร์ (ที่นั่นมีเทสคุม) */
+var V_GENDERS=[{k:"male",label:"เสียงชาย"},{k:"female",label:"เสียงหญิง"}];
+var V_RATES=[{k:"slow",label:"ช้า"},{k:"normal",label:"ปกติ"},{k:"fast",label:"เร็ว"},{k:"faster",label:"เร็วมาก"}];
+var vTestAudio=null;
+
+function voicePickNow(){
+  var p=(prefs&&prefs.voicePick)||{};
+  return {
+    gender: V_GENDERS.some(function(x){return x.k===p.gender}) ? p.gender : "male",
+    rate: V_RATES.some(function(x){return x.k===p.rate}) ? p.rate : "normal",
+  };
+}
+
+function paintVoicePick(){
+  var cur=voicePickNow();
+  [["vGender",V_GENDERS,"gender"],["vRate",V_RATES,"rate"]].forEach(function(set){
+    var box=document.getElementById(set[0]);
+    if(!box) return;
+    box.textContent="";
+    set[1].forEach(function(o){
+      var b=document.createElement("button");
+      b.type="button";
+      b.className="vbtn"+(cur[set[2]]===o.k?" on":"");
+      b.textContent=o.label;
+      b.onclick=function(){
+        var next=voicePickNow(); next[set[2]]=o.k;
+        savePref("voicePick",next).then(function(){ paintVoicePick(); });
+      };
+      box.appendChild(b);
+    });
+  });
+}
+
+/* 🎧 ปุ่มทดสอบ — ฟังค่าที่กำลังเลือก ก่อนบันทึกก็ได้ */
+(function(){
+  var btn=document.getElementById("vTest");
+  if(!btn) return;
+  btn.onclick=function(){
+    var cur=voicePickNow();
+    try{ if(vTestAudio){ vTestAudio.pause(); vTestAudio=null; } }catch(e){}
+    try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+    btn.disabled=true; btn.textContent="กำลังเล่น…";
+    var done=function(msg){ btn.disabled=false; btn.textContent=msg||"▶︎ ทดสอบเสียง"; };
+    try{
+      var a=new Audio("/jarvis/api/voice?test=1&g="+encodeURIComponent(cur.gender)+"&r="+encodeURIComponent(cur.rate));
+      vTestAudio=a;
+      a.onended=function(){ done(); };
+      a.onerror=function(){ done("▶︎ ทดสอบเสียง"); sheetNote.textContent="เล่นเสียงไม่ได้ ลองใหม่อีกทีครับ"; };
+      a.play().catch(function(){ done(); sheetNote.textContent="เล่นเสียงไม่ได้ ลองใหม่อีกทีครับ"; });
+    }catch(e){ done(); }
+  };
+})();
 
 /* VAPID key มาเป็นข้อความแบบ URL — เบราว์เซอร์ขอเป็นไบต์ */
 function keyToBytes(b64){
@@ -1357,7 +1518,12 @@ function startHoldRecording() {
 
 /* ชื่อคนใช้ */
 fetch("/jarvis/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null})
-  .then(function(j){ if(j&&j.name) document.getElementById("who").textContent=j.name; })
+  .then(function(j){
+    if(!j||!j.name) return;
+    document.getElementById("who").textContent=j.name;
+    /* 🔊 เก็บชื่อเล่นไว้ให้คำตอบรับเรียกใช้ — ตัดรหัสพนักงานออก ("ภูมิ · AD008" → "ภูมิ") */
+    window.__AXIS_NAME__=String(j.name).split("·")[0].trim();
+  })
   .catch(function(){});
 
 /* 👋 ทักตอนเปิดหน้า — ภูม 2026-12-17 "สรุปงานตอนเช้า"

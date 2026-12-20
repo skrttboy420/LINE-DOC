@@ -104,5 +104,30 @@ it("ยังไม่ตั้งกุญแจที่เซิร์ฟเ�
   assert.deepEqual(r, { sent: 0, dead: [], failed: 0, off: true });
 });
 
+console.log("\n🔊 ค่าเสียงที่เลือก (ภูม 2026-12-20)");
+
+it("เก็บค่าเสียงได้", () => {
+  const out = P.applyPrefs({}, { voicePick: { gender: "female", rate: "fast" } });
+  assert.deepEqual(out.voicePick, { gender: "female", rate: "fast" });
+});
+
+it("🔴 ค่าแปลกไม่หลุดลงฐาน", () => {
+  const out = P.applyPrefs({}, { voicePick: { gender: "<script>", rate: "999" } });
+  assert.deepEqual(out.voicePick, { gender: "male", rate: "normal" });
+});
+
+it("ไม่ส่งมา = ค่าเดิมไม่หาย", () => {
+  const before = { greet: true, voicePick: { gender: "female", rate: "slow" } };
+  const out = P.applyPrefs(before, { greet: false });
+  assert.deepEqual(out.voicePick, { gender: "female", rate: "slow" });
+});
+
+it("เปลี่ยนค่าเสียง = นับว่าเปลี่ยน (ต้องเขียนฐาน)", () => {
+  assert.equal(P.prefsChanged(
+    { voicePick: { gender: "male", rate: "normal" } },
+    { voicePick: { gender: "female", rate: "normal" } },
+  ), true);
+});
+
 console.log(`\n${fail ? "❌" : "✅"} ${pass} ผ่าน · ${fail} ตก`);
 if (fail) process.exit(1);

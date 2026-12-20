@@ -23,6 +23,7 @@ const { pushReady, publicKey, sendToSubs } = require("./jarvis-push");
 const { transcribe, readFiles, canRead, MAX_AUDIO, MAX_FILE } = require("./axis-media");
 const { LABEL_PROMPT, pickFromLabel, askFromLabel } = require("./axis-label");
 const { sayable } = require("./axis-speech");
+const { voiceSettings, cleanVoicePrefs, TEST_LINE } = require("./axis-voice");
 
 const APP_ID = "jarvis";
 
@@ -58,15 +59,18 @@ const VOICE_CACHE_MAX = 120;
 let voiceQueue = Promise.resolve();
 
 /** แปลงข้อความไทยเป็นเสียงพูด (MP3) — มีที่เก็บ + ลองใหม่ตอนโดนกัน */
-function sayThai(text) {
-  const job = voiceQueue.then(() => sayThaiOnce(text), () => sayThaiOnce(text));
+function sayThai(text, voice) {
+  const job = voiceQueue.then(() => sayThaiOnce(text, voice), () => sayThaiOnce(text, voice));
   /* คิวต้องเดินต่อแม้อันก่อนล้ม — ไม่งั้นพังครั้งเดียวแล้วเงียบตลอดกาล */
   voiceQueue = job.catch(() => {});
   return job;
 }
 
-async function sayThaiOnce(text) {
-  const key = VOICE_NAME + "|" + VOICE_PITCH + "|" + VOICE_RATE + "|" + text;
+async function sayThaiOnce(text, voice) {
+  /* 🔊 ภูม 2026-12-20 — เลือกเสียงชาย/หญิง + ความเร็วได้ (axis-voice.js)
+     ไม่ส่งมา = ค่าเดิมจาก env (เครื่องที่ยังไม่ได้ตั้งค่าจะได้เสียงเดิมเป๊ะ) */
+  const V = voice && voice.name ? voice : { name: VOICE_NAME, pitch: VOICE_PITCH, rate: VOICE_RATE };
+  const key = V.name + "|" + V.pitch + "|" + V.rate + "|" + text;
   const hit = voiceCache.get(key);
   if (hit) return hit;
 
@@ -83,7 +87,7 @@ async function sayThaiOnce(text) {
   for (let round = 0; round <= waits.length; round++) {
     try {
       const tts = new EdgeTTS();
-      await tts.synthesize(text, VOICE_NAME, { rate: VOICE_RATE, pitch: VOICE_PITCH, volume: "0%" });
+      await tts.synthesize(text, V.name, { rate: V.rate, pitch: V.pitch, volume: "0%" });
       const buf = Buffer.from(tts.toBase64(), "base64");
       if (!buf.length) throw new Error("ไม่ได้เสียงกลับมา");
       voiceCache.set(key, buf);
@@ -183,13 +187,20 @@ function mountJarvis(app, jarvis, session, staffReg, memory) {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
     const me = personOf(staff);
-    const raw = String(req.query.t || "").trim().slice(0, 600);
+    /* 🎧 ปุ่มทดสอบเสียง — ภูม 2026-12-20 *"กดแล้วให้ตัวทดลองพูดว่า สวัสดีครับ มีอะไรให้ช่วยครับ"*
+          ส่ง g= / r= มาด้วยได้ เพื่อฟังค่าที่กำลังเลือกอยู่ ก่อนกดบันทึก */
+    const isTest = String(req.query.test || "") === "1";
+    const raw = isTest ? TEST_LINE : String(req.query.t || "").trim().slice(0, 600);
     /* 🗣 สิ่งที่เห็นบนจอ กับ สิ่งที่หูได้ยิน ไม่ต้องเป็นตัวอักษรชุดเดียวกัน (ภูม 2026-12-18)
           ลิงก์ถูกสะกดทีละตัว · ชื่อบริษัทอ่านเพี้ยน · ชื่อย่อถูกอ่านทีละอักษร */
     const t = sayable(raw, process.env.AXIS_SAY_AS);
     if (!t) return res.status(400).json({ error: "ไม่มีข้อความ" });
     try {
-      const buf = await sayThai(t);
+      /* ค่าที่กำลังเลือกบนจอ (ตอนทดสอบ) ชนะค่าที่บันทึกไว้ — จะได้ฟังก่อนบันทึกได้ */
+      const picked = (req.query.g || req.query.r)
+        ? cleanVoicePrefs({ gender: req.query.g, rate: req.query.r })
+        : cleanVoicePrefs((me && me.jarvis_prefs && me.jarvis_prefs.voicePick) || null);
+      const buf = await sayThai(t, voiceSettings(picked));
       res.set("Content-Type", "audio/mpeg");
       res.set("Cache-Control", "no-store");
       res.send(buf);

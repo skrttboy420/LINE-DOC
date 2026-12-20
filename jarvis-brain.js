@@ -19,6 +19,8 @@
 const axios = require("axios");
 const { findPages, allPageNames, jobUrl } = require("./pacred-links");
 const { topicOf, topicHint } = require("./axis-topic");
+const { greetLine } = require("./axis-greet");
+const { briefPlans, rangeOf } = require("./axis-plan-brief");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -83,6 +85,25 @@ const TOOLS = [
             type: "integer",
             description: "ย้อนหลังกี่วัน รวมวันนี้ — วันนี้=1 · 7 วันล่าสุด=7 (ตั้งต้น 1)",
           },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "plan_calendar",
+      description:
+        "ปฏิทินแพลนงาน — นัดรับ/ส่งที่ CS กับเซลแจ้งไว้ " +
+        "ใช้ตอบว่า วันนี้/พรุ่งนี้/สัปดาห์นี้ มีนัดอะไรบ้าง · ลูกค้ารายนี้นัดวันไหน",
+      parameters: {
+        type: "object",
+        properties: {
+          when: {
+            type: "string",
+            description: "ช่วงที่ถาม: today · tomorrow · week (7 วันข้างหน้า) · month (เดือนนี้) — ไม่บอก = today",
+          },
+          pr: { type: "string", description: "รหัสลูกค้า เช่น PR1156 (ไม่ใส่ = ทุกราย)" },
         },
       },
     },
@@ -665,6 +686,10 @@ function plainifyTools(messages) {
 }
 
 function createJarvis(pacredGet, extra) {
+  /* 📅 ปฏิทินแพลนงาน — ภูม 2026-12-20 *"ถามปฏิทินแพลนงานได้ เอาอันนี้ด้วย"*
+     🔑 ปฏิทินอยู่ในฐานของบอทเอง ไม่ต้องถามเว็บ Pacred (เร็วกว่า + ไม่แตะระบบเขา)
+     ไม่ส่งมา = เครื่องมือนี้ตอบว่ายังต่อปฏิทินไม่ได้ (ไม่ล้ม) */
+  const plans = (extra && extra.plans) || null;
   const brain = (extra && extra.brain) || null;
   const memory = (extra && extra.memory) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
@@ -682,6 +707,16 @@ function createJarvis(pacredGet, extra) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "plan_calendar") {
+      if (!plans) return { error: "ยังต่อปฏิทินไม่ได้ครับ" };
+      const r = rangeOf(a.when);
+      try {
+        const rows = await plans.range(r.from, r.to);
+        return briefPlans(rows, { label: r.label, pr: a.pr });
+      } catch (e) {
+        return { error: (e && e.message) || "อ่านปฏิทินไม่ได้" };
+      }
     }
     if (name === "track_find") {
       const d = await pacredGet("warehouse");
@@ -975,24 +1010,25 @@ function createJarvis(pacredGet, extra) {
         วันนี้เราจะเริ่มจากเรื่องอะไรกันดีครับ?"*
       ไม่รู้ว่าเป็นใคร = ตัดคำว่า "คุณ…" ทิ้ง ไม่เดาชื่อ */
   async function greet(staff, pacredOn) {
-    const who = nameOf(staff);
-    const hi = who ? "ยินดีต้อนรับครับ " + who : "ยินดีต้อนรับครับ";
-    const ready = "ระบบ A.X.I.S. พร้อมแล้วครับ";
+    /* 👋 ภูม 2026-12-20 — *"พูดต้อนรับแล้วต่อด้วยอะไรที่มันดูเป็นปัญญาประดิษฐ์
+          ตอนนี้เปิดมามันเหมือน AI ช่วยแค่เรื่องงาน มุ่งแต่งานไรงี้"*
+       เดิม: "ยินดีต้อนรับครับ ภูม / ระบบ A.X.I.S. พร้อมแล้วครับ — เปิดระบบ Pacred เมื่อไหร่…"
+       ⇒ ยาว · ทื่อ · ซ้ำเดิมทุกครั้ง · พูดถึงแต่งาน
+       ตอนนี้: 1 บรรทัด สุ่มไม่ซ้ำ เปลี่ยนตามเวลาจริง (ดู axis-greet.js) */
+    const hour = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "2-digit", hour12: false }));
+    const hi = greetLine({ name: nameOf(staff), hour });
 
-    if (!pacredOn) {
-      return { text: hi + "\n" + ready + " — เปิดระบบ Pacred เมื่อไหร่ ผมดูข้อมูลงานให้ได้เลย", used: [] };
-    }
+    /* ปิดระบบงานอยู่ = ทักอย่างเดียว ไม่ชวนให้เปิด (ภูมสั่งตัดท่อนนั้นออก) */
+    if (!pacredOn) return { text: hi, used: [] };
 
     let d = null;
     try { d = (await pacredGet("inbound", { days: 1 })) || {}; }
     catch (e) { console.error("[jarvis/greet]", (e && e.message) || e); }
+    if (!d || !d.inbound) return { text: hi, used: [] };
 
-    if (!d || !d.inbound) {
-      return { text: hi + "\n" + ready + " วันนี้เราจะเริ่มจากเรื่องอะไรกันดีครับ", used: [] };
-    }
-
+    /* เปิดระบบงานอยู่ = ต่อด้วยสรุปวันนี้สั้นๆ (ข้อมูลจริง มีประโยชน์กว่าคำชวนคุย) */
     const g = digestOf(d.inbound);
-    return { text: hi + "\n" + ready + " " + digestText(g.today, "วันนี้"), used: ["work_digest"] };
+    return { text: hi + "\n" + digestText(g.today, "วันนี้"), used: ["work_digest"] };
   }
 
   return { ask, greet, modeCommandOf, runTool, TOOLS };

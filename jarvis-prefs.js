@@ -31,7 +31,7 @@ const ORB_DEFAULT = "mesh";
 /* 📒 ของที่ตัวอื่นฝากไว้ในค่าตั้งเดียวกัน (ตัวเฝ้าจดว่าเตือนเลขไหนไปแล้ว เมื่อไหร่)
    🔴 ต้องขึ้นทะเบียนทีละตัวแบบนี้ ห้ามเปิดรับคีย์อะไรก็ได้ — หน้าเว็บจะยัดอะไรลงฐานก็ได้
    ต่างจาก 4 สวิตช์ตรงที่ **ไม่มีค่าตั้งต้น** ⇒ ไม่เคยจดก็ไม่มีคีย์นี้เลย */
-const SIDE_KEYS = Object.freeze(["orb", "watchAt", "watchSeen"]);
+const SIDE_KEYS = Object.freeze(["orb", "watchAt", "watchSeen", "voicePick"]);
 
 const KEYS = Object.keys(DEFAULTS);
 
@@ -49,6 +49,12 @@ function asBool(v, fallback) {
 
 /** ค่าที่อ่านจากฐาน (หรือ null/ขยะ) → ชุดตั้งค่าที่ครบทุกคีย์เสมอ */
 /** ชุดแต่งที่รู้จักเท่านั้น — ค่าแปลกปลอมกลับไปใช้ตั้งต้น */
+/** 🔊 ค่าเสียงที่เลือกไว้ (ภูม 2026-12-20) — ค่าแปลกกลับไปใช้ตั้งต้น */
+function asVoicePick(v) {
+  const { cleanVoicePrefs } = require("./axis-voice");
+  return cleanVoicePrefs(v);
+}
+
 function asOrb(v) {
   const s = String(v == null ? "" : v).trim().toLowerCase();
   return ORBS.includes(s) ? s : ORB_DEFAULT;
@@ -63,7 +69,7 @@ function normalizePrefs(raw) {
      ✅ คีย์ในทะเบียนเก็บไว้ แต่เฉพาะตอนที่มีค่าจริง (ไม่เคยมีก็ไม่ต้องเกิดคีย์) */
   for (const k of SIDE_KEYS) {
     if (src[k] === undefined || src[k] === null) continue;
-    out[k] = k === "orb" ? asOrb(src[k]) : src[k];
+    out[k] = k === "orb" ? asOrb(src[k]) : k === "voicePick" ? asVoicePick(src[k]) : src[k];
   }
   return out;
 }
@@ -83,7 +89,7 @@ function applyPrefs(current, patch) {
   for (const k of SIDE_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(p, k)) continue;
     if (p[k] === null || p[k] === undefined) { delete out[k]; continue; }
-    out[k] = k === "orb" ? asOrb(p[k]) : p[k];
+    out[k] = k === "orb" ? asOrb(p[k]) : k === "voicePick" ? asVoicePick(p[k]) : p[k];
   }
   return out;
 }

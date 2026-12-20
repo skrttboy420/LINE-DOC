@@ -2503,12 +2503,14 @@ const axisMemory = createMemory(supabase);
    🔒 ทางอื่นในไฟล์นี้ยังใช้ pacredGet ตรงเหมือนเดิม — ของสดเสมอ */
 const axisGet = withCache(pacredGet);
 
-mountJarvis(app, createJarvis(axisGet, { brain: axisBrain, memory: axisMemory }),
+/* 📅 ปฏิทินแพลนงาน — ภูม 2026-12-19
+   นัดเก็บในฐานของบอท · สถานะ "ส่งแล้ว" ถามระบบ Pacred สดทุกครั้ง
+   🔑 ต้องสร้างก่อน AXIS — ภูม 2026-12-20 ให้ AXIS ถามปฏิทินได้ด้วย */
+const axisPlans = createPlans(supabase, pacredGet);
+
+mountJarvis(app, createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans }),
   appSession, staffRegistry, axisMemory);
 
-/* 📅 ปฏิทินแพลนงาน — ภูม 2026-12-19
-   นัดเก็บในฐานของบอท · สถานะ "ส่งแล้ว" ถามระบบ Pacred สดทุกครั้ง */
-const axisPlans = createPlans(supabase, pacredGet);
 mountPlan(app, appSession, axisPlans);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน

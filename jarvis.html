@@ -78,6 +78,18 @@
     opacity:0;transition:opacity .12s}
   .hrow:hover .x,.hrow.on .x{opacity:.75}
   .hrow .x:hover{opacity:1;color:#e06c5a;background:rgba(224,108,90,.12)}
+  /* 📈 การ์ดกราฟของเข้า */
+  /* 🪤 พื้นต้องทึบพอ — ลูกแก้วหลังจอทะลุขึ้นมาแล้วอ่านแท่งไม่ออก */
+  .chart{margin:10px 0 2px;padding:12px 12px 8px;border-radius:14px;
+    background:rgba(16,12,9,.88);backdrop-filter:blur(6px);
+    border:1px solid rgba(240,168,74,.18)}
+  .chead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .chead b{font-size:12.5px;color:var(--gold);font-weight:600}
+  .cleg{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px;color:var(--muted)}
+  .cleg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .cleg em{font-style:normal;margin-right:4px}
+  .csvg{display:block;width:100%;height:auto}
+  .cnote{margin-top:4px;font-size:10.5px;color:var(--muted)}
   /* 🔍 ช่องค้นในประวัติ (ภูม 2026-12-21) */
   .hfind{flex:0 0 auto;display:flex;align-items:center;gap:7px;margin:10px 12px 2px;
     padding:8px 11px;border-radius:10px;
@@ -666,6 +678,109 @@ function bubble(who,text){
 /* 📄 ปุ่มโหลดไฟล์ — ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*
    🔒 วาดทีละชิ้นด้วย createElement ไม่ใช้ innerHTML — ชื่อไฟล์มาจากเซิร์ฟเวอร์
       (ข้อมูลที่คนพิมพ์เองไหลไปถึงชื่อเรื่องได้ ⇒ ห้ามเอาไปต่อเป็น HTML) */
+/* 📈 การ์ดกราฟของเข้าโกดัง (ภูม 2026-12-21)
+   🔑 วาดด้วย SVG มือเปล่า ไม่พึ่ง library — หน้านี้ต้องเบา เปิดบนมือถือในโกดังได้
+   🔒 ทุก element สร้างด้วย createElement ไม่ใช่ innerHTML (ข้อความมาจาก AI) */
+function chartCard(ch) {
+  var bars = (ch && ch.แท่ง) || [];
+  if (!bars.length) return null;
+
+  /* 🪤 จอแคบ: ย่อกรอบลง ตัวหนังสือจะได้ใหญ่ขึ้นตามสัดส่วน (SVG ย่อทั้งภาพ)
+     ไม่งั้นป้ายวันบนมือถือเล็กจนอ่านไม่ออก */
+  var narrow = window.innerWidth < 520;
+  var W = narrow ? 330 : 520, H = narrow ? 165 : 190;
+  var PAD_L = narrow ? 30 : 38, PAD_R = 8, PAD_T = narrow ? 20 : 26, PAD_B = narrow ? 22 : 26;
+  var iw = W - PAD_L - PAD_R, ih = H - PAD_T - PAD_B;
+  var max = 0;
+  bars.forEach(function (b) { max = Math.max(max, b.จีน || 0, b.ไทย || 0); });
+  if (max <= 0) max = 1;
+  /* ปัดเพดานขึ้นให้เป็นเลขกลมๆ — เส้นบอกระดับจะได้อ่านง่าย */
+  var step = Math.pow(10, Math.floor(Math.log10(max)));
+  var top = Math.ceil(max / step) * step;
+
+  var wrap = document.createElement("div");
+  wrap.className = "chart";
+
+  var head = document.createElement("div");
+  head.className = "chead";
+  var ttl = document.createElement("b");
+  ttl.textContent = ch.หัวข้อ || "ของเข้าโกดัง";
+  head.appendChild(ttl);
+  var leg = document.createElement("span");
+  leg.className = "cleg";
+  [["จีน", "var(--gold)"], ["ไทย", "#34d399"]].forEach(function (p) {
+    var s = document.createElement("i"); s.style.background = p[1];
+    var t = document.createElement("em"); t.textContent = p[0];
+    leg.appendChild(s); leg.appendChild(t);
+  });
+  head.appendChild(leg);
+  wrap.appendChild(head);
+
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("class", "csvg");
+
+  function mk(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  /* เส้นบอกระดับ + ตัวเลขแกนซ้าย */
+  for (var i = 0; i <= 2; i++) {
+    var v = (top / 2) * i, y = PAD_T + ih - (v / top) * ih;
+    svg.appendChild(mk("line", { x1: PAD_L, y1: y, x2: W - PAD_R, y2: y,
+      stroke: "rgba(255,255,255,.08)", "stroke-width": 1 }));
+    var lab = mk("text", { x: PAD_L - 6, y: y + 3, "text-anchor": "end",
+      fill: "rgba(255,255,255,.4)", "font-size": 9 });
+    lab.textContent = v >= 1000 ? Math.round(v / 1000) + "k" : Math.round(v * 10) / 10;
+    svg.appendChild(lab);
+  }
+
+  /* แท่งคู่ — จีนกับไทยคนละล็อต วางข้างกันอ่านง่ายกว่าซ้อนกัน */
+  var slot = iw / bars.length, bw = Math.max(1.5, Math.min(9, slot / 2 - 1));
+  bars.forEach(function (b, i) {
+    var x0 = PAD_L + slot * i + (slot - bw * 2 - 1) / 2;
+    [[b.จีน || 0, "var(--gold)", "โกดังจีน"], [b.ไทย || 0, "#34d399", "โกดังไทย"]].forEach(function (p, k) {
+      var h = Math.max(p[0] > 0 ? 1.5 : 0, (p[0] / top) * ih);
+      if (!h) return;
+      var r = mk("rect", { x: x0 + k * (bw + 1), y: PAD_T + ih - h, width: bw, height: h,
+        fill: p[1], rx: 1.5 });
+      var tip = mk("title");
+      tip.textContent = thDate(b.วัน) + (b.ถึง ? " – " + thDate(b.ถึง) : "") + " · " + p[2] + " " + p[0] + " คิว";
+      r.appendChild(tip);
+      svg.appendChild(r);
+    });
+  });
+
+  /* ป้ายวันล่าง — โชว์แค่ไม่กี่จุด ไม่งั้นตัวหนังสือทับกัน */
+  var every = Math.ceil(bars.length / (narrow ? 4 : 6));
+  bars.forEach(function (b, i) {
+    if (i % every !== 0 && i !== bars.length - 1) return;
+    var t = mk("text", { x: PAD_L + slot * i + slot / 2, y: H - 8, "text-anchor": "middle",
+      fill: "rgba(255,255,255,.45)", "font-size": 9 });
+    t.textContent = thDate(b.วัน);
+    svg.appendChild(t);
+  });
+
+  wrap.appendChild(svg);
+  if (ch.ต่อแท่ง && ch.ต่อแท่ง !== "วัน") {
+    var note = document.createElement("div");
+    note.className = "cnote";
+    note.textContent = "ช่วงยาว เลยรวมเป็นแท่งละ " + ch.ต่อแท่ง;
+    wrap.appendChild(note);
+  }
+  feed.appendChild(wrap); feed.scrollTop = feed.scrollHeight;
+  return wrap;
+}
+
+/** 2026-12-15 → 15/12 */
+function thDate(ymd) {
+  var p = String(ymd || "").split("-");
+  return p.length === 3 ? Number(p[2]) + "/" + Number(p[1]) : String(ymd || "");
+}
+
 function fileCard(file){
   if(!file || !file.url) return;
   var a=document.createElement("a");
@@ -918,6 +1033,7 @@ function send(text){
       bubble("ai",a);
       if(j&&j.used&&j.used.length) tag("ดูจาก: "+j.used.map(nameOf).join(" · "));
       if(j&&j.file) fileCard(j.file);   /* 📄 มีไฟล์ให้โหลด = ขึ้นปุ่ม */
+      if(j&&j.chart) chartCard(j.chart);  /* 📈 มีกราฟ = วาดใต้คำตอบ */
       if(prefs.voice) speak(a);
       /* 💡 ปุ่มลัดตามเรื่องที่เพิ่งคุย — คำถามก่อน ถ้าไม่มีค่อยดูคำตอบ (ภูม 2026-12-20) */
       var nt=topicFromText(q)||topicFromText(a);
@@ -1718,7 +1834,7 @@ function histDraw(rows){
     var b=document.createElement("b"); b.textContent=r.title||"แชทใหม่";
     var i=document.createElement("i"); i.textContent=r.when||"";
     t.appendChild(b); t.appendChild(i);
-    /* 📌 ปักหมุด — ห้องที่ใช้บ่อยจะได้ไม่จมลงไปใต้ห้องใหม่ */
+/* 📌 ปักหมุด — ห้องที่ใช้บ่อยจะได้ไม่จมลงไปใต้ห้องใหม่ */
     var pin=document.createElement("button");
     pin.className="p"; pin.type="button"; pin.textContent="📌";
     pin.title=r.pinned?"ถอนหมุด":"ปักหมุดไว้บนสุด";

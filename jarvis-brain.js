@@ -30,6 +30,7 @@ function hourTh(nowMs) {
 const { briefPlans, rangeOf } = require("./axis-plan-brief");
 const { cleanContainer, containerMatches, summarizeContainer, listContainers } = require("./axis-container");
 const { wordsHint, fillRoutePrefix } = require("./axis-words");
+const { askInbound, compareInbound } = require("./axis-inbound");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -82,18 +83,43 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "inbound_today",
+      name: "inbound_stats",
       description:
-        "ของเข้ากี่คิว/กี่กล่อง/กี่กิโล — แยกเป็นโกดังจีนกับโกดังไทย " +
-        "ใช้เมื่อคนถามเป็นภาพรวมรายวัน เช่น 'วันนี้ของเข้ากี่คิว' 'เมื่อวานเข้าเท่าไร' " +
-        "'อาทิตย์นี้เข้ากี่คิว' (ไม่มีรหัสลูกค้าในคำถาม)",
+        "ของเข้าโกดังกี่คิว/กี่กล่อง/กี่กิโล — แยกโกดังจีนกับโกดังไทย ถามช่วงไหนก็ได้ พร้อมกราฟ " +
+        "ใช้เมื่อคนถามภาพรวมของเข้า เช่น 'วันนี้ของเข้ากี่คิว' 'เมื่อวานเข้าเท่าไร' " +
+        "'เดือนนี้ของเข้าโกดังจีนเท่าไหร่' 'ขอกราฟของเข้า' (ไม่มีรหัสลูกค้าในคำถาม)",
       parameters: {
         type: "object",
         properties: {
-          days: {
-            type: "integer",
-            description: "ย้อนหลังกี่วัน รวมวันนี้ — วันนี้=1 · 7 วันล่าสุด=7 (ตั้งต้น 1)",
+          when: {
+            type: "string",
+            description:
+              "ช่วงเวลา — today=วันนี้ · yesterday=เมื่อวาน · back2=เมื่อวานซืน · " +
+              "week=7 วันล่าสุด · month=เดือนนี้ · lastmonth=เดือนที่แล้ว · " +
+              "dow:0-6=วันอาทิตย์ถึงเสาร์ที่ผ่านมา · date:N=วันที่ N ที่ผ่านมา · in:N=N วันล่าสุด",
           },
+          side: {
+            type: "string",
+            description: "ถามโกดังไหน — china=จีน · thai=ไทย · both=ทั้งคู่ (ตั้งต้น both)",
+          },
+        },
+        required: ["when"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "inbound_compare",
+      description:
+        "เทียบของเข้า 2 ช่วงเวลา บอกว่ามากขึ้นหรือน้อยลงกี่ % — " +
+        "ใช้เมื่อคนถามเทียบ เช่น 'เดือนนี้เทียบเดือนที่แล้วเป็นไง' 'อาทิตย์นี้เข้าเยอะกว่าเดิมไหม'",
+      parameters: {
+        type: "object",
+        properties: {
+          when: { type: "string", description: "ช่วงแรก (รหัสเดียวกับ inbound_stats · ตั้งต้น month)" },
+          vs: { type: "string", description: "ช่วงที่เอามาเทียบ (ตั้งต้น lastmonth)" },
+          side: { type: "string", description: "china หรือ thai (ตั้งต้น china)" },
         },
       },
     },
@@ -842,9 +868,13 @@ function createJarvis(pacredGet, extra) {
       const d = await pacredGet("job-status", { ask: String(a.ask || "") });
       return briefJobStatus(d);
     }
-    if (name === "inbound_today") {
-      const d = await pacredGet("inbound", { days: Math.max(1, Math.min(90, Number(a.days) || 1)) });
-      return briefInbound(d);
+    if (name === "inbound_stats") {
+      /* 📊 ของเข้าช่วงไหนก็ได้ + กราฟ (ภูม 2026-12-21)
+         🪤 ของเดิมรับแค่ "ย้อนหลัง N วัน" ⇒ ถาม "เมื่อวาน" ได้วันนี้+เมื่อวานรวมกัน ผิด */
+      return askInbound(pacredGet, { when: a.when, side: a.side }, Date.now());
+    }
+    if (name === "inbound_compare") {
+      return compareInbound(pacredGet, { when: a.when, vs: a.vs, side: a.side }, Date.now());
     }
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
@@ -1266,7 +1296,11 @@ function createJarvis(pacredGet, extra) {
       const file = fileOut
         ? { url: fileOut.ลิงก์, name: fileOut.ทำไฟล์แล้ว, rows: fileOut.กี่แถว }
         : null;
-      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used, file };
+      /* 📈 กราฟ — ส่งตัวเลขขึ้นจอให้หน้าเว็บวาด (ไม่ให้ AI พิมพ์ตัวเลขทั้งแถบในคำตอบ
+         เพราะเสียงจะอ่านทีละตัวจนฟังไม่ไหว เหมือนกับลิงก์) */
+      const chartOut = results.find((r) => r && r.กราฟ && Array.isArray(r.กราฟ.แท่ง));
+      const chart = chartOut ? chartOut.กราฟ : null;
+      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used, file, chart };
     } catch (e) {
       const code = e?.response?.status;
       console.error("[jarvis]", code || "", e?.response?.data?.error?.message || e?.message || e);

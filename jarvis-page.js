@@ -626,6 +626,7 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
         used: r.used || [],
         /* 📄 มีไฟล์ให้โหลด = หน้าเว็บขึ้นปุ่มให้ (ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*) */
         file: r.file || null,
+        chart: r.chart || null,
       });
 
       /* 📓 จดคำที่ฟังไม่ออกไว้เงียบๆ — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*

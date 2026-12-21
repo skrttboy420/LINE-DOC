@@ -300,6 +300,36 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "teach_word",
+      description:
+        "จำคำศัพท์ที่ทีมสอน — ใช้เมื่อเขาบอกความหมายของคำ เช่น \"เฌอ คือ ชั้นวางของ\" " +
+        "\"ไม่ใช่ แร็คหมายถึงชั้นเหล็กโซน B\" \"จำไว้ว่าลงเฌอ = เอาของขึ้นชั้น\" " +
+        "🔑 ใช้กับ**คำศัพท์**เท่านั้น — ถ้าเป็นข้อเท็จจริงทั่วไปให้ใช้ remember แทน",
+      parameters: {
+        type: "object",
+        properties: {
+          word: { type: "string", description: "คำที่เขาใช้ เช่น เฌอ" },
+          means: { type: "string", description: "หมายถึงอะไร เขียนให้ครบในตัวเอง" },
+        },
+        required: ["word", "means"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "word_list",
+      description:
+        "ไล่คำศัพท์ที่ทีมเคยสอนไว้ — ใช้เมื่อถามว่า \"มีคำไหนที่สอนไว้บ้าง\" \"รู้จักศัพท์อะไรแล้ว\"",
+      parameters: {
+        type: "object",
+        properties: { limit: { type: "number", description: "เอากี่คำ (ไม่บอก = 30)" } },
+      },
+    },
+  },
 ];
 
 /* 👤 คนสร้าง — ภูม 2026-12-18 *"ตั้งไว้ว่ากับภูมิ ภูมิคือคนสร้างเขามา"*
@@ -763,6 +793,8 @@ function createJarvis(pacredGet, extra) {
   const memory = (extra && extra.memory) || null;
   /* 📓 สมุดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมา = เครื่องมือนี้บอกว่ายังเปิดสมุดไม่ได้ */
   const unknown = (extra && extra.unknown) || null;
+  /* 📖 คำศัพท์ที่ทีมสอนเอง (ภูม 2026-12-21 *"ตอบผิดแล้วสอนได้ทันที"*) */
+  const teach = (extra && extra.teach) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
   async function runTool(name, args, staff) {
@@ -805,6 +837,29 @@ function createJarvis(pacredGet, extra) {
         } catch (e) { /* ถามต่อไม่ได้ ก็ตอบเท่าที่รู้ */ }
       }
       return r;
+    }
+    if (name === "teach_word") {
+      if (!teach) return { error: "ยังสอนคำไม่ได้ครับ" };
+      try {
+        const r = await teach.teach(a.word, a.means, nameOf(staff));
+        return {
+          จำแล้ว: r.word + " = " + r.means,
+          หมายเหตุ: r["แก้ของเดิม"] ? "ทับความหมายเดิมที่เคยสอนไว้" : "คำใหม่",
+          วิธีตอบ: "ตอบสั้นๆ ว่าจำแล้ว แล้วทวนความหมายรอบเดียว",
+        };
+      } catch (e) {
+        return { error: (e && e.message) || "สอนไม่สำเร็จ" };
+      }
+    }
+    if (name === "word_list") {
+      if (!teach) return { error: "ยังเปิดคลังศัพท์ไม่ได้ครับ" };
+      try {
+        const rows = await teach.list(Number(a.limit) || 30);
+        if (!rows.length) return { สรุป: "ยังไม่มีใครสอนคำไหนไว้เลยครับ" };
+        return { มีกี่คำ: rows.length, รายการ: rows };
+      } catch (e) {
+        return { error: (e && e.message) || "อ่านคลังศัพท์ไม่ได้" };
+      }
     }
     if (name === "unknown_list") {
       if (!unknown) return { error: "ยังเปิดสมุดไม่ได้ครับ" };
@@ -1021,9 +1076,12 @@ function createJarvis(pacredGet, extra) {
     /* 🗣 ภูม 2026-12-21 — คนไทยพูดเรื่องเดียวกันคนละคำ ("ตู้รถ" = GZE · "ยังไม่ยิงรับ" = ยังไม่สแกนเข้าโกดัง)
           ส่งคำแปลไปบอกสมอง ไม่ได้แก้คำถามของคน (แก้แล้วความหมายเพี้ยน) */
     const words = pacredOn ? wordsHint(question) : "";
+    /* 📖 ศัพท์ที่ทีมสอนเอง — มีผลทันทีโดยไม่ต้อง deploy (ภูม 2026-12-21)
+       🔒 อ่านไม่ได้ = คืนค่าว่าง คำตอบยังเดินต่อได้ */
+    const taught = pacredOn && teach ? await teach.hintFor(question) : "";
 
     const msgs = [
-      { role: "system", content: systemPrompt(pacredOn, staff) + hint + words },
+      { role: "system", content: systemPrompt(pacredOn, staff) + hint + words + taught },
       ...(Array.isArray(history) ? history.slice(-HISTORY_TURNS) : []),
       { role: "user", content: String(question || "").slice(0, 2000) },
     ];

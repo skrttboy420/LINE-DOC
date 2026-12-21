@@ -36,3 +36,27 @@ create index if not exists idx_axis_unknown_hits on public.axis_unknown (hits de
 -- 🔒 ปิดประตู: เปิด RLS ไม่ใส่ policy = แตะได้เฉพาะ service_role (เหมือน axis_memory)
 alter table public.axis_unknown enable row level security;
 drop policy if exists axis_unknown_anon on public.axis_unknown;
+
+-- ════════════════════════════════════════════════════════════════════
+-- 📖 คำศัพท์ที่ทีมสอน A.X.I.S. เอง — ภูม 2026-12-21
+--    *"ตอบผิดแล้วสอนได้ทันที"*
+--
+-- 🔑 สอนแล้วมีผล**ทันที** ไม่ต้องรอ deploy (คลังใน git ต้องแก้โค้ด)
+-- 🔒 เป็นของกลางทั้งทีมตั้งแต่แรก — ศัพท์โกดังคือภาษาที่ทุกคนใช้ร่วมกัน
+-- ════════════════════════════════════════════════════════════════════
+
+create table if not exists public.axis_word (
+  id         bigserial primary key,
+  word       text not null unique,                   -- คำที่คนใช้ เช่น "เฌอ"
+  means      text not null,                          -- หมายถึงอะไร เช่น "ชั้นวางของในโกดัง"
+  taught_by  text,                                   -- ใครสอน
+  made_at    timestamptz not null default now()      -- สอน/แก้ล่าสุดเมื่อไหร่
+);
+
+comment on table public.axis_word is
+  'ศัพท์ที่ทีมสอน A.X.I.S. ระหว่างใช้งาน — มีผลทันที ไม่ต้อง deploy · ของกลางทั้งทีม';
+
+create index if not exists idx_axis_word_made on public.axis_word (made_at desc);
+
+alter table public.axis_word enable row level security;
+drop policy if exists axis_word_anon on public.axis_word;

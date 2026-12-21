@@ -102,6 +102,7 @@ const { mountManager, managerLink } = require("./manager-page");
 /* 🪐 ผู้ช่วยพูดถามได้ (ภูม 2026-12-15) — สมองแยกไฟล์ · หน้าเว็บแยกไฟล์ */
 const { createJarvis } = require("./jarvis-brain");
 const { createUnknown } = require("./axis-unknown");
+const { createTeach } = require("./axis-teach");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
 const { withCache } = require("./pacred-cache");
@@ -2502,6 +2503,9 @@ const axisMemory = createMemory(supabase);
 /* 📓 สมุดจดคำที่ AXIS ฟังไม่ออก — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*
    เอาไว้ดูว่าควรเติมศัพท์คำไหนเข้า axis-words.js (แทนที่จะนั่งเดาเอง) */
 const axisUnknown = createUnknown(supabase);
+/* 📖 ศัพท์ที่ทีมสอนเอง — ภูม 2026-12-21 *"ตอบผิดแล้วสอนได้ทันที"*
+   ส่ง axisUnknown เข้าไปด้วย: สอนคำไหนแล้ว ลบคำนั้นออกจากสมุดที่ฟังไม่ออกเลย */
+const axisTeach = createTeach(supabase, axisUnknown);
 /* ⚡ แคชสั้น 20 วิ เฉพาะทางที่ AXIS ใช้ถาม (ภูม 2026-12-19 *"ตอนนี้มันยังช้าไปนิด"*)
    คนถามต่อเนื่องเรื่องเดิม ("PR1156 อยู่ชั้นไหน" → "กี่กล่อง") ⇒ เดิมยิงท่อข้ามเน็ตใหม่ทุกครั้ง
    🔒 ทางอื่นในไฟล์นี้ยังใช้ pacredGet ตรงเหมือนเดิม — ของสดเสมอ */
@@ -2512,7 +2516,7 @@ const axisGet = withCache(pacredGet);
    🔑 ต้องสร้างก่อน AXIS — ภูม 2026-12-20 ให้ AXIS ถามปฏิทินได้ด้วย */
 const axisPlans = createPlans(supabase, pacredGet);
 
-mountJarvis(app, createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown }),
+mountJarvis(app, createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach }),
   appSession, staffRegistry, axisMemory, axisUnknown);
 
 mountPlan(app, appSession, axisPlans);

@@ -255,11 +255,22 @@ function createUnknown(supabase) {
     return topUnknown(data, max);
   }
 
-  /** 🧹 ลบคำที่เติมเข้าคลังศัพท์แล้ว (เคลียร์เองได้เมื่อแก้แล้ว) */
+  /**
+   * 🧹 ลบคำที่แก้แล้วออกจากสมุด (สอนศัพท์คำนั้นแล้ว หรือเคลียร์เอง)
+   *
+   * 🪤 สมุดเก็บ**ทั้งประโยค** ไม่ใช่คำเดี่ยว — สอนคำว่า "ลงเฌอ" แล้วลบแบบตรงเป๊ะ
+   *    จะไม่เจอแถว "ของลงเฌอยัง" ⇒ สมุดค้างคำที่แก้ไปแล้วตลอดกาล (ภูมลองแล้วเจอ 12-21)
+   *    ⇒ ลบทุกแถวที่ **มีคำนี้อยู่**
+   *
+   * 🔒 คำสั้นกว่า 3 ตัวอักษรลบแบบตรงเป๊ะเท่านั้น — "มีคำนี้อยู่" กวาดแถวอื่นเสียหาย
+   */
   async function forget(text) {
     const k = askKey(text);
     if (!k) return 0;
-    const { error } = await supabase.from(TABLE).delete().eq("ask_key", k);
+    const q = supabase.from(TABLE).delete();
+    const { error } = k.length >= 3
+      ? await q.ilike("ask_key", "%" + k + "%")
+      : await q.eq("ask_key", k);
     if (error) throw new Error(error.message || "ลบไม่สำเร็จ");
     return 1;
   }

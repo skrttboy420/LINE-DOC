@@ -1,9 +1,11 @@
 /* เทสสมุดจดคำที่ฟังไม่ออก — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"* */
 const assert = require("node:assert/strict");
-const { cleanAsk, askKey, isChitchat, hasKnownCode, judgeAsk, topUnknown } = require("./axis-unknown.js");
+const { cleanAsk, askKey, isChitchat, hasKnownCode, judgeAsk, topUnknown, createUnknown } = require("./axis-unknown.js");
 
-let pass = 0;
-const t = (name, fn) => { fn(); pass++; console.log("  ✓ " + name); };
+/* 🪤 มีเทส async ด้วย — runner ที่เรียก fn() เฉยๆ ปล่อยข้อที่ตกหลุดเป็น unhandled rejection
+      แล้วรายงานว่าผ่าน ⇒ เก็บไว้ก่อนแล้ว await ทีละข้อ */
+const tests = [];
+const t = (name, fn) => tests.push([name, fn]);
 /* ย่อ: ถามตอนต่อระบบ ไม่ได้เรียกเครื่องมือ */
 const ask = (q, tools) => judgeAsk(q, { pacredOn: true, usedTools: tools || [] });
 
@@ -138,4 +140,65 @@ t("🔴 ไม่แก้ของเดิม — ส่ง rows มาแล�
   assert.equal(rows[0].ask, "a");
 });
 
-console.log("\n✅ ผ่าน " + pass + " ข้อ");
+
+/* ── ลบออกจากสมุดเมื่อสอนศัพท์แล้ว (บั๊กที่ภูมเจอตอนลองรวม 12-21) ── */
+function fakeDb() {
+  const rows = [];
+  let seq = 1;
+  function table() {
+    const q = { f: null, op: null, val: null, like: null };
+    const run = () => {
+      let hit = rows.slice();
+      if (q.f) hit = hit.filter((r) => r[q.f.k] === q.f.v);
+      if (q.like) hit = hit.filter((r) => String(r[q.like.k] || "").includes(q.like.v));
+      if (q.op === "update") hit.forEach((r) => Object.assign(r, q.val));
+      if (q.op === "delete") for (const r of hit) rows.splice(rows.indexOf(r), 1);
+      return { data: hit };
+    };
+    const api = {
+      select() { q.op = "select"; return api; },
+      insert(o) { rows.push({ id: seq++, ...o }); return Promise.resolve({}); },
+      update(o) { q.op = "update"; q.val = o; return api; },
+      delete() { q.op = "delete"; return api; },
+      eq(k, v) { q.f = { k, v }; return (q.op === "update" || q.op === "delete") ? Promise.resolve(run()) : api; },
+      ilike(k, v) { q.like = { k, v: String(v).replace(/%/g, "") }; return Promise.resolve(run()); },
+      order() { return api; },
+      limit() { return Promise.resolve(run()); },
+    };
+    return api;
+  }
+  return { from: () => table(), _rows: rows };
+}
+
+t("🔴 สอนศัพท์แล้วต้องลบ**ทั้งประโยค**ที่มีคำนั้น ไม่ใช่แค่แถวที่ตรงเป๊ะ", async () => {
+  const db = fakeDb();
+  const u = createUnknown(db);
+  const opt = { pacredOn: true, usedTools: [], by: "โกดัง" };
+  await u.note("ของล็อตนี้ลงเฌอยัง", opt);
+  await u.note("ของลงเฌอหรือยัง", opt);
+  await u.note("ตู้นี้วางผิดโซน", opt);
+  assert.equal((await u.list(10)).length, 3);
+
+  await u.forget("ลงเฌอ");                 /* สอนคำนี้แล้ว */
+  const left = await u.list(10);
+  assert.equal(left.length, 1);            /* 2 ประโยคที่มี "ลงเฌอ" หายไป */
+  assert.ok(left[0]["ตัวอย่างที่คนถาม"].includes("โซน"));  /* คำอื่นยังอยู่ */
+});
+
+t("🔒 คำสั้น (น้อยกว่า 3 ตัว) ลบแบบตรงเป๊ะ ไม่กวาดแถวอื่น", async () => {
+  const db = fakeDb();
+  const u = createUnknown(db);
+  await u.note("ของเข้าแร็คยัง", { pacredOn: true, usedTools: [], by: "x" });
+  await u.forget("ขา");                    /* 2 ตัวอักษร */
+  assert.equal((await u.list(10)).length, 1);
+});
+
+(async () => {
+  let pass = 0, fail = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); pass++; console.log("  ✓ " + name); }
+    catch (e) { fail++; console.error("  ✗ " + name + "\n    " + ((e && e.message) || e)); }
+  }
+  console.log("\n" + (fail ? "❌ " : "✅ ") + "ผ่าน " + pass + " ข้อ" + (fail ? " · ตก " + fail : ""));
+  process.exitCode = fail ? 1 : 0;
+})();

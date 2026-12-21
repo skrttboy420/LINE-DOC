@@ -137,6 +137,38 @@ function deps(over) {
     assert.ok(x.saved[0].planAt, "ส่งไม่ผ่านแล้วไม่จด = วนส่งทุกนาที");
   });
 
-  console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");
+  
+console.log("\n🚨 เตือนแบบรู้เรื่อง (ภูม 2026-12-21)");
+
+const risk = (level, why) => ({ level, why, day: "2026-12-22", pr: "PR1156" });
+
+it("มีเรื่องน่าห่วง = บอกเรื่องนั้นก่อน ไม่ใช่นับจำนวนนัด", () => {
+  const plans = [{ at_time: "08:00" }, { at_time: "10:00" }];
+  const r = [risk("red", "ลูกค้า A นัดพรุ่งนี้ 08:00 แต่ยังไม่มีของในระบบเลย")];
+  assert.ok(W.alertText(plans, r).includes("ยังไม่มีของในระบบ"));
+  /* ต้องไม่ใช่ข้อความนับนัดแบบเดิม */
+  assert.ok(!W.alertText(plans, r).includes("มีนัด 2 งาน"));
+});
+
+it("ไม่มีเรื่องน่าห่วง = สรุปงานพรุ่งนี้ตามเดิม", () => {
+  const plans = [{ at_time: "08:00" }, { at_time: "10:00" }];
+  assert.equal(W.alertText(plans, []), "พรุ่งนี้มีนัด 2 งาน เริ่ม 08:00");
+  assert.equal(W.alertText(plans, null), "พรุ่งนี้มีนัด 2 งาน เริ่ม 08:00");
+});
+
+it("ไม่มีนัดและไม่มีเรื่องน่าห่วง = ไม่ส่ง", () => {
+  assert.equal(W.alertText([], []), "");
+  assert.equal(W.alertText(null, null), "");
+});
+
+it("🔑 หัวข้อบอกได้ตั้งแต่ยังไม่กดอ่าน", () => {
+  assert.equal(W.alertTitle([]), "📅 เตรียมงานพรุ่งนี้");
+  assert.equal(W.alertTitle([risk("red", "x")]), "🔴 นัดนี้จะไม่ทัน");
+  assert.equal(W.alertTitle([risk("orange", "x")]), "🟠 นัดที่ต้องเช็ค");
+  assert.equal(W.alertTitle([risk("yellow", "x")]), "🟠 นัดที่ต้องเช็ค");
+  assert.equal(W.alertTitle(null), "📅 เตรียมงานพรุ่งนี้");
+});
+
+console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");
   process.exitCode = fail ? 1 : 0;
 })();

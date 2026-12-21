@@ -13,6 +13,8 @@
  *    ของขยับได้ตลอด (ส่งเพิ่ม · ตีกลับ · แตกกล่อง) ก๊อปมาเมื่อไหร่ก็เพี้ยนทันที
  */
 
+const { risksIn } = require("./plan-risk");
+
 const TABLE = "dp_plan";
 
 /** แปลคำบ่นของฐานเป็นภาษาคน — ที่เจอบ่อยสุดคือยังไม่ได้รันไฟล์ schema */
@@ -205,7 +207,35 @@ function createPlans(supabase, pacredGet) {
     return rows.filter((r) => !(status[String(r.pr || "").toUpperCase()] || {}).allDone);
   }
 
-  return { range, add, edit, remove, close, dueTomorrow, statusOf, TABLE };
+  /**
+   * 🚨 นัดที่น่าห่วง — ภูม 2026-12-21 *"เตือนแบบรู้เรื่อง ผูกกับปฏิทินให้เรียบร้อย"*
+   *
+   * ต่างจาก dueTomorrow ตรงไหน
+   *   dueTomorrow = "พรุ่งนี้มีนัดอะไร"   (จริง แต่ไม่บอกว่าอันไหนต้องรีบ)
+   *   risky       = "นัดไหนจะไม่ทัน"      (เอานัดมาจับกับของจริงในระบบ)
+   *
+   * 🔑 ดูย้อนหลังด้วย เพราะ "เลยวันแล้วยังไม่ปิด" คือเรื่องที่ตกหล่นจริง
+   *    ย้อน 30 วันพอ — เก่ากว่านั้นไม่ใช่ของค้าง แต่คือเลิกทำไปแล้ว
+   *
+   * @param {number} nowMs
+   * @param {number} [hour] ชั่วโมงเวลาไทย — ใช้ตัดสินว่า "บ่ายแล้วยังไม่ปิด"
+   */
+  async function risky(nowMs, hour) {
+    const today = todayTh(nowMs);
+    const from = shiftDay(today, -30);
+    const to = shiftDay(today, 1);                    /* ถึงพรุ่งนี้ — ไกลกว่านี้ยังไม่ต้องปลุก */
+    const { data, error } = await supabase
+      .from(TABLE).select("*").gte("day", from).lte("day", to)
+      .is("closed_at", null).order("day").limit(500);
+    if (error) throw new Error(saySoft(error, "อ่านปฏิทินไม่ได้"));
+
+    const rows = sortPlans(data || []);
+    if (!rows.length) return [];
+    const status = await statusOf(rows.map((r) => r.pr));
+    return risksIn(rows, status, { today, hour });
+  }
+
+  return { range, add, edit, remove, close, dueTomorrow, statusOf, risky, TABLE };
 }
 
 module.exports = {

@@ -20,6 +20,13 @@ const axios = require("axios");
 const { findPages, allPageNames, jobUrl } = require("./pacred-links");
 const { topicOf, topicHint } = require("./axis-topic");
 const { greetLine } = require("./axis-greet");
+/** ชั่วโมงตอนนี้ตามเวลาไทย (0-23) */
+function hourTh(nowMs) {
+  const s2 = new Date(typeof nowMs === "number" ? nowMs : Date.now())
+    .toLocaleString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", hour12: false });
+  return Number(String(s2).slice(0, 2));
+}
+
 const { briefPlans, rangeOf } = require("./axis-plan-brief");
 const { cleanContainer, summarizeContainer, listContainers } = require("./axis-container");
 const { wordsHint, fillRoutePrefix } = require("./axis-words");
@@ -822,7 +829,23 @@ function createJarvis(pacredGet, extra) {
       const r = rangeOf(a.when);
       try {
         const rows = await plans.range(r.from, r.to);
-        return briefPlans(rows, { label: r.label, pr: a.pr, past: r.past });
+
+        /* 🚨 นัดไหนจะไม่ทัน — ภูม 2026-12-21 *"เตือนแบบรู้เรื่อง ผูกกับปฏิทิน"*
+           🔑 ถามปฏิทินทีไรก็ควรรู้เลยว่าอันไหนมีปัญหา ไม่ต้องถามซ้ำ
+           🪤 ดูไม่ได้ก็ไม่เป็นไร — ยังตอบนัดได้ แค่ไม่มีธงเตือน (ดีกว่าตอบ error ทั้งก้อน) */
+        let risks = [];
+        if (typeof plans.risky === "function") {
+          try {
+            risks = await plans.risky(Date.now(), hourTh());
+          } catch { /* เงียบ */ }
+        }
+        /* ถามเจาะรายเดียว = เอาเฉพาะธงของรายนั้น ไม่งั้นงงว่าทำไมโผล่คนอื่น */
+        if (a.pr) {
+          const want = String(a.pr).toUpperCase().replace(/[^A-Z0-9]/g, "");
+          risks = risks.filter((x) => String(x.pr || "").replace(/[^A-Z0-9]/g, "") === want);
+        }
+
+        return briefPlans(rows, { label: r.label, pr: a.pr, past: r.past, risks });
       } catch (e) {
         return { error: (e && e.message) || "อ่านปฏิทินไม่ได้" };
       }

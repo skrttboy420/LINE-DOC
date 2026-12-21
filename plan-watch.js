@@ -13,6 +13,8 @@
  *    เตือนเย็นก่อนหน้า = โกดังมีเวลาเตรียมทัน
  */
 
+const { riskAlert } = require("./plan-risk");
+
 /** ชั่วโมงที่ส่ง (เวลาไทย) — เย็นก่อนเลิกงาน */
 const SEND_HOUR = 17;
 /** เว้นอย่างน้อยเท่านี้ถึงจะส่งอีกรอบ — กันรอบตรวจที่วิ่งถี่ส่งซ้ำในชั่วโมงเดียวกัน */
@@ -36,12 +38,25 @@ function alreadySent(lastAt, nowMs) {
  * ภูม 2026-12-18 เคยสั่งแล้วว่า *"สรุปออกมา ไม่ใช่มันพูดยาวตามข้อมูล"*
  * ⇒ บอกจำนวน + เวลานัดแรก พอ ไม่ไล่ PR ทีละตัว
  */
-function alertText(plans) {
+function alertText(plans, risks) {
+  /* 🚨 มีเรื่องที่จะไม่ทัน = บอกเรื่องนั้นก่อน (ภูม 2026-12-21 "เตือนแบบรู้เรื่อง")
+        เพราะ "พรุ่งนี้มีนัด 5 งาน" จริงแต่ไม่บอกว่าอันไหนต้องรีบ */
+  const warn = riskAlert(risks);
+  if (warn) return warn;
+
   const rows = Array.isArray(plans) ? plans.filter(Boolean) : [];
   if (!rows.length) return "";
   const times = rows.map((r) => String(r.at_time || "")).filter(Boolean).sort();
   const first = times.length ? " เริ่ม " + times[0] : "";
   return "พรุ่งนี้มีนัด " + rows.length + " งาน" + first;
+}
+
+/** หัวข้อแจ้งเตือน — เรื่องน่าห่วงกับสรุปงานต้องดูต่างกันตั้งแต่ยังไม่กดอ่าน */
+function alertTitle(risks) {
+  const list = Array.isArray(risks) ? risks.filter(Boolean) : [];
+  if (!list.length) return "📅 เตรียมงานพรุ่งนี้";
+  const red = list.some((r) => r && r.level === "red");
+  return red ? "🔴 นัดนี้จะไม่ทัน" : "🟠 นัดที่ต้องเช็ค";
 }
 
 /**
@@ -77,7 +92,18 @@ async function runPlanWatch(deps) {
     return { skipped: "อ่านปฏิทินไม่ได้", sent: 0, found: 0 };
   }
 
-  const body = alertText(rows);
+  /* 🚨 นัดไหนจะไม่ทัน — อ่านไม่ได้ก็ไม่เป็นไร ยังเตือนสรุปงานพรุ่งนี้ได้ */
+  let risks = [];
+  if (typeof plans.risky === "function") {
+    try {
+      risks = await plans.risky(nowMs, hourNow);
+    } catch (e) {
+      if (log) log("[plan-watch] ดูนัดน่าห่วงไม่ได้: " + ((e && e.message) || e));
+    }
+  }
+
+  const body = alertText(rows, risks);
+  const title = alertTitle(risks);
   let sent = 0;
   for (const s of due) {
     /* จดเวลาก่อนส่งเสมอ — ส่งไม่ผ่านก็ไม่ควรวนส่งซ้ำทุกนาที */
@@ -89,10 +115,12 @@ async function runPlanWatch(deps) {
     if (!body) continue;
     try {
       const r = await push.sendToSubs(s.push_subs, {
-        title: "📅 เตรียมงานพรุ่งนี้",
+        title,
         body,
         url: "/plan",
         tag: "plan-tomorrow",
+        /* เรื่องที่จะไม่ทัน = ค้างบนจอจนกด · สรุปงานเฉยๆ = ปล่อยหายเองได้ */
+        keep: risks.some((r2) => r2 && r2.level === "red"),
       });
       sent += (r && r.sent) || 0;
     } catch (e) {
@@ -102,4 +130,4 @@ async function runPlanWatch(deps) {
   return { sent, found: rows.length };
 }
 
-module.exports = { runPlanWatch, alertText, timeToSend, alreadySent, SEND_HOUR, GAP_MS };
+module.exports = { runPlanWatch, alertText, alertTitle, timeToSend, alreadySent, SEND_HOUR, GAP_MS };

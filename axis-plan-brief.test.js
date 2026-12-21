@@ -2,7 +2,7 @@
  * 📅 ยามของการถามปฏิทิน — ภูม 2026-12-20 *"ถามปฏิทินแพลนงานได้"*
  */
 const assert = require("node:assert/strict");
-const { briefPlans, rangeOf, todayTh, addDays, isDone } = require("./axis-plan-brief");
+const { briefPlans, rangeOf, todayTh, addDays, isDone, endOfMonth } = require("./axis-plan-brief");
 
 let pass = 0, fail = 0;
 function it(name, fn) {
@@ -29,8 +29,11 @@ it("ไม่บอกช่วง = วันนี้", () => {
   assert.equal(rangeOf("อะไรไม่รู้", NOW).label, "วันนี้");
 });
 
-it("เดือนนี้เริ่มวันที่ 1", () => {
-  assert.match(rangeOf("month", NOW).from, /-01$/);
+/* ⚠️ เปลี่ยนความหมาย 2026-12-21 ตามที่ภูมสั่ง — *"เดือนนี้มีตารางนัดอะไร**อีก**มั้ย"*
+      "month" = ที่**เหลือ** (เริ่มวันนี้) · อยากได้ตั้งแต่วันที่ 1 ใช้ "monthall" */
+it("เดือนนี้ = เริ่มวันนี้ · ทั้งเดือน = เริ่มวันที่ 1", () => {
+  assert.equal(rangeOf("month", NOW).from, todayTh(NOW));
+  assert.match(rangeOf("monthall", NOW).from, /-01$/);
 });
 
 it("🪤 บวกวันข้ามเดือนถูก", () => {
@@ -102,6 +105,64 @@ it("ปิดงานแล้วไหม", () => {
   assert.equal(isDone({ closed_by: "ภูม" }), true);
   assert.equal(isDone({ state: "open" }), false);
   assert.equal(isDone(null), false);
+});
+
+
+/* ══ ช่วงเวลาใหม่ — ภูม 2026-12-21 *"เดือนนี้มีตารางนัดอะไรอีกมั้ย"* ══ */
+const DEC21 = new Date("2026-12-21T05:00:00Z").getTime();   /* 21 ธ.ค. เวลาไทยเที่ยง */
+const FEB10 = new Date("2026-02-10T05:00:00Z").getTime();   /* ก.พ. 28 วัน */
+
+it('🔑 "เดือนนี้" = ที่เหลือ ไม่ใช่ตั้งแต่วันที่ 1', () => {
+  const r = rangeOf("month", DEC21);
+  assert.equal(r.from, "2026-12-21");          /* เริ่มวันนี้ ไม่ใช่ 12-01 */
+  assert.equal(r.to, "2026-12-31");
+});
+
+it('อยากได้ทั้งเดือนจริงๆ ใช้ monthall', () => {
+  const r = rangeOf("monthall", DEC21);
+  assert.equal(r.from, "2026-12-01");
+  assert.equal(r.to, "2026-12-31");
+});
+
+it("🪤 สิ้นเดือนต้องตรงเดือนจริง — ก.พ. ห้ามล้นเข้า มี.ค.", () => {
+  assert.equal(endOfMonth("2026-02-10"), "2026-02-28");
+  assert.equal(rangeOf("monthall", FEB10).to, "2026-02-28");
+  assert.equal(endOfMonth("2026-12-21"), "2026-12-31");
+});
+
+it("เดือนหน้า = ทั้งเดือนถัดไป (ข้ามปีได้)", () => {
+  const r = rangeOf("nextmonth", DEC21);
+  assert.equal(r.from, "2027-01-01");
+  assert.equal(r.to, "2027-01-31");
+});
+
+it("เมื่อวาน / สัปดาห์หน้า", () => {
+  assert.equal(rangeOf("yesterday", DEC21).from, "2026-12-20");
+  assert.equal(rangeOf("yesterday", DEC21).past, true);
+  assert.equal(rangeOf("nextweek", DEC21).from, "2026-12-28");
+});
+
+it("🔴 เลยกำหนด = ย้อนหลังถึงเมื่อวาน (ไม่รวมวันนี้)", () => {
+  const r = rangeOf("overdue", DEC21);
+  assert.equal(r.to, "2026-12-20");
+  assert.equal(r.past, true);
+  assert.ok(r.from < "2026-12-20");
+});
+
+it("คำที่ไม่รู้จัก = วันนี้ (ไม่พัง)", () => {
+  assert.equal(rangeOf("มั่วๆ", DEC21).from, "2026-12-21");
+  assert.equal(rangeOf(null, DEC21).label, "วันนี้");
+});
+
+it('🔑 ช่วงที่ผ่านมาแล้ว ต้องเรียกว่า "เลยกำหนด" ไม่ใช่ "ยังไม่เสร็จ"', () => {
+  const rows = [{ day: "2026-12-10", pr: "PR1", state: "open" }];
+  const late = briefPlans(rows, { label: "ที่เลยกำหนดแล้ว", past: true });
+  assert.equal(late["เลยกำหนดแล้วยังไม่ปิด"], 1);
+  assert.equal(late["ยังไม่เสร็จ"], undefined);
+  assert.ok(late["วิธีตอบ"].includes("เลยกำหนด"));
+
+  const soon = briefPlans(rows, { label: "วันนี้" });
+  assert.equal(soon["ยังไม่เสร็จ"], 1);
 });
 
 console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");

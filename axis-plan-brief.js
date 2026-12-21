@@ -21,19 +21,59 @@ function addDays(day, n) {
   return t.toISOString().slice(0, 10);
 }
 
+/** วันสุดท้ายของเดือนที่ day อยู่ (YYYY-MM-DD)
+ *  🪤 เดิมใช้ "วันที่ 1 + 31 วัน" ⇒ ก.พ. (28 วัน) ลากไปถึง 4 มี.ค. = นับนัดเดือนหน้ามาด้วย */
+function endOfMonth(day) {
+  const [y, m] = String(day).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m, 0));          /* วันที่ 0 ของเดือนถัดไป = วันสุดท้ายของเดือนนี้ */
+  return t.toISOString().slice(0, 10);
+}
+
+/** วันที่ 1 ของเดือนถัดไป */
+function nextMonthFirst(day) {
+  const [y, m] = String(day).split("-").map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+}
+
 /**
  * คำที่คนพูด → ช่วงวัน
- * @returns {{from:string, to:string, label:string}}
+ *
+ * 🔑 ภูม 2026-12-21: *"เดือนนี้มีตารางนัดอะไร**อีก**มั้ย"*
+ *    คำว่า "อีก" = ที่**เหลือ** ⇒ "เดือนนี้" ต้องเริ่มนับจากวันนี้ ไม่ใช่วันที่ 1
+ *    (เดิมนับจากวันที่ 1 ⇒ วันที่ 21 ถามแล้วได้นัดที่ผ่านไปแล้ว 20 วันมาด้วย)
+ *    อยากได้ทั้งเดือนจริงๆ ใช้ monthall
+ *
+ * @returns {{from:string, to:string, label:string, past?:boolean}}
  */
 function rangeOf(when, nowMs) {
   const today = todayTh(nowMs);
   const w = String(when ?? "").trim().toLowerCase();
+
   if (w === "tomorrow") {
     const t = addDays(today, 1);
     return { from: t, to: t, label: "พรุ่งนี้" };
   }
+  if (w === "yesterday") {
+    const t = addDays(today, -1);
+    return { from: t, to: t, label: "เมื่อวาน", past: true };
+  }
   if (w === "week") return { from: today, to: addDays(today, 7), label: "7 วันข้างหน้า" };
-  if (w === "month") return { from: today.slice(0, 8) + "01", to: addDays(today.slice(0, 8) + "01", 31), label: "เดือนนี้" };
+  if (w === "nextweek") return { from: addDays(today, 7), to: addDays(today, 14), label: "สัปดาห์หน้า" };
+
+  /* เดือนนี้ = ที่เหลือ (วันนี้ → สิ้นเดือนจริง) */
+  if (w === "month") return { from: today, to: endOfMonth(today), label: "ที่เหลือของเดือนนี้" };
+  if (w === "monthall") return { from: today.slice(0, 8) + "01", to: endOfMonth(today), label: "ทั้งเดือนนี้" };
+  if (w === "nextmonth") {
+    const f = nextMonthFirst(today);
+    return { from: f, to: endOfMonth(f), label: "เดือนหน้า" };
+  }
+
+  /* 🔴 นัดที่เลยกำหนดแล้วแต่ยังไม่ปิดงาน — ของที่ควรรีบตาม
+     ย้อน 60 วันพอ (เก่ากว่านั้นไม่ใช่ "ค้าง" แล้ว คือเลิกทำไปแล้ว) */
+  if (w === "overdue") {
+    return { from: addDays(today, -60), to: addDays(today, -1), label: "ที่เลยกำหนดแล้ว", past: true };
+  }
+
   return { from: today, to: today, label: "วันนี้" };
 }
 
@@ -46,7 +86,7 @@ function isDone(row) {
 /**
  * ย่อยนัดเป็นข้อมูลที่สมองอ่านง่าย
  * @param {Array} rows นัดจาก plans.range()
- * @param {{label:string, pr?:string}} opt
+ * @param {{label:string, pr?:string, past?:boolean}} opt
  */
 function briefPlans(rows, opt) {
   const o = opt || {};
@@ -68,10 +108,14 @@ function briefPlans(rows, opt) {
   const done = list.filter(isDone);
   const open = list.filter((r) => !isDone(r));
 
+  /* 🔴 ช่วงที่ผ่านมาแล้ว — "ยังไม่เสร็จ" ในที่นี้แปลว่า **เลยกำหนดแล้วยังไม่ปิดงาน**
+        ต้องเรียกให้ตรง ไม่งั้น AXIS ตอบเหมือนเป็นนัดที่กำลังจะถึง (ภูม 2026-12-21) */
+  const late = Boolean(o.past);
+
   return {
     ช่วง: o.label || "วันนี้",
     พบ: list.length + " นัด",
-    ยังไม่เสร็จ: open.length,
+    [late ? "เลยกำหนดแล้วยังไม่ปิด" : "ยังไม่เสร็จ"]: open.length,
     เสร็จแล้ว: done.length,
     /* 20 รายการพอ — มากกว่านี้ตอบยาวจนฟังไม่ไหว */
     รายการ: open.slice(0, 20).map((r) => ({
@@ -82,10 +126,11 @@ function briefPlans(rows, opt) {
       เรื่อง: r.note || null,
       แจ้งโดย: r.asked_by || null,
     })),
-    วิธีตอบ:
-      "พูด: บอกจำนวนก่อน แล้วไล่เฉพาะที่ยังไม่เสร็จ สั้นๆ รายละบรรทัด · " +
-      "เขียนในแชท: ใส่เวลากับรหัสลูกค้าด้วย",
+    วิธีตอบ: late
+      ? "พวกนี้**เลยกำหนดแล้ว** — บอกตรงๆ ว่าค้างกี่นัด แล้วไล่ว่าของใครบ้าง ไม่ต้องพูดเหมือนนัดที่กำลังจะถึง"
+      : "พูด: บอกจำนวนก่อน แล้วไล่เฉพาะที่ยังไม่เสร็จ สั้นๆ รายละบรรทัด · " +
+        "เขียนในแชท: ใส่เวลากับรหัสลูกค้าด้วย",
   };
 }
 
-module.exports = { briefPlans, rangeOf, todayTh, addDays, isDone };
+module.exports = { briefPlans, rangeOf, todayTh, addDays, isDone, endOfMonth };

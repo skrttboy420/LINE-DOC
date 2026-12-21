@@ -1,6 +1,6 @@
 /* เทสคลังศัพท์ไทย — ภูม 2026-12-21 *"คนไทยยิ่งคำศัพท์เยอะเลยอะ"* */
 const assert = require("node:assert/strict");
-const { routeFromWords, asksFromWords, wordsHint, fillRoutePrefix } = require("./axis-words.js");
+const { routeFromWords, asksFromWords, whenFromWords, wordsHint, fillRoutePrefix } = require("./axis-words.js");
 
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log("  ✓ " + name); };
@@ -122,6 +122,44 @@ t("🔴 เคสจริงของภูม — ถาม 2 เรื่อ�
   const k = keys("ตู้gze261214-1มีกี่แทรคที่ยังไม่ยิงรับเข้าไทย");
   assert.ok(k.includes("notScanned"));
   assert.ok(!k.includes("scanned"));
+});
+
+
+/* ── คำบอกเวลา (ปฏิทิน) — ภูม 2026-12-21 ───────── */
+const w = (q) => { const r = whenFromWords(q); return r && r.when; };
+
+t('🔑 "เดือนนี้มีตารางนัดอะไรอีกมั้ย" = ที่เหลือของเดือน', () => {
+  assert.equal(w("เดือนนี้มีตารางนัดอะไรอีกมั้ย"), "month");
+  assert.equal(w("สิ้นเดือนนี้มีนัดอะไร"), "month");
+});
+
+t("🪤 เดือนหน้า / ทั้งเดือน ต้องชนะ เดือนนี้ (ลำดับถูก)", () => {
+  assert.equal(w("เดือนหน้ามีนัดอะไร"), "nextmonth");
+  assert.equal(w("ทั้งเดือนนี้มีกี่นัด"), "monthall");
+});
+
+t("วัน / สัปดาห์ หลายสำนวน", () => {
+  assert.equal(w("พรุ่งนี้ส่งใครบ้าง"), "tomorrow");
+  assert.equal(w("เมื่อวานนัดใคร"), "yesterday");
+  assert.equal(w("วันนี้ส่งกี่เจ้า"), "today");
+  assert.equal(w("สัปดาห์นี้มีอะไร"), "week");
+  assert.equal(w("อาทิตย์หน้ามีนัดมั้ย"), "nextweek");
+  assert.equal(w("อาทิตหน้ามีนัดมั้ย"), "nextweek");
+});
+
+t("เลยกำหนด หลายสำนวน", () => {
+  for (const q of ["มีนัดไหนเลยกำหนดบ้าง", "นัดที่ค้างอยู่มีมั้ย", "มีนัดเกินกำหนดไหม", "ตกนัดใครบ้าง"])
+    assert.equal(w(q), "overdue", q);
+});
+
+t('🔴 "ของค้างในโกดัง" ไม่ใช่เรื่องปฏิทิน — ห้ามจับเป็น overdue', () => {
+  assert.equal(whenFromWords("ของค้างในโกดังมีอะไร"), null);
+  assert.equal(whenFromWords("ตู้ไหนยังไม่ยิงรับ"), null);
+});
+
+t("คำแปลเวลาเข้าไปอยู่ในคำใบ้ที่ส่งให้สมอง", () => {
+  const h = wordsHint("เดือนนี้มีนัดอะไรอีก");
+  assert.ok(h.includes("when=\"month\""), h);
 });
 
 console.log("\n✅ ผ่าน " + pass + " ข้อ");

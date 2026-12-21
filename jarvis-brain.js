@@ -97,13 +97,16 @@ const TOOLS = [
       name: "plan_calendar",
       description:
         "ปฏิทินแพลนงาน — นัดรับ/ส่งที่ CS กับเซลแจ้งไว้ " +
-        "ใช้ตอบว่า วันนี้/พรุ่งนี้/สัปดาห์นี้ มีนัดอะไรบ้าง · ลูกค้ารายนี้นัดวันไหน",
+        "ใช้ตอบว่า วันนี้/พรุ่งนี้/สัปดาห์นี้/เดือนนี้ มีนัดอะไรบ้าง · ลูกค้ารายนี้นัดวันไหน · นัดไหนเลยกำหนดแล้ว",
       parameters: {
         type: "object",
         properties: {
           when: {
             type: "string",
-            description: "ช่วงที่ถาม: today · tomorrow · week (7 วันข้างหน้า) · month (เดือนนี้) — ไม่บอก = today",
+            description:
+              "ช่วงที่ถาม: today · tomorrow · yesterday · week (7 วันข้างหน้า) · nextweek · " +
+              "month (**ที่เหลือ**ของเดือนนี้ — ใช้กับ \"เดือนนี้มีอะไรอีก\") · monthall (ทั้งเดือนรวมที่ผ่านไปแล้ว) · " +
+              "nextmonth · overdue (เลยกำหนดแล้วยังไม่ปิดงาน) — ไม่บอก = today",
           },
           pr: { type: "string", description: "รหัสลูกค้า เช่น PR1156 (ไม่ใส่ = ทุกราย)" },
         },
@@ -781,7 +784,7 @@ function createJarvis(pacredGet, extra) {
       const r = rangeOf(a.when);
       try {
         const rows = await plans.range(r.from, r.to);
-        return briefPlans(rows, { label: r.label, pr: a.pr });
+        return briefPlans(rows, { label: r.label, pr: a.pr, past: r.past });
       } catch (e) {
         return { error: (e && e.message) || "อ่านปฏิทินไม่ได้" };
       }

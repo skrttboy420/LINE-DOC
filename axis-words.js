@@ -103,10 +103,51 @@ function asksFromWords(text) {
  * ข้อความแปลศัพท์ให้สมอง — ต่อท้ายคำสั่ง
  * คืน "" เมื่อไม่มีอะไรต้องแปล (ไม่เปลืองคำสั่งเปล่าๆ)
  */
+/**
+ * 📅 คำบอกช่วงเวลาที่คนพูด → ค่า when ของเครื่องมือปฏิทิน
+ *
+ * ภูม 2026-12-21: *"ปฏิทินนี่ ทำให้ถามได้ด้วยนะ เช่น เดือนนี้มีตารางนัดอะไรอีกมั้ย"*
+ *
+ * 🪤 ลำดับสำคัญมาก — ตัวที่เจาะจงกว่าต้องอยู่ก่อน
+ *    "เดือนหน้า" ต้องชนะ "เดือน" · "ทั้งเดือน" ต้องชนะ "เดือนนี้"
+ *    ไม่งั้นถาม "เดือนหน้า" แล้วได้เดือนนี้
+ */
+const WHEN_WORDS = [
+  { re: /เมื่อวาน|วานนี้|เมื่อวานนี้/i, when: "yesterday", say: "เมื่อวาน" },
+  { re: /พรุ่งนี้|พรุ้งนี้|วันพรุ่ง|มะรืน/i, when: "tomorrow", say: "พรุ่งนี้" },
+  { re: /เดือนหน้า|เดือนถัดไป|เดือนต่อไป/i, when: "nextmonth", say: "เดือนหน้า" },
+  { re: /(อาทิตย์|อาทิต|สัปดาห์)\s*(หน้า|ถัดไป)/i, when: "nextweek", say: "สัปดาห์หน้า" },
+  { re: /ทั้งเดือน|ทั้งๆ\s*เดือน|ตลอดเดือน|ทั้งหมดของเดือน/i, when: "monthall", say: "ทั้งเดือนนี้ (รวมที่ผ่านไปแล้ว)" },
+  { re: /เดือนนี้|ในเดือน|สิ้นเดือน|ถึงสิ้นเดือน/i, when: "month", say: "ที่เหลือของเดือนนี้" },
+  { re: /(อาทิตย์|อาทิต|สัปดาห์)\s*นี้|เจ็ดวัน|7\s*วัน/i, when: "week", say: "7 วันข้างหน้า" },
+  { re: /วันนี้|ตอนนี้|เย็นนี้|เช้านี้/i, when: "today", say: "วันนี้" },
+];
+
+/**
+ * 🔴 คำว่า "ค้าง" อย่างเดียวกว้างเกิน — "ของค้างในโกดัง" ไม่ใช่เรื่องปฏิทิน
+ *    ⇒ ต้องมีคำที่บอกว่ากำลังพูดถึง "นัด" ประกอบด้วย ถึงจะนับเป็น overdue
+ */
+const OVERDUE_RE = /เลยกำหนด|เกินกำหนด|เลยวันนัด|เลยนัด|ตกนัด|ค้างคิว|นัดค้าง|พลาดนัด/i;
+const PLAN_CTX_RE = /นัด|ปฏิทิน|แพลน|แผนงาน|คิวส่ง|ตารางงาน|ตารางนัด/i;
+
+/**
+ * คำบอกเวลา → ช่วงของปฏิทิน · ไม่มีคำบอกเวลาเลย = null
+ * @returns {{when:string, say:string}|null}
+ */
+function whenFromWords(text) {
+  const t = String(text == null ? "" : text);
+  if (OVERDUE_RE.test(t) || (/ค้าง|คงค้าง/i.test(t) && PLAN_CTX_RE.test(t))) {
+    return { when: "overdue", say: "นัดที่เลยกำหนดแล้วยังไม่ปิด" };
+  }
+  for (const w of WHEN_WORDS) if (w.re.test(t)) return { when: w.when, say: w.say };
+  return null;
+}
+
 function wordsHint(text) {
   const route = routeFromWords(text);
   const asks = asksFromWords(text);
-  if (!route && !asks.length) return "";
+  const when = whenFromWords(text);
+  if (!route && !asks.length && !when) return "";
 
   const bits = [];
   if (route) {
@@ -117,6 +158,9 @@ function wordsHint(text) {
   }
   if (asks.length) {
     bits.push("• เขาอยากรู้: " + asks.map((a) => a.label).join(" · "));
+  }
+  if (when) {
+    bits.push("• ช่วงเวลาที่เขาถาม = " + when.say + ' ⇒ ถ้าเรียกปฏิทิน ให้ส่ง when="' + when.when + '"');
   }
   return "\n\n🗣 แปลคำที่เขาถาม:\n" + bits.join("\n");
 }
@@ -133,4 +177,4 @@ function fillRoutePrefix(container, text) {
   return route ? route.prefix + c : c;
 }
 
-module.exports = { routeFromWords, asksFromWords, wordsHint, fillRoutePrefix, ASK_WORDS, ROUTE_WORDS };
+module.exports = { routeFromWords, asksFromWords, whenFromWords, wordsHint, fillRoutePrefix, ASK_WORDS, ROUTE_WORDS, WHEN_WORDS };

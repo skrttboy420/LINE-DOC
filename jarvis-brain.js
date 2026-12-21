@@ -284,6 +284,19 @@ const TOOLS = [
       parameters: { type: "object", properties: {} },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "unknown_list",
+      description:
+        "เปิดสมุดจดคำที่ตัวเองฟังไม่ออก — คำถามที่คนเคยถามแล้วเราไม่เข้าใจ เรียงจากที่เจอบ่อยสุด " +
+        "ใช้เมื่อถามว่า \"มีคำไหนที่ฟังไม่ออกบ้าง\" \"อะไรที่ยังไม่เข้าใจ\" \"ศัพท์ไหนควรเติม\"",
+      parameters: {
+        type: "object",
+        properties: { limit: { type: "number", description: "เอากี่คำ (ไม่บอก = 20)" } },
+      },
+    },
+  },
 ];
 
 /* 👤 คนสร้าง — ภูม 2026-12-18 *"ตั้งไว้ว่ากับภูมิ ภูมิคือคนสร้างเขามา"*
@@ -745,6 +758,8 @@ function createJarvis(pacredGet, extra) {
   const plans = (extra && extra.plans) || null;
   const brain = (extra && extra.brain) || null;
   const memory = (extra && extra.memory) || null;
+  /* 📓 สมุดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมา = เครื่องมือนี้บอกว่ายังเปิดสมุดไม่ได้ */
+  const unknown = (extra && extra.unknown) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
   async function runTool(name, args, staff) {
@@ -787,6 +802,20 @@ function createJarvis(pacredGet, extra) {
         } catch (e) { /* ถามต่อไม่ได้ ก็ตอบเท่าที่รู้ */ }
       }
       return r;
+    }
+    if (name === "unknown_list") {
+      if (!unknown) return { error: "ยังเปิดสมุดไม่ได้ครับ" };
+      try {
+        const rows = await unknown.list(Number(a.limit) || 20);
+        if (!rows.length) return { สรุป: "ยังไม่มีคำไหนที่ฟังไม่ออกเลยครับ" };
+        return {
+          มีกี่คำ: rows.length,
+          รายการ: rows,
+          วิธีตอบ: "อ่านเป็นข้อๆ สั้นๆ ว่าคนถามคำไหนบ่อย · บอกด้วยว่าเติมศัพท์พวกนี้เข้าระบบแล้วจะฟังออก",
+        };
+      } catch (e) {
+        return { error: (e && e.message) || "อ่านสมุดไม่ได้" };
+      }
     }
     if (name === "container_find") {
       /* "ตู้รถ 261214-1" — คนไม่ได้พูด GZE แต่บอกว่า "รถ" ⇒ เติมให้เอง (ภูม 12-21) */

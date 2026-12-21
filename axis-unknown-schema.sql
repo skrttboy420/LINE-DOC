@@ -1,0 +1,38 @@
+-- ════════════════════════════════════════════════════════════════════
+-- 📓 สมุดจดคำที่ A.X.I.S. ฟังไม่ออก — ภูม 2026-12-21
+--
+-- ภูม: *"เอาเลย ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*
+--      (ต่อจาก *"แต่ละคนมันก็ใช้ศัพท์การพูดต่างกัน … ยิ่งคนไทยยิ่งคำศัพท์เยอะเลยอะ"*)
+--
+-- วิธีใช้: เปิด Supabase **ของบอท** (blhdxmcmepmmdfmqqvdg)
+--          → SQL Editor → วางทั้งไฟล์ → Run   (รันซ้ำได้ ไม่พัง · ของเดิมไม่หาย)
+--
+-- ⚠️ ฐานนี้เป็นฐานของบอท **ไม่ใช่ฐานระบบ Pacred** — ไม่แตะข้อมูลงาน/เงินใดๆ
+--
+-- 🔑 เอาไปทำอะไร
+--    เปิดดูว่าอาทิตย์นี้พนักงานพูดคำไหนที่ AXIS ไม่เข้าใจ → เติมเข้า axis-words.js
+--    → รอบหน้ามันฟังออกเอง (แทนที่จะรอให้ใครเดาว่าคนจะพูดคำไหน)
+-- ════════════════════════════════════════════════════════════════════
+
+create table if not exists public.axis_unknown (
+  id        bigserial primary key,
+  -- ประโยคตัวอย่างที่คนถามจริง (กลบเบอร์โทรแล้ว)
+  ask       text not null,
+  -- 🔑 คีย์ยุบ "เรื่องเดียวกัน" ให้เป็นแถวเดียว — ถอดตัวเลขออกแล้ว
+  --    "ตู้ 261214-1 มากี่คิว" กับ "ตู้ 261202-9 มากี่คิว" = คีย์เดียวกัน นับเป็น 2 ครั้ง
+  ask_key   text not null unique,
+  hits      integer not null default 1,              -- เจอมากี่ครั้ง
+  last_at   timestamptz not null default now(),      -- เจอครั้งล่าสุดเมื่อไหร่
+  last_by   text,                                    -- ใครถามล่าสุด
+  made_at   timestamptz not null default now()       -- เจอครั้งแรกเมื่อไหร่
+);
+
+comment on table public.axis_unknown is
+  'คำถามที่ A.X.I.S. ฟังไม่ออก (ไม่ติดคลังศัพท์ · ไม่มีเลขให้จับ · ไม่ได้หยิบข้อมูลงาน) — ไว้ดูว่าควรเติมศัพท์คำไหน';
+
+-- เปิดดู "คำที่เจอบ่อยสุด" = ทางที่ใช้บ่อยที่สุด
+create index if not exists idx_axis_unknown_hits on public.axis_unknown (hits desc);
+
+-- 🔒 ปิดประตู: เปิด RLS ไม่ใส่ policy = แตะได้เฉพาะ service_role (เหมือน axis_memory)
+alter table public.axis_unknown enable row level security;
+drop policy if exists axis_unknown_anon on public.axis_unknown;

@@ -133,9 +133,11 @@ function tooFast(who) {
  */
 /**
  * @param {object} staffReg ทะเบียนพนักงาน — ไว้เก็บการตั้งค่า JARVIS รายคน
+ * @param {object} memory   ความจำที่คนสั่งให้จำ
+ * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -487,6 +489,17 @@ function mountJarvis(app, jarvis, session, staffReg, memory) {
         code: me?.code || null,
       });
       res.json({ text: r.text || "ขออภัยครับ ตอบไม่ได้", used: r.used || [] });
+
+      /* 📓 จดคำที่ฟังไม่ออกไว้เงียบๆ — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*
+         🔑 ต้องอยู่**หลัง** res.json — คนถามไม่ต้องรอสมุดบันทึก
+         🔒 .catch ว่าง = สมุดพังก็ไม่กระทบคำตอบที่ส่งไปแล้ว */
+      if (unknown) {
+        unknown.note(q, {
+          pacredOn: !!b.pacredOn,
+          usedTools: r.used || [],
+          by: me?.nickname || me?.name || me?.code || null,
+        }).catch(() => {});
+      }
     } catch (e) {
       console.error("[jarvis/ask]", (e && e.message) || e);
       res.status(500).json({ error: "ระบบผู้ช่วยขัดข้องชั่วคราว" });

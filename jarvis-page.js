@@ -137,7 +137,7 @@ function tooFast(who) {
  * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -459,6 +459,97 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files) {
   });
 
   /* ── ถาม ── */
+  /* ═══════════════════════════════════════════════════════════════
+     💬 ประวัติแชท — ภูม 2026-12-21
+     *"ทำประวัติแชทแบบนี้ไว้ได้หรือป่าว เหมือน claude"* · *"แสดงแค่เฉพาะภูมิคนเดียว"*
+
+     🔒 ทุกทางเช็ค 2 ชั้น: ① apiGuard (ล็อกอินอยู่ไหม) ② owner ในฐาน (ห้องของใคร)
+        ชั้นที่ 2 อยู่ใน axis-chat.js — ที่นี่แค่ส่งชื่อคนที่ล็อกอินเข้าไป
+     ═══════════════════════════════════════════════════════════════ */
+
+  /** ชื่อที่ใช้เป็นเจ้าของห้อง — ต้องเป็นช่องเดียวกับตอนทำไฟล์ ไม่งั้นสับสน */
+  function ownerOf(me) {
+    return (me && (me.code || me.line_user_id || me.nickname)) || null;
+  }
+
+  /** รายการห้องแชทของฉัน */
+  app.get("/jarvis/api/chats", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.json({ rows: [], off: true });
+    const me = personOf(staff);
+    const by = ownerOf(me);
+    if (!by) return res.json({ rows: [], off: true });
+    try {
+      res.json({ rows: await chats.list(by, 40) });
+    } catch (e) {
+      /* 🪤 ยังไม่ได้รันไฟล์ schema = บอกตรงๆ ไม่ใช่ "ไม่มีแชท" (จะนึกว่าข้อมูลหาย) */
+      res.json({ rows: [], error: (e && e.message) || "อ่านประวัติไม่ได้" });
+    }
+  });
+
+  /** เปิดห้องเก่า */
+  app.get("/jarvis/api/chats/:id", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.status(404).json({ error: "ยังเปิดประวัติไม่ได้" });
+    const me = personOf(staff);
+    const by = ownerOf(me);
+    try {
+      const room = await chats.open(req.params.id, by);
+      if (!room) return res.status(404).json({ error: "ไม่พบห้องนี้" });
+      res.json(room);
+    } catch (e) {
+      res.status(500).json({ error: (e && e.message) || "เปิดห้องไม่ได้" });
+    }
+  });
+
+  /** บันทึกห้อง (ไม่ส่ง id = สร้างใหม่) */
+  app.post("/jarvis/api/chats", express.json({ limit: "256kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.json({ off: true });
+    const me = personOf(staff);
+    const by = ownerOf(me);
+    if (!by) return res.json({ off: true });
+    const b = req.body || {};
+    try {
+      res.json(await chats.save(b.id || null, by, b.msgs, b.title));
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "บันทึกไม่ได้" });
+    }
+  });
+
+  /** ลบห้อง
+   *  🪤 ใช้ POST ไม่ใช่ DELETE — ทั้งโปรเจกต์นี้ไม่เคยใช้ DELETE เลย
+   *     (เทสที่คุม index.js ทั้งเส้นจำลอง express ไว้เท่าที่ใช้จริง ⇒ app.delete ไม่มีให้เรียก) */
+  app.post("/jarvis/api/chats/:id/delete", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.json({ ok: false });
+    try {
+      const me = personOf(staff);
+      await chats.remove(req.params.id, ownerOf(me));
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "ลบไม่ได้" });
+    }
+  });
+
+  /** เปลี่ยนชื่อห้อง */
+  app.post("/jarvis/api/chats/:id/rename", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.json({ ok: false });
+    try {
+      const me = personOf(staff);
+      await chats.rename(req.params.id, ownerOf(me), (req.body || {}).title);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "เปลี่ยนชื่อไม่ได้" });
+    }
+  });
+
   /**
    * 📄 โหลดไฟล์ที่ AXIS ทำไว้ (ภูม 2026-12-21)
    *

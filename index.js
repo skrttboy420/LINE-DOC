@@ -104,6 +104,7 @@ const { createJarvis } = require("./jarvis-brain");
 const { createUnknown } = require("./axis-unknown");
 const { createTeach } = require("./axis-teach");
 const { createFiles } = require("./axis-file");
+const { createChats } = require("./axis-chat");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
 const { withCache } = require("./pacred-cache");
@@ -2510,6 +2511,8 @@ const axisTeach = createTeach(supabase, axisUnknown);
 /* 📄 ตู้ไฟล์ชั่วคราวของ AXIS — ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*
    อยู่ในหน่วยความจำ ไม่เขียนลงดิสก์ ⇒ รีสตาร์ตแล้วหายหมด ไม่มีของตกค้าง */
 const axisFiles = createFiles();
+/* 💬 ประวัติแชท — ภูม 2026-12-21 *"เหมือน claude อะที่เราคุยกัน"* (เก็บในฐานของบอท แยกตามคน) */
+const axisChats = createChats(supabase);
 /* ⚡ แคชสั้น 20 วิ เฉพาะทางที่ AXIS ใช้ถาม (ภูม 2026-12-19 *"ตอนนี้มันยังช้าไปนิด"*)
    คนถามต่อเนื่องเรื่องเดิม ("PR1156 อยู่ชั้นไหน" → "กี่กล่อง") ⇒ เดิมยิงท่อข้ามเน็ตใหม่ทุกครั้ง
    🔒 ทางอื่นในไฟล์นี้ยังใช้ pacredGet ตรงเหมือนเดิม — ของสดเสมอ */
@@ -2523,7 +2526,7 @@ const axisPlans = createPlans(supabase, pacredGet);
 mountJarvis(
   app,
   createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach, files: axisFiles }),
-  appSession, staffRegistry, axisMemory, axisUnknown, axisFiles,
+  appSession, staffRegistry, axisMemory, axisUnknown, axisFiles, axisChats,
 );
 
 mountPlan(app, appSession, axisPlans);

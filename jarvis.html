@@ -35,6 +35,52 @@
     background:rgba(240,168,74,.08);border:1px solid rgba(240,168,74,.25);
     border-radius:50%;color:#c99a5c;font-size:15px;cursor:pointer;font-family:inherit;line-height:1}
   .cog:active{background:rgba(240,168,74,.18)}
+
+  /* ═══ 💬 แผงประวัติแชท — ภูม 2026-12-21 เลือก "แบบ A · แผงเลื่อนทับ" จากม็อกอัป ═══
+     🔑 เลื่อนทับ ไม่ใช่เบียดจอ — แถบแอปด้านซ้ายกับพื้นที่แชทอยู่ที่เดิม
+        มือถือก็ใช้ท่าเดียวกันได้ ไม่ต้องทำสองแบบ */
+  .hbtn{width:30px;height:30px;flex:0 0 auto;display:grid;place-items:center;
+    background:rgba(240,168,74,.08);border:1px solid rgba(240,168,74,.25);
+    border-radius:50%;color:#c99a5c;font-size:14px;cursor:pointer;font-family:inherit;line-height:1}
+  .hbtn:active{background:rgba(240,168,74,.18)}
+  .hist{position:fixed;inset:0 auto 0 0;width:250px;max-width:84vw;z-index:45;
+    background:#0b0907;border-right:1px solid rgba(240,168,74,.22);
+    display:flex;flex-direction:column;
+    transform:translateX(-102%);transition:transform .22s ease;
+    box-shadow:6px 0 24px rgba(0,0,0,.5)}
+  .hist.on{transform:translateX(0)}
+  .histbg{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .22s}
+  .histbg.on{opacity:1;pointer-events:auto}
+  .hhead{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:calc(12px + env(safe-area-inset-top)) 12px 10px;
+    border-bottom:1px solid rgba(240,168,74,.12)}
+  .hhead b{font-size:12.5px;letter-spacing:1.5px;color:var(--gold);font-weight:700}
+  .hnew{flex:0 0 auto;margin:10px 12px 6px;padding:9px 12px;border-radius:11px;cursor:pointer;
+    background:rgba(240,168,74,.1);border:1px solid rgba(240,168,74,.3);
+    color:var(--ink);font-family:inherit;font-size:13px;text-align:left}
+  .hnew:active{background:rgba(240,168,74,.2)}
+  .hlist{flex:1 1 auto;overflow-y:auto;padding:4px 8px 16px}
+  .hrow{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:10px;cursor:pointer;
+    color:var(--ink);transition:background .12s}
+  .hrow:hover{background:rgba(240,168,74,.07)}
+  .hrow.on{background:rgba(240,168,74,.14)}
+  .hrow .t{flex:1 1 auto;min-width:0}
+  .hrow .t b{display:block;font-size:12.5px;font-weight:500;line-height:1.45;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hrow .t i{display:block;font-style:normal;font-size:10px;color:var(--muted);margin-top:1px}
+  .hrow .x{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;
+    background:none;border:0;color:var(--muted);font-size:14px;cursor:pointer;font-family:inherit;
+    opacity:0;transition:opacity .12s}
+  .hrow:hover .x,.hrow.on .x{opacity:.75}
+  .hrow .x:hover{opacity:1;color:#e06c5a;background:rgba(224,108,90,.12)}
+  .hempty{padding:18px 12px;font-size:12px;color:var(--muted);line-height:1.8}
+  /* 📱 จอสัมผัสไม่มี hover — ปุ่มลบต้องเห็นตลอด และใหญ่พอให้นิ้วกดถูก
+     (ลองบนจอ 375px แล้วเจอว่าปุ่มโผล่เฉพาะห้องที่เปิดอยู่) */
+  @media(hover:none){
+    .hrow .x{opacity:.6;width:34px;height:34px;font-size:15px}
+    .hrow{padding:11px 8px 11px 10px}
+  }
   /* ฉากหลังทึบ — กดนอกแผงแล้วปิด */
   .sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.66);
     display:none;align-items:flex-end;justify-content:center}
@@ -225,12 +271,25 @@
 <div class="orb"><canvas id="c"></canvas></div>
 
 <div class="top">
-  <div class="brand"><b>A.X.I.S.</b><span id="who">PACRED</span></div>
+  <div class="brand">
+    <button class="hbtn" id="histBtn" type="button" title="ประวัติแชท" aria-label="ประวัติแชท">☰</button>
+    <b>A.X.I.S.</b><span id="who">PACRED</span>
+  </div>
   <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
     <button class="mode" id="mode" type="button"><i class="d"></i><em id="modeTx" style="font-style:normal">ยังไม่เปิดระบบ</em></button>
     <button class="cog" id="cog" type="button" title="ตั้งค่า" aria-label="ตั้งค่า">⚙</button>
   </div>
 </div>
+
+<div class="histbg" id="histBg"></div>
+<aside class="hist" id="hist">
+  <div class="hhead">
+    <b>ประวัติแชท</b>
+    <button class="hbtn" id="histClose" type="button" aria-label="ปิด">✕</button>
+  </div>
+  <button class="hnew" id="histNew" type="button">+ แชทใหม่</button>
+  <div class="hlist" id="histList"></div>
+</aside>
 
 <div class="sheet" id="sheet">
   <div class="card" id="sheetCard">
@@ -836,6 +895,7 @@ function send(text){
       if(nt){ chipTopic=nt; buildChips(); }
       chatLog.push({role:"user",content:q},{role:"assistant",content:a});
       if(chatLog.length>12) chatLog=chatLog.slice(-12);
+      histSave();                       /* 💾 เก็บบทสนทนาไว้เอง (ภูม 2026-12-21) */
     })
     .catch(function(e){
       typing(false);
@@ -1586,5 +1646,120 @@ setTimeout(function(){
     })
     .catch(function(){});
 },600);
+
+/* ═══════════════════════════════════════════════════════════════
+   💬 ประวัติแชท — ภูม 2026-12-21
+   *"ทำประวัติแชทแบบนี้ไว้ได้หรือป่าว เหมือน claude อะที่เราคุยกัน"*
+   ภูมเลือก **แบบ A · แผงเลื่อนทับ** จากม็อกอัป 3 แบบ
+
+   🔑 บันทึกเองเงียบๆ หลังตอบจบ — ไม่มีปุ่ม "บันทึก" ให้ต้องกด
+      (ลืมกด = หาย ซึ่งเป็นปัญหาเดิมอยู่แล้ว)
+   ═══════════════════════════════════════════════════════════════ */
+var histEl=document.getElementById("hist"), histBg=document.getElementById("histBg"),
+    histList=document.getElementById("histList");
+var chatId=null;              /* ห้องที่เปิดอยู่ · null = ยังไม่เคยบันทึก */
+var histOff=false;            /* ยังไม่ได้รันไฟล์ schema = ปิดการใช้งานไปเลย ไม่กวน */
+
+function histOpen(on){
+  if(!histEl) return;
+  histEl.classList.toggle("on", !!on);
+  histBg.classList.toggle("on", !!on);
+  if(on) histLoad();
+}
+document.getElementById("histBtn").addEventListener("click", function(){ histOpen(!histEl.classList.contains("on")); });
+document.getElementById("histClose").addEventListener("click", function(){ histOpen(false); });
+histBg.addEventListener("click", function(){ histOpen(false); });
+document.addEventListener("keydown", function(e){ if(e.key==="Escape") histOpen(false); });
+
+/* วาดรายการห้อง — createElement ทีละชิ้น ไม่ใช้ innerHTML
+   🔒 ชื่อห้องมาจากสิ่งที่คนพิมพ์เอง ⇒ เอาไปต่อเป็น HTML ไม่ได้ */
+function histDraw(rows){
+  histList.textContent="";
+  if(!rows || !rows.length){
+    var e=document.createElement("div"); e.className="hempty";
+    e.textContent = histOff ? "ยังเปิดประวัติไม่ได้ — ทีมพัฒนายังไม่ได้ตั้งตารางในฐาน"
+                            : "ยังไม่มีแชทที่บันทึกไว้ครับ คุยแล้วจะเก็บให้เอง";
+    histList.appendChild(e); return;
+  }
+  rows.forEach(function(r){
+    var row=document.createElement("div");
+    row.className="hrow"+(String(r.id)===String(chatId)?" on":"");
+    var t=document.createElement("div"); t.className="t";
+    var b=document.createElement("b"); b.textContent=r.title||"แชทใหม่";
+    var i=document.createElement("i"); i.textContent=r.when||"";
+    t.appendChild(b); t.appendChild(i);
+    var x=document.createElement("button");
+    x.className="x"; x.type="button"; x.textContent="🗑"; x.title="ลบแชทนี้";
+    x.addEventListener("click", function(ev){ ev.stopPropagation(); histDel(r.id, r.title); });
+    row.appendChild(t); row.appendChild(x);
+    row.addEventListener("click", function(){ histPick(r.id); });
+    histList.appendChild(row);
+  });
+}
+
+function histLoad(){
+  fetch("/jarvis/api/chats",{credentials:"same-origin"})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ histOff = !!(j&&j.off); histDraw((j&&j.rows)||[]); })
+    .catch(function(){ histDraw([]); });
+}
+
+/* เปิดห้องเก่า — ล้างจอแล้ววาดบทสนทนากลับมา */
+function histPick(id){
+  fetch("/jarvis/api/chats/"+encodeURIComponent(id),{credentials:"same-origin"})
+    .then(function(r){ return r.ok?r.json():null; })
+    .then(function(j){
+      if(!j||!j.msgs) return;
+      chatId=j.id;
+      feed.textContent="";
+      hello=null;                       /* กล่องต้อนรับถูกล้างไปแล้ว */
+      chatLog=[];
+      j.msgs.forEach(function(m){
+        bubble(m.role==="user"?"me":"ai", m.content);
+        chatLog.push({role:m.role,content:m.content});
+      });
+      if(chatLog.length>12) chatLog=chatLog.slice(-12);
+      histOpen(false);
+    })
+    .catch(function(){});
+}
+
+/* แชทใหม่ — ล้างจอ ไม่ลบของเก่า (ของเก่าบันทึกไว้แล้ว) */
+function histNew(){
+  chatId=null; chatLog=[]; feed.textContent=""; hello=null;
+  var d=document.createElement("div"); d.className="tag";
+  d.textContent="เริ่มแชทใหม่แล้วครับ"; feed.appendChild(d);
+  histOpen(false);
+}
+document.getElementById("histNew").addEventListener("click", histNew);
+
+function histDel(id, title){
+  if(!confirm('ลบแชท "'+(title||"นี้")+'" ใช่ไหมครับ')) return;
+  fetch("/jarvis/api/chats/"+encodeURIComponent(id)+"/delete",{method:"POST",credentials:"same-origin"})
+    .then(function(){
+      if(String(id)===String(chatId)) chatId=null;   /* ลบห้องที่เปิดอยู่ = ถือว่าเป็นแชทใหม่ */
+      histLoad();
+    })
+    .catch(function(){});
+}
+
+/* 💾 บันทึกเองหลังตอบจบ
+   🪤 ไม่ await — คนถามไม่ควรต้องรอการบันทึก
+   🪤 บันทึกล้มก็เงียบ — บอกว่า "บันทึกไม่ได้" ทุกครั้งจะรำคาญกว่าปัญหาจริง */
+function histSave(){
+  if(histOff || !chatLog.length) return;
+  fetch("/jarvis/api/chats",{
+    method:"POST", credentials:"same-origin",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({ id:chatId, msgs:chatLog })
+  }).then(function(r){ return r.ok?r.json():null; })
+    .then(function(j){
+      if(j&&j.off){ histOff=true; return; }
+      if(j&&j.id) chatId=j.id;
+      if(histEl.classList.contains("on")) histLoad();   /* แผงเปิดอยู่ = อัปเดตให้เห็นทันที */
+    })
+    .catch(function(){});
+}
+
 </script>
 </body></html>

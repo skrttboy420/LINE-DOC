@@ -21,6 +21,7 @@ const { findPages, allPageNames, jobUrl } = require("./pacred-links");
 const { topicOf, topicHint } = require("./axis-topic");
 const { greetLine } = require("./axis-greet");
 const { briefPlans, rangeOf } = require("./axis-plan-brief");
+const { cleanContainer, summarizeContainer, listContainers } = require("./axis-container");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -250,6 +251,38 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "container_find",
+      description:
+        "สรุปของทั้ง **ตู้** จากเลขตู้ (GZE… ทางรถ · GZS… ทางเรือ · YWS… อี้อู) " +
+        "ใช้เมื่อคนถามถึงเลขตู้ เช่น \"ตู้ GZE261214-1 มีของกี่ใบ\" \"ตู้นี้ยิงรับครบยัง\" " +
+        "\"ของตู้นี้อยู่ชั้นไหนบ้าง\" \"ตู้ 261214 ลูกค้ากี่ราย\"",
+      parameters: {
+        type: "object",
+        properties: {
+          container: {
+            type: "string",
+            description:
+              "เลขตู้ — ใส่เต็ม (GZE261214-1) หรือสั้น (261214) ก็ได้ · " +
+              "เสียงพูดเพี้ยนก็ส่งมาดิบๆ ได้ ระบบล้างให้เอง",
+          },
+        },
+        required: ["container"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "container_list",
+      description:
+        "ไล่ **ตู้ทั้งหมด** ที่มีของอยู่ในโกดังไทยตอนนี้ พร้อมจำนวนใบ/ยิงรับ/ขึ้นชั้น " +
+        "ใช้เมื่อถามกว้างๆ เช่น \"ตอนนี้มีตู้อะไรบ้าง\" \"ตู้ไหนมาถึงแล้ว\" \"ตู้ไหนยังยิงไม่ครบ\"",
+      parameters: { type: "object", properties: {} },
+    },
+  },
 ];
 
 /* 👤 คนสร้าง — ภูม 2026-12-18 *"ตั้งไว้ว่ากับภูมิ ภูมิคือคนสร้างเขามา"*
@@ -326,6 +359,10 @@ function systemPrompt(pacredOn, staff) {
     "📦 **เลขแทรคเวลาพูด ใช้ 6 ตัวท้ายพอ** (เช่น \"ท้าย 242488\") ไม่ต้องไล่เลขเต็ม\n" +
     "   · ถามว่าของอยู่ชั้นไหน = บอกเฉพาะใบที่**มีช่องแล้ว** แล้วปิดท้ายว่าที่เหลืออีกกี่ใบยังไม่มีโลเคชั่น\n" +
     "   · **แต่ในข้อความที่พิมพ์ตอบ ให้แจงเลขแทรคเต็มของใบที่ยังไม่มีโลเคชั่นด้วย** (เสียงพูดไม่ต้อง)\n" +
+    /* 📦 ภูม 2026-12-21 — เลขตู้พูดยาก (GZE261214-1) ⇒ บอกวิธีพูดให้คนฟังเข้าใจ */
+    "📦 **เลขตู้** (GZE… = ทางรถ · GZS… = ทางเรือ · YWS… = อี้อู) เวลาพูดอ่านแบบ \"ตู้ จี-แซด-อี 261214 ดาช 1\" \n" +
+    "   · ถามเรื่องตู้ = เรียก container_find · ถามว่ามีตู้อะไรบ้าง = เรียก container_list\n" +
+    "   · ตู้มีของเป็นร้อยใบ ⇒ **ห้ามไล่รหัสลูกค้า/เลขแทรคทีละราย** บอกจำนวนกับชั้นที่อยู่พอ\n" +
     "• ไม่เห็นด้วยได้ ถ้ามีเหตุผล · เสนอแนะเองได้ แต่สั้นๆ ไม่ยัดเยียด\n" +
     "• **ห้ามลงมือทำอะไรที่กระทบงานจริงโดยไม่ขออนุญาตก่อน**\n" +
     "• เรื่องเงิน/ตัวเลข/ของลูกค้า = นิ่ง ตรงประเด็น ห้ามเล่นมุก · เรื่องคุยเล่น แซวเบาๆ ได้\n" +
@@ -510,6 +547,8 @@ function briefTrack(d, tracking) {
     /* 🔑 ภูมขอ: แทรคเต็มคืออะไร */
     แทรคเต็ม: hit.slice(0, 10).map((r) => r.tracking),
     ท้าย6: tail6(hit[0] && hit[0].tracking),
+    /* 📦 ภูม 2026-12-21 — ถามแทรคแล้วต้องรู้ด้วยว่ามาตู้ไหน (ข้อมูลมีอยู่แล้ว แค่ไม่เคยส่งออก) */
+    มาตู้: Array.from(new Set(hit.map((r) => String(r.container || "").trim()).filter(Boolean))),
     รหัสลูกค้า: owners.length === 1 ? owners[0] : owners,
     กล่องรวม: hit.reduce((n, r) => n + boxesOf(r), 0),
     /* 🔑 ภูมขอ: ยิงรับเข้ามาครบมั้ย */
@@ -607,6 +646,15 @@ function briefWarehouse(d, pr) {
     ทั้งหมด: list.length,
     อยู่บนชั้นแล้ว: onShelf.length,
     ยังไม่มีชั้น: noSlot.length,
+    /* 📦 ภูม 2026-12-21 — ของรหัสนี้มาตู้ไหนบ้าง (รวมแล้วบอกเป็นรายตู้ ไม่ไล่ทีละใบ) */
+    มาตู้: (() => {
+      const by = new Map();
+      for (const r of list) {
+        const c = String(r.container || "").trim();
+        if (c) by.set(c, (by.get(c) || 0) + 1);
+      }
+      return [...by.entries()].sort((x, y) => y[1] - x[1]).map(([c, n]) => c + " (" + n + " ใบ)");
+    })(),
     /* 🗣 พูดสั้นๆ ใช้ชุดนี้ — ใบที่มีชั้นแล้วเท่านั้น (เรียงตามช่อง ให้คนเดินเก็บง่าย) */
     ของที่อยู่บนชั้น: onShelf
       .slice(0, 15)
@@ -734,6 +782,20 @@ function createJarvis(pacredGet, extra) {
         } catch (e) { /* ถามต่อไม่ได้ ก็ตอบเท่าที่รู้ */ }
       }
       return r;
+    }
+    if (name === "container_find") {
+      /* 📦 ภูม 2026-12-21 — ท่อโกดังส่งช่อง container มาอยู่แล้ว (fcabinetnumber ฝั่ง Pacred)
+            แค่ไม่เคยมีใครอ่าน ⇒ ไม่ต้องแตะเว็บหลักเลย */
+      const d = await pacredGet("warehouse");
+      const w = (d && d.warehouse) || {};
+      const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+      return summarizeContainer(rows, a.container);
+    }
+    if (name === "container_list") {
+      const d = await pacredGet("warehouse");
+      const w = (d && d.warehouse) || {};
+      const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+      return listContainers(rows);
     }
     if (name === "work_board") {
       /* 6 ท่อที่มีอยู่แล้วฝั่งเว็บ Pacred — รวมไว้ที่เดียว ไม่แตกเป็นเครื่องมือละตัว */

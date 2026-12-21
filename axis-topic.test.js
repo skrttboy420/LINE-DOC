@@ -48,8 +48,37 @@ it("ไม่มีอะไรเลย = ว่าง ไม่เดา", () 
 });
 
 it("ประวัติว่าง/null ไม่พัง", () => {
-  assert.deepEqual(topicOf(null, ""), { pr: null, track: null });
-  assert.deepEqual(topicOf([], undefined), { pr: null, track: null });
+  assert.deepEqual(topicOf(null, ""), { pr: null, track: null, cnt: null });
+  assert.deepEqual(topicOf([], undefined), { pr: null, track: null, cnt: null });
+});
+
+/* 📦 เลขตู้ (ภูม 2026-12-21) */
+it("จำเลขตู้ได้", () => {
+  const t = topicOf([{ role: "user", content: "ตู้ GZE261214-1 มีของกี่ใบ" }]);
+  assert.equal(t.cnt, "GZE261214-1");
+});
+
+it("🔴 เลขตู้ต้องไม่ถูกจำเป็นเลขแทรค", () => {
+  const t = topicOf([{ role: "user", content: "ตู้ GZS261202-1 ยิงครบยัง" }]);
+  assert.equal(t.cnt, "GZS261202-1");
+  assert.equal(t.track, null);
+});
+
+it("ถามตู้แล้วถามต่อ — จำได้", () => {
+  const t = topicOf([
+    { role: "user", content: "ตู้ GZE261214-1 มีของกี่ใบ" },
+    { role: "assistant", content: "197 ใบครับ" },
+  ], "ยิงรับครบยัง");
+  assert.equal(t.cnt, "GZE261214-1");
+  assert.ok(topicHint(t, "ยิงรับครบยัง").includes("GZE261214-1"));
+});
+
+it("เลขตู้ใหม่ชนะของเก่า", () => {
+  const t = topicOf([
+    { role: "user", content: "ตู้ GZE261214-1 กี่ใบ" },
+    { role: "user", content: "แล้วตู้ GZS261202-1 ล่ะ" },
+  ]);
+  assert.equal(t.cnt, "GZS261202-1");
 });
 
 console.log("\n💬 ข้อความบอกสมอง");

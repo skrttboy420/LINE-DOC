@@ -729,6 +729,12 @@ function chipsFor(topic){
     t.pr+" ตอนนี้สถานะอะไร",
     "วันนี้มีนัดอะไรบ้าง",
   ];
+  if(t.cnt) return [
+    "ตู้ "+t.cnt+" มีของกี่ใบ",
+    "ตู้ "+t.cnt+" ยิงรับครบยัง",
+    "ของตู้ "+t.cnt+" อยู่ชั้นไหนบ้าง",
+    "ตอนนี้มีตู้อะไรบ้าง",
+  ];
   if(t.track) return [
     "แทรค "+t.track+" ของใคร",
     "แทรค "+t.track+" ยิงรับเข้าแล้วยัง",
@@ -743,6 +749,9 @@ function topicFromText(text){
   var t=String(text||"").toUpperCase();
   var pr=t.match(/\b(PR|PW)[A-Z0-9]{1,12}\b/g);
   if(pr && pr.length) return { pr: pr[pr.length-1] };
+  /* 📦 ภูม 2026-12-21 — เลขตู้ต้องเช็คก่อนเลขแทรค ไม่งั้น GZE261214-1 โดนอ่านเป็นแทรค */
+  var cnt=t.match(/\b(GZE|GZS|YWS)-?\d{6}(?:-\d{1,3}[A-Z]{0,2})?\b/g);
+  if(cnt && cnt.length) return { cnt: cnt[cnt.length-1].replace(/^([A-Z]+)-/,"$1") };
   var tk=t.match(/\b[A-Z]{0,4}\d{6,}[A-Z0-9]*\b/g);
   if(tk && tk.length) return { track: tk[tk.length-1] };
   return null;

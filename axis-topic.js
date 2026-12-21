@@ -14,6 +14,8 @@
 const PR_RE = /\b(PR|PW)[A-Z0-9]{1,12}\b/gi;
 /* เลขแทรค: ตัวเลขติดกัน 6+ ตัว (มี/ไม่มีตัวอักษรนำ) — เกณฑ์เดียวกับ axis-label */
 const TRACK_RE = /\b[A-Z]{0,4}\d{6,}[A-Z0-9]*\b/gi;
+/* 📦 เลขตู้ (ภูม 2026-12-21) — ต้องจับก่อนแทรค เพราะ GZE261214-1 เข้าเงื่อนไขแทรคพอดี */
+const CNT_RE = /\b(?:GZE|GZS|YWS)-?\d{6}(?:-\d{1,3}[A-Z]{0,2})?\b/gi;
 
 /** คำที่แปลว่า "เรื่องเดิม" — ไม่ได้บอกรหัสใหม่ แต่ถามต่อ */
 const FOLLOW_UP = /^(แล้ว|ส่วน|อัน|มัน|นั่น|นี่|เอา|ขอ|แบบ|ถ้า|ที่เหลือ|อีก)/;
@@ -32,6 +34,7 @@ function topicOf(history, current) {
 
   let pr = null;
   let track = null;
+  let cnt = null;
   /* ไล่จากใหม่ → เก่า · เจอตัวแรกคือล่าสุด */
   for (let i = turns.length - 1; i >= 0; i -= 1) {
     const t = turns[i].toUpperCase();
@@ -39,17 +42,22 @@ function topicOf(history, current) {
       const m = t.match(PR_RE);
       if (m) pr = m[m.length - 1].toUpperCase();
     }
+    if (!cnt) {
+      const m = t.match(CNT_RE);
+      if (m) cnt = m[m.length - 1].toUpperCase().replace(/^([A-Z]+)-/, "$1");
+    }
     if (!track) {
       const m = t.match(TRACK_RE);
       if (m) {
         /* รหัสลูกค้าไม่ใช่เลขแทรค */
-        const cand = m.filter((x) => !/^(PR|PW)/i.test(x));
+        const cand = m.filter((x) => !/^(PR|PW)/i.test(x) && !CNT_RE.test(x));
+        CNT_RE.lastIndex = 0;   /* 🪤 regex มี /g ⇒ ต้องรีเซ็ต ไม่งั้นรอบหน้าเริ่มกลางสาย */
         if (cand.length) track = cand[cand.length - 1].toUpperCase();
       }
     }
-    if (pr && track) break;
+    if (pr && track && cnt) break;
   }
-  return { pr, track };
+  return { pr, track, cnt };
 }
 
 /**
@@ -58,16 +66,18 @@ function topicOf(history, current) {
  */
 function topicHint(topic, question) {
   const t = topic || {};
-  if (!t.pr && !t.track) return "";
+  if (!t.pr && !t.track && !t.cnt) return "";
   /* คำถามล่าสุดบอกรหัสมาเองแล้ว = ไม่ต้องย้ำ */
   const q = String(question || "").toUpperCase();
   const saidPr = t.pr && q.includes(t.pr);
   const saidTrack = t.track && q.includes(t.track);
-  if (saidPr || saidTrack) return "";
+  const saidCnt = t.cnt && q.includes(t.cnt);
+  if (saidPr || saidTrack || saidCnt) return "";
 
   const bits = [];
   if (t.pr) bits.push("รหัสลูกค้า " + t.pr);
   if (t.track) bits.push("เลขแทรค " + t.track);
+  if (t.cnt) bits.push("เลขตู้ " + t.cnt);
   return (
     "\n\n🧵 เรื่องที่คุยอยู่: " + bits.join(" · ") +
     "\nถ้าคำถามนี้ไม่ได้บอกรหัสใหม่ ให้ถือว่าถามถึงอันนี้ และกรอกลงเครื่องมือให้ด้วย " +

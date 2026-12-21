@@ -43,13 +43,17 @@
     background:rgba(240,168,74,.08);border:1px solid rgba(240,168,74,.25);
     border-radius:50%;color:#c99a5c;font-size:14px;cursor:pointer;font-family:inherit;line-height:1}
   .hbtn:active{background:rgba(240,168,74,.18)}
-  .hist{position:fixed;inset:0 auto 0 0;width:250px;max-width:84vw;z-index:45;
+  /* 🪤 ต้องเริ่มที่ขอบขวาของแถบแอป ไม่ใช่ซ้ายสุดของจอ
+     แถบแอป (app-rail) เป็น fixed z-index 4000 ⇒ สูงกว่าแผงนี้เสมอ และยามในเทสห้ามใครสูงกว่ามัน
+     ⇒ วางซ้อนที่ left:0 = แผงโดนแถบทับ เหลือให้เห็นแค่เศษขวามือ
+     --arail-w มาจาก app-rail (196px จอกว้าง · 54px จอแคบ) · ไม่มีแถบ = 0 */
+  .hist{position:fixed;top:0;bottom:0;left:var(--arail-w,0px);width:250px;max-width:84vw;z-index:45;
     background:#0b0907;border-right:1px solid rgba(240,168,74,.22);
     display:flex;flex-direction:column;
     transform:translateX(-102%);transition:transform .22s ease;
     box-shadow:6px 0 24px rgba(0,0,0,.5)}
   .hist.on{transform:translateX(0)}
-  .histbg{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.5);
+  .histbg{position:fixed;top:0;right:0;bottom:0;left:var(--arail-w,0px);z-index:44;background:rgba(0,0,0,.5);
     opacity:0;pointer-events:none;transition:opacity .22s}
   .histbg.on{opacity:1;pointer-events:auto}
   .hhead{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -272,7 +276,7 @@
 
 <div class="top">
   <div class="brand">
-    <button class="hbtn" id="histBtn" type="button" title="ประวัติแชท" aria-label="ประวัติแชท">☰</button>
+    <button class="hbtn" id="histBtn" type="button" title="ประวัติแชท" aria-label="ประวัติแชท">🕘</button>
     <b>A.X.I.S.</b><span id="who">PACRED</span>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">

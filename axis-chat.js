@@ -16,6 +16,10 @@
  *    แลกกับการเขียนทับทั้งก้อนตอนบันทึก (ไม่กี่สิบ KB — รับได้)
  */
 
+/* 🔍 ตัวให้คะแนนความเกี่ยวของ axis-memory — ภาษาไทยไม่เว้นวรรค ต้องซอยทีละ 3 ตัวอักษรถึงจะหาเจอ
+   🪤 เขียนตัวค้นใหม่ = มี 2 ที่ให้เพี้ยนคนละทาง ⇒ ใช้ตัวเดียวกันทั้งความจำและแชท */
+const { searchMemories } = require("./axis-memory");
+
 const TABLE = "axis_chat";
 
 const MAX_ROOMS = 60;        /* ห้องต่อคน — เกินแล้วห้องเก่าสุดถูกลบ */
@@ -83,12 +87,75 @@ function createChats(supabase) {
     const who = String(owner || "").trim();
     if (!who) return [];
     const { data, error } = await supabase
-      .from(TABLE).select("id,title,made_at,last_at")
-      .eq("owner", who).order("last_at", { ascending: false })
+      .from(TABLE).select("id,title,made_at,last_at,pinned")
+      .eq("owner", who)
+      /* 📌 ห้องที่ปักหมุดขึ้นก่อนเสมอ แล้วค่อยเรียงตามเวลา */
+      .order("pinned", { ascending: false }).order("last_at", { ascending: false })
+      /* 🪤 บันทึก 2 ห้องในวินาทีเดียวกันได้ ⇒ เวลาเท่ากัน ลำดับจะมั่ว · ใช้ id ตัดสินให้แน่นอน */
+      .order("id", { ascending: false })
       .limit(Math.max(1, Math.min(MAX_ROOMS, Number(limit) || 40)));
     if (error) throw new Error(saySoft(error, "อ่านประวัติแชทไม่ได้"));
     const now = Date.now();
-    return (data || []).map((r) => ({ id: r.id, title: r.title || "แชทใหม่", when: sayWhen(r.last_at, now) }));
+    return (data || []).map((r) => rowOut(r, now));
+  }
+
+  /** แถวที่ส่งให้หน้าเว็บ — รูปเดียวกันทั้งรายการปกติและผลค้นหา */
+  function rowOut(r, now) {
+    return {
+      id: r.id,
+      title: r.title || "แชทใหม่",
+      when: sayWhen(r.last_at, now),
+      pinned: Boolean(r.pinned),
+    };
+  }
+
+  /**
+   * 🔍 ค้นในประวัติ — ภูม 2026-12-21
+   *
+   * 🔑 ค้นทั้ง**หัวข้อและเนื้อที่คุยกัน** ไม่ใช่แค่หัวข้อ
+   *    ("เฌอ" อาจไม่อยู่ในหัวข้อ แต่อยู่กลางบทสนทนา)
+   *
+   * 🪤 ทำไมดึงมาค้นในโค้ด ไม่ค้นในฐาน
+   *    ① ข้อความเก็บเป็นก้อน jsonb — ตัวต่อฐานสั่ง ilike ทะลุเข้าไปไม่ได้ตรงๆ
+   *    ② ที่สำคัญกว่า: ilike ของฐานหาคำไทยที่ไม่เว้นวรรคไม่เจอ
+   *       ("ตู้นี้ขึ้นเฌอยัง" หา "เฌอ" เจอ แต่ "ลงเฌอ" หา "เฌอยัง" ไม่เจอ)
+   *       ⇒ ใช้ตัวให้คะแนนแบบ 3 ตัวอักษรของ axis-memory แทน
+   *    เพดาน 60 ห้องต่อคน ⇒ ดึงมาทั้งหมดก็ไม่หนัก
+   */
+  async function search(owner, q, limit = 20) {
+    const who = String(owner || "").trim();
+    const want = String(q || "").trim();
+    if (!who || want.length < 2) return [];
+
+    const { data, error } = await supabase
+      .from(TABLE).select("id,title,msgs,last_at,pinned")
+      .eq("owner", who).order("last_at", { ascending: false }).limit(MAX_ROOMS);
+    if (error) throw new Error(saySoft(error, "ค้นประวัติไม่ได้"));
+
+    /* แปลงเป็นรูปที่ตัวให้คะแนนเข้าใจ: หัวข้อ = ชื่อห้อง · เนื้อ = ทุกข้อความต่อกัน */
+    const asMemory = (data || []).map((r) => ({
+      topic: r.title || "",
+      body: (Array.isArray(r.msgs) ? r.msgs : []).map((m) => (m && m.content) || "").join(" "),
+      created_at: r.last_at,
+      _row: r,
+    }));
+
+    const now = Date.now();
+    return searchMemories(asMemory, want, Math.max(1, Math.min(MAX_ROOMS, Number(limit) || 20)))
+      .map((m) => rowOut(m._row, now));
+  }
+
+  /**
+   * 📌 ปักหมุด / ถอนหมุด
+   * 🔒 .eq("owner") ด้วยเสมอ — ไม่งั้นเดา id แล้วไปปักหมุดห้องคนอื่นได้
+   */
+  async function pin(id, owner, on) {
+    const who = String(owner || "").trim();
+    if (!who || !id) return false;
+    const { error } = await supabase
+      .from(TABLE).update({ pinned: Boolean(on) }).eq("id", id).eq("owner", who);
+    if (error) throw new Error(saySoft(error, "ปักหมุดไม่ได้"));
+    return true;
   }
 
   /** เปิดห้อง — 🔒 ต้องเป็นเจ้าของ ไม่งั้นได้ null (ไม่บอกว่ามีแต่ไม่ใช่ของคุณ) */
@@ -106,6 +173,8 @@ function createChats(supabase) {
   async function trim(owner) {
     const { data } = await supabase
       .from(TABLE).select("id").eq("owner", owner)
+      /* 📌 ห้องที่ปักหมุดไม่ถูกกวาดทิ้ง — ปักไว้แล้วหายเองคือเสียของ */
+      .eq("pinned", false)
       .order("last_at", { ascending: false }).range(MAX_ROOMS, MAX_ROOMS + 50);
     const old = (data || []).map((r) => r.id);
     if (old.length) await supabase.from(TABLE).delete().in("id", old);
@@ -162,7 +231,7 @@ function createChats(supabase) {
     return true;
   }
 
-  return { list, open, save, remove, rename, TABLE };
+  return { list, open, save, remove, rename, search, pin, TABLE };
 }
 
 module.exports = { createChats, titleOf, cleanMsgs, sayWhen, MAX_ROOMS, MAX_MSGS, MAX_BODY, MAX_TITLE };

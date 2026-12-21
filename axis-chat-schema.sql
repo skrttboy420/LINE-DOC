@@ -32,4 +32,12 @@ create index if not exists idx_axis_chat_owner on public.axis_chat (owner, last_
 alter table public.axis_chat enable row level security;
 drop policy if exists axis_chat_anon on public.axis_chat;
 
+-- ── 📌 ปักหมุด — ภูม 2026-12-21 (เพิ่มทีหลัง · รันซ้ำได้ ไม่กระทบของเดิม) ──
+--    ห้องที่ใช้บ่อยจะได้ไม่จมลงไปใต้ห้องใหม่
+alter table public.axis_chat add column if not exists pinned boolean not null default false;
+
+-- ห้องที่ปักหมุดต้องขึ้นก่อนเสมอ แล้วค่อยเรียงตามเวลา
+drop index if exists idx_axis_chat_owner;
+create index if not exists idx_axis_chat_owner on public.axis_chat (owner, pinned desc, last_at desc);
+
 -- เสร็จแล้วลองดู:  select id, owner, title, last_at from public.axis_chat order by last_at desc limit 10;

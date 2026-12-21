@@ -78,11 +78,31 @@
     opacity:0;transition:opacity .12s}
   .hrow:hover .x,.hrow.on .x{opacity:.75}
   .hrow .x:hover{opacity:1;color:#e06c5a;background:rgba(224,108,90,.12)}
+  /* 🔍 ช่องค้นในประวัติ (ภูม 2026-12-21) */
+  .hfind{flex:0 0 auto;display:flex;align-items:center;gap:7px;margin:10px 12px 2px;
+    padding:8px 11px;border-radius:10px;
+    background:rgba(255,255,255,.03);border:1px solid rgba(240,168,74,.18)}
+  .hfind:focus-within{border-color:rgba(240,168,74,.45)}
+  .hfind span{flex:0 0 auto;font-size:12px;opacity:.65}
+  .hfind input{flex:1 1 auto;min-width:0;background:none;border:0;outline:none;
+    color:var(--ink);font-family:inherit;font-size:12.5px}
+  .hfind input::placeholder{color:var(--muted)}
+  .hfind button{flex:0 0 auto;background:none;border:0;color:var(--muted);cursor:pointer;
+    font-size:13px;font-family:inherit;padding:0 2px;display:none}
+  .hfind.has button{display:block}
+  /* 📌 ปุ่มปักหมุด */
+  .hrow .p{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;
+    background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;
+    opacity:0;transition:opacity .12s}
+  .hrow:hover .p,.hrow.on .p{opacity:.7}
+  .hrow.pin .p{opacity:1;color:var(--gold)}        /* ปักแล้ว = เห็นตลอด สีทอง */
+  .hrow .p:hover{opacity:1;color:var(--gold)}
   .hempty{padding:18px 12px;font-size:12px;color:var(--muted);line-height:1.8}
   /* 📱 จอสัมผัสไม่มี hover — ปุ่มลบต้องเห็นตลอด และใหญ่พอให้นิ้วกดถูก
      (ลองบนจอ 375px แล้วเจอว่าปุ่มโผล่เฉพาะห้องที่เปิดอยู่) */
   @media(hover:none){
-    .hrow .x{opacity:.6;width:34px;height:34px;font-size:15px}
+    .hrow .x,.hrow .p{opacity:.6;width:32px;height:32px;font-size:14px}
+    .hrow.pin .p{opacity:1}
     .hrow{padding:11px 8px 11px 10px}
   }
   /* ฉากหลังทึบ — กดนอกแผงแล้วปิด */
@@ -290,6 +310,11 @@
   <div class="hhead">
     <b>ประวัติแชท</b>
     <button class="hbtn" id="histClose" type="button" aria-label="ปิด">✕</button>
+  </div>
+  <div class="hfind" id="histFind">
+    <span>🔍</span>
+    <input id="histQ" type="search" placeholder="ค้นในแชทเก่า…" autocomplete="off">
+    <button id="histClr" type="button" aria-label="ล้างคำค้น">✕</button>
   </div>
   <button class="hnew" id="histNew" type="button">+ แชทใหม่</button>
   <div class="hlist" id="histList"></div>
@@ -1682,27 +1707,37 @@ function histDraw(rows){
   if(!rows || !rows.length){
     var e=document.createElement("div"); e.className="hempty";
     e.textContent = histOff ? "ยังเปิดประวัติไม่ได้ — ทีมพัฒนายังไม่ได้ตั้งตารางในฐาน"
-                            : "ยังไม่มีแชทที่บันทึกไว้ครับ คุยแล้วจะเก็บให้เอง";
+                  : histQuery ? 'ไม่เจอแชทที่มีคำว่า "'+histQuery+'" ครับ'
+                              : "ยังไม่มีแชทที่บันทึกไว้ครับ คุยแล้วจะเก็บให้เอง";
     histList.appendChild(e); return;
   }
   rows.forEach(function(r){
     var row=document.createElement("div");
-    row.className="hrow"+(String(r.id)===String(chatId)?" on":"");
+    row.className="hrow"+(String(r.id)===String(chatId)?" on":"")+(r.pinned?" pin":"");
     var t=document.createElement("div"); t.className="t";
     var b=document.createElement("b"); b.textContent=r.title||"แชทใหม่";
     var i=document.createElement("i"); i.textContent=r.when||"";
     t.appendChild(b); t.appendChild(i);
+    /* 📌 ปักหมุด — ห้องที่ใช้บ่อยจะได้ไม่จมลงไปใต้ห้องใหม่ */
+    var pin=document.createElement("button");
+    pin.className="p"; pin.type="button"; pin.textContent="📌";
+    pin.title=r.pinned?"ถอนหมุด":"ปักหมุดไว้บนสุด";
+    pin.addEventListener("click", function(ev){ ev.stopPropagation(); histPin(r.id, !r.pinned); });
     var x=document.createElement("button");
     x.className="x"; x.type="button"; x.textContent="🗑"; x.title="ลบแชทนี้";
     x.addEventListener("click", function(ev){ ev.stopPropagation(); histDel(r.id, r.title); });
-    row.appendChild(t); row.appendChild(x);
+    row.appendChild(t); row.appendChild(pin); row.appendChild(x);
     row.addEventListener("click", function(){ histPick(r.id); });
     histList.appendChild(row);
   });
 }
 
+var histQuery="";          /* คำค้นที่ใช้อยู่ — ว่าง = ดูรายการปกติ */
+var histTimer=null;
+
 function histLoad(){
-  fetch("/jarvis/api/chats",{credentials:"same-origin"})
+  var url = histQuery ? "/jarvis/api/chats?q="+encodeURIComponent(histQuery) : "/jarvis/api/chats";
+  fetch(url,{credentials:"same-origin"})
     .then(function(r){ return r.json(); })
     .then(function(j){ histOff = !!(j&&j.off); histDraw((j&&j.rows)||[]); })
     .catch(function(){ histDraw([]); });
@@ -1746,6 +1781,32 @@ function histDel(id, title){
     })
     .catch(function(){});
 }
+
+/* 📌 ปักหมุด — เปลี่ยนที่จอทันที ไม่รอเซิร์ฟเวอร์ตอบ (กดแล้วต้องรู้สึกว่าติด) */
+function histPin(id, on){
+  fetch("/jarvis/api/chats/"+encodeURIComponent(id)+"/pin",{
+    method:"POST", credentials:"same-origin",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({ on:!!on })
+  }).then(function(){ histLoad(); })
+    .catch(function(){ histLoad(); });
+}
+
+/* 🔍 ค้นในประวัติ — หน่วง 250ms กันยิงทุกตัวอักษร */
+var histQEl=document.getElementById("histQ"), histFind=document.getElementById("histFind");
+histQEl.addEventListener("input", function(){
+  var v=histQEl.value.trim();
+  histFind.classList.toggle("has", !!v);
+  clearTimeout(histTimer);
+  histTimer=setTimeout(function(){
+    /* คำสั้นเกิน = กลับไปดูรายการปกติ (เซิร์ฟเวอร์ก็ไม่ค้นให้อยู่แล้ว) */
+    histQuery = v.length>=2 ? v : "";
+    histLoad();
+  }, 250);
+});
+document.getElementById("histClr").addEventListener("click", function(){
+  histQEl.value=""; histQuery=""; histFind.classList.remove("has"); histLoad(); histQEl.focus();
+});
 
 /* 💾 บันทึกเองหลังตอบจบ
    🪤 ไม่ await — คนถามไม่ควรต้องรอการบันทึก

@@ -89,13 +89,13 @@ console.log("\n🔒 เจ้าของห้อง");
 function fakeDb(rows) {
   const db = { rows: rows || [], nextId: 100 };
   db.from = () => {
-    const f = { eqs: {}, ins: null, upd: null, del: false };
+    const f = { eqs: {}, ins: null, upd: null, del: false, sorts: [] };
     const api = {
       select: () => api,
       eq: (c, v) => { f.eqs[c] = v; return api; },
       in: () => api,
-      order: () => api,
-      limit: () => ({ data: pick(), error: null }),
+      order: (col, o) => { f.sorts.push([col, !(o && o.ascending === false)]); return api; },
+      limit: () => ({ data: sorted(), error: null }),
       range: () => ({ data: [], error: null }),
       insert: (o) => { f.ins = o; return api; },
       update: (o) => { f.upd = o; return api; },
@@ -106,13 +106,39 @@ function fakeDb(rows) {
         if (f.upd && hit) Object.assign(hit, f.upd);
         return { data: hit, error: null };
       },
-      then: (fn) => {                        /* delete ไม่มี maybeSingle ⇒ await ตรงๆ */
+      /* 🪤 คำสั่งที่ไม่ตามด้วย maybeSingle (delete · update แบบไม่ขอผลกลับ) จบที่ await ตรงนี้
+         เดิมทำงานแค่ delete ⇒ pin/rename เขียนไม่ลง แต่เทสไม่ฟ้อง = เขียวหลอก */
+      then: (fn) => {
         if (f.del) { const kill = new Set(pick().map((r) => r.id)); db.rows = db.rows.filter((r) => !kill.has(r.id)); }
+        else if (f.upd) { for (const r of pick()) Object.assign(r, f.upd); }
         return Promise.resolve(fn({ data: null, error: null }));
       },
     };
     function pick() {
-      return db.rows.filter((r) => Object.entries(f.eqs).every(([k, v]) => String(r[k]) === String(v)));
+      return db.rows.filter((r) => Object.entries(f.eqs).every(([k, v]) => {
+        /* pinned เป็น boolean — แถวเก่าที่ยังไม่มีช่องนี้ถือว่า false */
+        if (typeof v === "boolean") return Boolean(r[k]) === v;
+        return String(r[k]) === String(v);
+      }));
+    }
+    /* เทียบค่า 2 ช่อง
+   🪤 แถวที่ยังไม่เคยปักหมุดไม่มีช่อง pinned เลย (undefined) ⇒ ต้องถือว่าเท่ากับ false
+      ไม่งั้น "ไม่ปัก" กับ "ไม่มีช่อง" ถูกมองว่าต่างกัน แล้วลำดับเพี้ยน */
+    function cmpVal(x, y) {
+      if (typeof x === "boolean" || typeof y === "boolean") { x = Boolean(x); y = Boolean(y); }
+      if (x === y) return 0;
+      if (x == null) return -1;
+      if (y == null) return 1;
+      return x > y ? 1 : -1;
+    }
+    /* เรียงจริงตามที่สั่ง — เรียงหลังสุดมีน้ำหนักน้อยสุด (เหมือน Postgres) */
+    function sorted() {
+      const out = pick().slice();
+      for (let i = f.sorts.length - 1; i >= 0; i -= 1) {
+        const [col, asc] = f.sorts[i];
+        out.sort((a, b) => (asc ? 1 : -1) * cmpVal(a[col], b[col]));
+      }
+      return out;
     }
     return api;
   };
@@ -185,6 +211,93 @@ it("บันทึกซ้ำที่ห้องเดิม = ไม่ส�
   const b = await c.save(a.id, "AD008", [...MSGS, { role: "user", content: "อีกคำถาม" }]);
   assert.equal(a.id, b.id);
   assert.equal((await c.open(a.id, "AD008")).msgs.length, 3);
+});
+
+
+console.log("\n📌 ปักหมุด + 🔍 ค้นหา (ภูม 2026-12-21)");
+
+const CHAT_A = [{ role: "user", content: "ตู้ GZE261214-1 ยังไม่ขึ้นชั้นกี่ใบ" }, { role: "assistant", content: "155 ใบครับ" }];
+const CHAT_B = [{ role: "user", content: "เดือนนี้มีนัดอะไรอีก" }, { role: "assistant", content: "เหลือ 8 นัดครับ" }];
+const CHAT_C = [{ role: "user", content: "ของลงเฌอยัง" }, { role: "assistant", content: "ลงครบแล้วครับ" }];
+
+it("📌 ห้องที่ปักหมุดขึ้นก่อนเสมอ แม้คุยนานกว่า", async () => {
+  const c = createChats(fakeDb([]));
+  const a = await c.save(null, "AD008", CHAT_A);          /* เก่าสุด */
+  await c.save(null, "AD008", CHAT_B);
+  await c.save(null, "AD008", CHAT_C);                     /* ใหม่สุด */
+  let rows = await c.list("AD008");
+  assert.ok(rows[0].title.includes("ลงเฌอ"), "ยังไม่ปักหมุด = ใหม่สุดขึ้นก่อน");
+
+  await c.pin(a.id, "AD008", true);
+  rows = await c.list("AD008");
+  assert.equal(String(rows[0].id), String(a.id), "ปักแล้วต้องขึ้นบนสุด");
+  assert.equal(rows[0].pinned, true);
+});
+
+it("📌 ถอนหมุดแล้วกลับไปเรียงตามเวลา", async () => {
+  const c = createChats(fakeDb([]));
+  const a = await c.save(null, "AD008", CHAT_A);
+  await c.save(null, "AD008", CHAT_C);
+  await c.pin(a.id, "AD008", true);
+  await c.pin(a.id, "AD008", false);
+  const rows = await c.list("AD008");
+  assert.ok(rows[0].title.includes("ลงเฌอ"));
+});
+
+it("🔒 คนอื่นปักหมุดห้องเราไม่ได้", async () => {
+  const c = createChats(fakeDb([]));
+  const a = await c.save(null, "AD008", CHAT_A);
+  await c.pin(a.id, "AD999", true);
+  const rows = await c.list("AD008");
+  assert.equal(rows[0].pinned, false, "ห้องต้องไม่ถูกปักโดยคนอื่น");
+});
+
+it("🔍 ค้นเจอจากหัวข้อ", async () => {
+  const c = createChats(fakeDb([]));
+  await c.save(null, "AD008", CHAT_A);
+  await c.save(null, "AD008", CHAT_B);
+  const hits = await c.search("AD008", "GZE261214");
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].title.includes("GZE261214"));
+});
+
+it("🔑 ค้นเจอจากเนื้อที่คุยกัน ไม่ใช่แค่หัวข้อ", async () => {
+  const c = createChats(fakeDb([]));
+  /* หัวข้อ = คำถามแรก ⇒ "155 ใบ" อยู่ในคำตอบเท่านั้น */
+  await c.save(null, "AD008", CHAT_A);
+  await c.save(null, "AD008", CHAT_B);
+  const hits = await c.search("AD008", "155 ใบ");
+  assert.ok(hits.length >= 1, "ต้องหาเจอจากคำตอบด้วย");
+  assert.ok(hits[0].title.includes("GZE261214"));
+});
+
+it("🪤 คำไทยที่ไม่เว้นวรรคก็ต้องหาเจอ", async () => {
+  /* นี่คือเหตุผลที่ไม่ใช้ ilike ของฐาน — "เฌอ" อยู่กลางคำ "ลงเฌอยัง" */
+  const c = createChats(fakeDb([]));
+  await c.save(null, "AD008", CHAT_C);
+  await c.save(null, "AD008", CHAT_B);
+  const hits = await c.search("AD008", "เฌอ");
+  assert.ok(hits.length >= 1, "หา เฌอ ใน ลงเฌอยัง ต้องเจอ");
+});
+
+it("🔒 ค้นแล้วไม่เห็นของคนอื่น", async () => {
+  const c = createChats(fakeDb([]));
+  await c.save(null, "AD999", CHAT_A);
+  assert.deepEqual(await c.search("AD008", "GZE261214"), []);
+});
+
+it("คำค้นสั้นเกิน / ว่าง = ไม่ค้น (ไม่งั้นได้ทุกห้อง)", async () => {
+  const c = createChats(fakeDb([]));
+  await c.save(null, "AD008", CHAT_A);
+  assert.deepEqual(await c.search("AD008", "ก"), []);
+  assert.deepEqual(await c.search("AD008", ""), []);
+  assert.deepEqual(await c.search("", "ตู้"), []);
+});
+
+it("ค้นไม่เจอ = กองว่าง ไม่ใช่ทุกห้อง", async () => {
+  const c = createChats(fakeDb([]));
+  await c.save(null, "AD008", CHAT_A);
+  assert.deepEqual(await c.search("AD008", "ไก่ย่างห้าดาว"), []);
 });
 
 (async () => {

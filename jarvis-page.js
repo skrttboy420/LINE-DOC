@@ -481,7 +481,9 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
     const by = ownerOf(me);
     if (!by) return res.json({ rows: [], off: true });
     try {
-      res.json({ rows: await chats.list(by, 40) });
+      /* 🔍 มีคำค้น = ค้น · ไม่มี = รายการปกติ (ภูม 2026-12-21 "ค้นในประวัติ") */
+      const q = String(req.query.q || "").trim();
+      res.json({ rows: q ? await chats.search(by, q, 25) : await chats.list(by, 40), q });
     } catch (e) {
       /* 🪤 ยังไม่ได้รันไฟล์ schema = บอกตรงๆ ไม่ใช่ "ไม่มีแชท" (จะนึกว่าข้อมูลหาย) */
       res.json({ rows: [], error: (e && e.message) || "อ่านประวัติไม่ได้" });
@@ -533,6 +535,20 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
       res.json({ ok: true });
     } catch (e) {
       res.status(400).json({ error: (e && e.message) || "ลบไม่ได้" });
+    }
+  });
+
+  /** 📌 ปักหมุด / ถอนหมุด — body: { on: true|false } */
+  app.post("/jarvis/api/chats/:id/pin", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!chats) return res.json({ ok: false });
+    try {
+      const me = personOf(staff);
+      await chats.pin(req.params.id, ownerOf(me), (req.body || {}).on !== false);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "ปักหมุดไม่ได้" });
     }
   });
 

@@ -137,7 +137,7 @@ function tooFast(who) {
  * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory, unknown) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -459,6 +459,32 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown) {
   });
 
   /* ── ถาม ── */
+  /**
+   * 📄 โหลดไฟล์ที่ AXIS ทำไว้ (ภูม 2026-12-21)
+   *
+   * 🔒 ① ต้องล็อกอินอยู่  ② ต้องเป็นคนที่ขอไฟล์นั้นเอง  ③ ลิงก์หมดอายุ 30 นาที
+   *    ไม่ผ่านข้อไหนก็ตอบเหมือน "ไม่มีไฟล์" — ไม่บอกว่ามีแต่ไม่ใช่ของคุณ
+   */
+  app.get("/jarvis/api/file/:id", async (req, res) => {
+    if (!files) return res.status(404).send("ไม่พบไฟล์");
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;                      /* apiGuard ตอบ 401 ให้แล้ว */
+    const me = personOf(staff);
+    /* 🔑 ต้องเป็นช่องเดียวกับตอนทำไฟล์ใน jarvis-brain ไม่งั้นเจ้าของเองก็โหลดไม่ได้ */
+    const by = me?.code || me?.line_user_id || me?.nickname || null;
+    const f = files.take(req.params.id, by);
+    if (!f) return res.status(404).send("ไฟล์หมดอายุหรือไม่พบครับ (ลิงก์อยู่ได้ 30 นาที)");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    /* 🪤 ชื่อไฟล์ภาษาไทยต้องส่งแบบ filename* ไม่งั้นเบราว์เซอร์ตั้งชื่อเป็นขยะ */
+    res.setHeader(
+      "Content-Disposition",
+      "attachment; filename=\"axis-export.csv\"; filename*=UTF-8''" + encodeURIComponent(f.name),
+    );
+    res.setHeader("Cache-Control", "no-store");      /* ไฟล์มีข้อมูลลูกค้า — ห้ามแคช */
+    res.send(f.csv);
+  });
+
   app.post("/jarvis/api/ask", express.json({ limit: "32kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
@@ -488,7 +514,12 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown) {
         name: me?.name || null,
         code: me?.code || null,
       });
-      res.json({ text: r.text || "ขออภัยครับ ตอบไม่ได้", used: r.used || [] });
+      res.json({
+        text: r.text || "ขออภัยครับ ตอบไม่ได้",
+        used: r.used || [],
+        /* 📄 มีไฟล์ให้โหลด = หน้าเว็บขึ้นปุ่มให้ (ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*) */
+        file: r.file || null,
+      });
 
       /* 📓 จดคำที่ฟังไม่ออกไว้เงียบๆ — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*
          🔑 ต้องอยู่**หลัง** res.json — คนถามไม่ต้องรอสมุดบันทึก

@@ -96,6 +96,16 @@
     border-bottom-left-radius:5px;backdrop-filter:blur(3px)}
   .ai b{color:var(--gold-hi)}
   .tag{align-self:flex-start;font-size:10.5px;color:var(--muted);margin:-6px 0 0 6px;letter-spacing:.3px}
+  /* 📄 ปุ่มโหลดไฟล์ที่ AXIS ทำให้ (ภูม 2026-12-21 "ขอเป็นไฟล์ได้") */
+  .dl{align-self:flex-start;display:flex;align-items:center;gap:10px;margin:2px 0 0 6px;
+      padding:10px 14px;border-radius:13px;text-decoration:none;max-width:86%;
+      background:linear-gradient(180deg,rgba(240,168,74,.13),rgba(240,168,74,.06));
+      border:1px solid rgba(240,168,74,.3);color:var(--ink);transition:.15s}
+  .dl:hover{border-color:var(--gold);background:linear-gradient(180deg,rgba(240,168,74,.2),rgba(240,168,74,.1))}
+  .dl .ic{font-size:19px;line-height:1;flex:0 0 auto}
+  .dl .tx{min-width:0}
+  .dl b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dl i{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:1px}
   .hello{align-self:center;text-align:center;color:var(--muted);font-size:12.5px;
     line-height:2;padding:30px 20px;max-width:320px}
   .hello .big{font-size:15px;color:var(--gold);letter-spacing:2px;display:block;margin-bottom:6px}
@@ -565,6 +575,22 @@ function bubble(who,text){
   putText(d,String(text==null?"":text));
   feed.appendChild(d); feed.scrollTop=feed.scrollHeight; return d;
 }
+/* 📄 ปุ่มโหลดไฟล์ — ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*
+   🔒 วาดทีละชิ้นด้วย createElement ไม่ใช้ innerHTML — ชื่อไฟล์มาจากเซิร์ฟเวอร์
+      (ข้อมูลที่คนพิมพ์เองไหลไปถึงชื่อเรื่องได้ ⇒ ห้ามเอาไปต่อเป็น HTML) */
+function fileCard(file){
+  if(!file || !file.url) return;
+  var a=document.createElement("a");
+  a.className="dl"; a.href=file.url; a.setAttribute("download","");
+  var ic=document.createElement("span"); ic.className="ic"; ic.textContent="📄";
+  var tx=document.createElement("span"); tx.className="tx";
+  var b=document.createElement("b"); b.textContent=String(file.name||"ไฟล์");
+  var i=document.createElement("i");
+  i.textContent=(file.rows!=null? file.rows+" แถว · ":"")+"กดเพื่อโหลด (ลิงก์อยู่ได้ 30 นาที)";
+  tx.appendChild(b); tx.appendChild(i);
+  a.appendChild(ic); a.appendChild(tx);
+  feed.appendChild(a); feed.scrollTop=feed.scrollHeight;
+}
 function tag(text){
   var d=document.createElement("div"); d.className="tag"; d.textContent=text;
   feed.appendChild(d); feed.scrollTop=feed.scrollHeight;
@@ -803,6 +829,7 @@ function send(text){
       var a=(j&&j.text)||"ขออภัยครับ ตอบไม่ได้";
       bubble("ai",a);
       if(j&&j.used&&j.used.length) tag("ดูจาก: "+j.used.map(nameOf).join(" · "));
+      if(j&&j.file) fileCard(j.file);   /* 📄 มีไฟล์ให้โหลด = ขึ้นปุ่ม */
       if(prefs.voice) speak(a);
       /* 💡 ปุ่มลัดตามเรื่องที่เพิ่งคุย — คำถามก่อน ถ้าไม่มีค่อยดูคำตอบ (ภูม 2026-12-20) */
       var nt=topicFromText(q)||topicFromText(a);
@@ -825,7 +852,10 @@ function send(text){
     });
 }
 function nameOf(k){
-  return k==="job_status"?"สถานะของ":k==="inbound_today"?"ยอดของเข้า":k==="warehouse_shelf"?"ชั้นวางโกดัง":k;
+  return k==="job_status"?"สถานะของ":k==="inbound_today"?"ยอดของเข้า":k==="warehouse_shelf"?"ชั้นวางโกดัง"
+       :k==="plan_calendar"?"ปฏิทินแพลนงาน":k==="container_find"?"ข้อมูลตู้":k==="container_list"?"รายการตู้"
+       :k==="make_file"?"ทำไฟล์":k==="teach_word"?"จำคำศัพท์":k==="word_list"?"คลังศัพท์"
+       :k==="unknown_list"?"สมุดคำที่ฟังไม่ออก":k==="track_find"?"ค้นเลขแทรค":k;
 }
 ask.addEventListener("keydown",function(e){ if(e.key==="Enter") send(); });
 

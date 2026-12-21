@@ -28,7 +28,7 @@ function hourTh(nowMs) {
 }
 
 const { briefPlans, rangeOf } = require("./axis-plan-brief");
-const { cleanContainer, summarizeContainer, listContainers } = require("./axis-container");
+const { cleanContainer, containerMatches, summarizeContainer, listContainers } = require("./axis-container");
 const { wordsHint, fillRoutePrefix } = require("./axis-words");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
@@ -287,6 +287,30 @@ const TOOLS = [
           },
         },
         required: ["container"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "make_file",
+      description:
+        "ทำไฟล์ให้โหลดเข้า Excel — ใช้เมื่อคนขอ \"ขอเป็นไฟล์\" \"ส่งไฟล์มา\" \"ขอ excel\" \"ทำเป็นตาราง\" \"ขอรายการทั้งหมด\" " +
+        "เพราะรู้แค่จำนวนเอาไปทำงานต่อไม่ได้ ต้องได้รายการไปเปิดไล่เช็ค",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: {
+            type: "string",
+            description:
+              "เรื่องที่จะทำไฟล์ — shelf = ของในโกดังไทย · plan = นัดในปฏิทิน · risk = นัดที่ต้องรีบเช็ค · stuck = ของค้างผิดปกติ",
+          },
+          container: { type: "string", description: "เลขตู้ เช่น GZE261214-1 (kind=shelf)" },
+          pr: { type: "string", description: "รหัสลูกค้า เช่น PR1156 (kind=shelf หรือ plan)" },
+          awaiting: { type: "boolean", description: "true = เอาเฉพาะของที่ยังไม่ขึ้นชั้น (kind=shelf)" },
+          when: { type: "string", description: "ช่วงวัน แบบเดียวกับ plan_calendar (kind=plan)" },
+        },
+        required: ["kind"],
       },
     },
   },
@@ -806,6 +830,8 @@ function createJarvis(pacredGet, extra) {
   const memory = (extra && extra.memory) || null;
   /* 📓 สมุดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมา = เครื่องมือนี้บอกว่ายังเปิดสมุดไม่ได้ */
   const unknown = (extra && extra.unknown) || null;
+  /* 📄 ขอผลเป็นไฟล์ (ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*) — ไม่ส่งมา = ตอบว่ายังทำไฟล์ไม่ได้ */
+  const files = (extra && extra.files) || null;
   /* 📖 คำศัพท์ที่ทีมสอนเอง (ภูม 2026-12-21 *"ตอบผิดแล้วสอนได้ทันที"*) */
   const teach = (extra && extra.teach) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
@@ -913,6 +939,63 @@ function createJarvis(pacredGet, extra) {
       const w = (d && d.warehouse) || {};
       const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
       return summarizeContainer(rows, a.container);
+    }
+    if (name === "make_file") {
+      if (!files) return { error: "ยังทำไฟล์ไม่ได้ครับ" };
+      const kind = String(a.kind || "").toLowerCase();
+      try {
+        let rows = [];
+
+        if (kind === "shelf") {
+          const d = await pacredGet("warehouse");
+          const w = (d && d.warehouse) || {};
+          rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+          /* 🔑 กรองตู้ด้วยตัวเทียบเลขตู้**ตัวเดียวกัน**กับตอนตอบคำถาม ไม่เขียนเกณฑ์ใหม่
+             ⇒ พิมพ์ "261214-1" ไม่ใส่ GZE ก็ยังได้ไฟล์ตู้ที่ถูก */
+          if (a.container) {
+            rows = rows.filter((r) => containerMatches(a.container, r && r.container));
+          }
+          if (a.pr) {
+            const set = new Set(splitPrs(a.pr));
+            rows = rows.filter((r) => set.has(String(r.memberCode || r.pr || r.userid || "").toUpperCase()));
+          }
+          if (a.awaiting) rows = rows.filter((r) => r.awaitingShelf);
+        } else if (kind === "plan" || kind === "risk") {
+          if (!plans) return { error: "ยังต่อปฏิทินไม่ได้ครับ" };
+          if (kind === "risk") {
+            rows = typeof plans.risky === "function" ? await plans.risky(Date.now(), hourTh()) : [];
+          } else {
+            const r = rangeOf(a.when);
+            rows = await plans.range(r.from, r.to);
+            if (a.pr) {
+              const want = String(a.pr).toUpperCase().replace(/[^A-Z0-9]/g, "");
+              rows = rows.filter((x) => String(x.pr || "").toUpperCase().replace(/[^A-Z0-9]/g, "") === want);
+            }
+          }
+        } else if (kind === "stuck") {
+          const d = await pacredGet("stuck", {});
+          rows = (d && (d.rows || d.tracks || d.items)) || [];
+        } else {
+          return { error: "ทำไฟล์เรื่องนี้ไม่ได้ครับ (ทำได้: ของในโกดัง · ปฏิทิน · นัดที่ต้องเช็ค · ของค้าง)" };
+        }
+
+        /* 🔒 ผูกไฟล์กับคนที่ขอ — คนอื่นเปิดลิงก์ไม่ได้
+           staff มาจาก runTool(name, args, staff) ที่ตัวเรียกส่งให้อยู่แล้ว
+           🔴 ไม่รู้ว่าใครขอ = **ไม่ทำไฟล์** — ไฟล์ไม่มีเจ้าของใครก็โหลดได้
+              (ไฟล์มีชื่อ/ที่อยู่/ยอดของลูกค้า ⇒ ไม่คุ้มเสี่ยง) */
+        const who = staff ? (staff.code || staff.line_user_id || staff.nickname || null) : null;
+        if (!who) return { error: "ทำไฟล์ไม่ได้ครับ ระบบยังไม่รู้ว่าคุณเป็นใคร — ลองเข้าสู่ระบบใหม่" };
+        const made = files.make(kind, rows, who);
+        if (!made.ok) return { ผลลัพธ์: made.error };
+        return {
+          ทำไฟล์แล้ว: made.name,
+          กี่แถว: made.count,
+          ลิงก์: made.url,
+          วิธีตอบ: "บอกสั้นๆ ว่าทำไฟล์ให้แล้วกี่แถว ปุ่มโหลดขึ้นข้างล่างแล้ว — **ห้ามอ่านลิงก์ออกเสียง**",
+        };
+      } catch (e) {
+        return { error: (e && e.message) || "ทำไฟล์ไม่สำเร็จ" };
+      }
     }
     if (name === "container_list") {
       const d = await pacredGet("warehouse");
@@ -1176,7 +1259,14 @@ function createJarvis(pacredGet, extra) {
         "[axis/ช้าไหม] รวม " + tAll + " ms = คิด " + tThink + " + ดูข้อมูล " + tTool +
         " + เรียบเรียง " + (tAll - tThink - tTool) + " · ใช้ " + used.join(",")
       );
-      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used };
+      /* 📄 ทำไฟล์ไว้ = ส่งลิงก์กลับไปให้หน้าเว็บขึ้นปุ่มโหลด (ภูม 2026-12-21)
+         🔑 ไม่ให้ AI พิมพ์ลิงก์ในคำตอบเอง เพราะเสียงจะสะกดทีละตัวจนฟังไม่ไหว
+            (บทเรียนเดิม: ให้มันพูดลิงก์แล้วเสียงอ่าน h-t-t-p-s ทีละตัว) */
+      const fileOut = results.find((r) => r && r.ลิงก์ && r.ทำไฟล์แล้ว);
+      const file = fileOut
+        ? { url: fileOut.ลิงก์, name: fileOut.ทำไฟล์แล้ว, rows: fileOut.กี่แถว }
+        : null;
+      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used, file };
     } catch (e) {
       const code = e?.response?.status;
       console.error("[jarvis]", code || "", e?.response?.data?.error?.message || e?.message || e);

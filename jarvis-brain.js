@@ -22,6 +22,7 @@ const { topicOf, topicHint } = require("./axis-topic");
 const { greetLine } = require("./axis-greet");
 const { briefPlans, rangeOf } = require("./axis-plan-brief");
 const { cleanContainer, summarizeContainer, listContainers } = require("./axis-container");
+const { wordsHint, fillRoutePrefix } = require("./axis-words");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -363,6 +364,10 @@ function systemPrompt(pacredOn, staff) {
     "📦 **เลขตู้** (GZE… = ทางรถ · GZS… = ทางเรือ · YWS… = อี้อู) เวลาพูดอ่านแบบ \"ตู้ จี-แซด-อี 261214 ดาช 1\" \n" +
     "   · ถามเรื่องตู้ = เรียก container_find · ถามว่ามีตู้อะไรบ้าง = เรียก container_list\n" +
     "   · ตู้มีของเป็นร้อยใบ ⇒ **ห้ามไล่รหัสลูกค้า/เลขแทรคทีละราย** บอกจำนวนกับชั้นที่อยู่พอ\n" +
+    /* 🔴 ภูม 2026-12-21 เจอจริง: ถามเรื่องตู้ แล้วมันพูด "(ท้าย 261214)" ต่อท้าย
+          = เอากติกา 6 ตัวท้ายของเลขแทรคมาใช้กับเลขตู้ ⇒ คนฟังงงว่าเลขอะไร */
+    "   · 🔴 **เลขตู้ห้ามพูดว่า \"ท้าย xxx\"** — กติกา 6 ตัวท้ายใช้กับ**เลขแทรค**เท่านั้น เลขตู้พูดเต็มเสมอ\n" +
+    "   · ถามอะไรตอบอันนั้น ไม่ต้องไล่ทุกช่องที่มี — ถามกี่ใบก็บอกกี่ใบ ไม่ต้องพ่วงเรื่องชั้น/ลูกค้ามาด้วย\n" +
     "• ไม่เห็นด้วยได้ ถ้ามีเหตุผล · เสนอแนะเองได้ แต่สั้นๆ ไม่ยัดเยียด\n" +
     "• **ห้ามลงมือทำอะไรที่กระทบงานจริงโดยไม่ขออนุญาตก่อน**\n" +
     "• เรื่องเงิน/ตัวเลข/ของลูกค้า = นิ่ง ตรงประเด็น ห้ามเล่นมุก · เรื่องคุยเล่น แซวเบาๆ ได้\n" +
@@ -784,6 +789,8 @@ function createJarvis(pacredGet, extra) {
       return r;
     }
     if (name === "container_find") {
+      /* "ตู้รถ 261214-1" — คนไม่ได้พูด GZE แต่บอกว่า "รถ" ⇒ เติมให้เอง (ภูม 12-21) */
+      a.container = fillRoutePrefix(cleanContainer(a.container), question);
       /* 📦 ภูม 2026-12-21 — ท่อโกดังส่งช่อง container มาอยู่แล้ว (fcabinetnumber ฝั่ง Pacred)
             แค่ไม่เคยมีใครอ่าน ⇒ ไม่ต้องแตะเว็บหลักเลย */
       const d = await pacredGet("warehouse");
@@ -979,9 +986,12 @@ function createJarvis(pacredGet, extra) {
        🔑 คำถามบอกรหัสมาเองแล้ว = ไม่ส่ง (ไม่เปลืองคำสั่ง) */
     const topic = topicOf(history, null);
     const hint = pacredOn ? topicHint(topic, question) : "";
+    /* 🗣 ภูม 2026-12-21 — คนไทยพูดเรื่องเดียวกันคนละคำ ("ตู้รถ" = GZE · "ยังไม่ยิงรับ" = ยังไม่สแกนเข้าโกดัง)
+          ส่งคำแปลไปบอกสมอง ไม่ได้แก้คำถามของคน (แก้แล้วความหมายเพี้ยน) */
+    const words = pacredOn ? wordsHint(question) : "";
 
     const msgs = [
-      { role: "system", content: systemPrompt(pacredOn, staff) + hint },
+      { role: "system", content: systemPrompt(pacredOn, staff) + hint + words },
       ...(Array.isArray(history) ? history.slice(-HISTORY_TURNS) : []),
       { role: "user", content: String(question || "").slice(0, 2000) },
     ];

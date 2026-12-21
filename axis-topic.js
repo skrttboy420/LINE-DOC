@@ -37,14 +37,18 @@ function topicOf(history, current) {
   let cnt = null;
   /* ไล่จากใหม่ → เก่า · เจอตัวแรกคือล่าสุด */
   for (let i = turns.length - 1; i >= 0; i -= 1) {
-    const t = turns[i].toUpperCase();
+    /* 🔴 ภูม 2026-12-21 — คนพิมพ์/พูดแยกตัวอักษรได้ ("g z e 261214") ⇒ ยุบก่อนจับ
+          ไม่งั้นเลขตู้ตกไปเป็นเลขแทรค แล้วจำเรื่องผิด */
+    const t = turns[i].toUpperCase()
+      .replace(/\b([A-Z])\s+([A-Z])\s+([A-Z])\b/g, "$1$2$3")
+      .replace(/\b(GZE|GZS|YWS)\s+(\d)/g, "$1$2");
     if (!pr) {
       const m = t.match(PR_RE);
       if (m) pr = m[m.length - 1].toUpperCase();
     }
     if (!cnt) {
       const m = t.match(CNT_RE);
-      if (m) cnt = m[m.length - 1].toUpperCase().replace(/^([A-Z]+)-/, "$1");
+      if (m) cnt = m[m.length - 1].toUpperCase().replace(/\s+/g, "").replace(/^([A-Z]+)-/, "$1");
     }
     if (!track) {
       const m = t.match(TRACK_RE);

@@ -105,6 +105,8 @@ const { createUnknown } = require("./axis-unknown");
 const { createTeach } = require("./axis-teach");
 const { createFiles } = require("./axis-file");
 const { createChats } = require("./axis-chat");
+const { createReminders } = require("./axis-remind");
+const remindWatch = require("./remind-watch");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
 const { withCache } = require("./pacred-cache");
@@ -862,6 +864,19 @@ async function runAxisWatch() {
   if (r && r.sent) console.log("[axis-watch] เตือน " + r.found + " รายการ ไป " + r.sent + " เครื่อง");
 }
 
+/* 🔔 ส่งเตือนที่คนตั้งเอง — เกาะรอบเดิม (ภูม 2026-12-21) */
+async function runRemindWatch() {
+  const r = await remindWatch.runRemindWatch({
+    reminders: axisReminders,
+    staffReg: staffRegistry,
+    push: require("./jarvis-push"),
+    lineSend: axisLineSend,
+    nowMs: Date.now(),
+    log: (m) => console.error(m),
+  });
+  if (r && r.found) console.log("[remind] เตือน " + r.found + " เรื่อง ส่งไป " + r.sent + " ทาง");
+}
+
 /* 📅 เตือนล่วงหน้า 1 วันว่าพรุ่งนี้มีนัดอะไร (ภูม 2026-12-19)
    🪤 ปฏิทินถูกสร้างท้ายไฟล์ — ตัวนี้ถูกเรียกจาก setInterval เท่านั้น ตอนนั้นมีค่าแล้ว */
 async function runPlanWatch() {
@@ -892,6 +907,8 @@ setInterval(function () {
   runAxisWatch().catch(e => console.error("[axis-watch]", (e && e.message) || e));
   // 📅 เตือนงานพรุ่งนี้ — เกาะรอบเดียวกัน ข้างในส่งแค่วันละครั้งตอนเย็น
   runPlanWatch().catch(e => console.error("[plan-watch]", (e && e.message) || e));
+  // 🔔 เตือนที่คนตั้งเอง — ส่งเฉพาะคนสั่ง (ภูม 2026-12-21)
+  runRemindWatch().catch(e => console.error("[remind]", (e && e.message) || e));
 }, PENDING_POLL_MS);
 console.log("⏱ เช็คงานรอตอบพิกัด + แจ้งเตือนตามหมวด ทุก " + (PENDING_POLL_MS / 60000) + " นาที");
 console.log(SAVER_ON
@@ -2513,6 +2530,13 @@ const axisTeach = createTeach(supabase, axisUnknown);
 const axisFiles = createFiles();
 /* 💬 ประวัติแชท — ภูม 2026-12-21 *"เหมือน claude อะที่เราคุยกัน"* (เก็บในฐานของบอท แยกตามคน) */
 const axisChats = createChats(supabase);
+/* 🔔 เตือนที่คนสั่งเอง — ภูม 2026-12-21 *"เตือนฉันพรุ่งนี้บ่าย 2 ว่าต้องโทรเช็ค PR847"* */
+const axisReminders = createReminders(supabase);
+/* 📲 ท่อส่งไลน์ส่วนตัว — ใช้บอทไลน์ตัวนี้ (ไม่ใช่บอทของระบบ Pacred) */
+async function axisLineSend(to, text) {
+  await lineClient.pushMessage(to, { type: "text", text: String(text || "").slice(0, 4900) });
+  lineBudget.noteOk();
+}
 /* ⚡ แคชสั้น 20 วิ เฉพาะทางที่ AXIS ใช้ถาม (ภูม 2026-12-19 *"ตอนนี้มันยังช้าไปนิด"*)
    คนถามต่อเนื่องเรื่องเดิม ("PR1156 อยู่ชั้นไหน" → "กี่กล่อง") ⇒ เดิมยิงท่อข้ามเน็ตใหม่ทุกครั้ง
    🔒 ทางอื่นในไฟล์นี้ยังใช้ pacredGet ตรงเหมือนเดิม — ของสดเสมอ */
@@ -2525,7 +2549,7 @@ const axisPlans = createPlans(supabase, pacredGet);
 
 mountJarvis(
   app,
-  createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach, files: axisFiles }),
+  createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach, files: axisFiles, reminders: axisReminders, lineSend: axisLineSend }),
   appSession, staffRegistry, axisMemory, axisUnknown, axisFiles, axisChats,
 );
 

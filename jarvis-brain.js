@@ -31,6 +31,8 @@ const { briefPlans, rangeOf } = require("./axis-plan-brief");
 const { cleanContainer, containerMatches, summarizeContainer, listContainers } = require("./axis-container");
 const { wordsHint, fillRoutePrefix } = require("./axis-words");
 const { askInbound, compareInbound } = require("./axis-inbound");
+const { addPlan } = require("./axis-plan-add");
+const { whenToIso } = require("./axis-remind");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -121,6 +123,75 @@ const TOOLS = [
           vs: { type: "string", description: "ช่วงที่เอามาเทียบ (ตั้งต้น lastmonth)" },
           side: { type: "string", description: "china หรือ thai (ตั้งต้น china)" },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "plan_add",
+      description:
+        "จดนัดลงปฏิทินแพลนงาน — ใช้เมื่อคนบอกว่า 'จดนัดไว้' 'ลูกค้านัดวัน...' 'ใส่ปฏิทินให้ที' " +
+        "🔴 ครั้งแรกอย่าใส่ confirm (ระบบจะทวนให้ฟัง) ใส่ confirm=true เฉพาะตอนคนตอบรับว่าถูกแล้ว",
+      parameters: {
+        type: "object",
+        properties: {
+          when: { type: "string", description: "วันนัด — tomorrow · dow:0-6 (วันอาทิตย์ถึงเสาร์ที่จะถึง) · date:N (วันที่ N ที่จะถึง)" },
+          day: { type: "string", description: "หรือวันที่ตรงๆ แบบ 2026-12-25" },
+          time: { type: "string", description: "เวลา เช่น 09:00 หรือพูดแบบไทย 'บ่าย 2' '9 โมง' (ไม่บังคับ)" },
+          pr: { type: "string", description: "รหัสลูกค้า เช่น PR1156 (บังคับ)" },
+          customer: { type: "string", description: "ชื่อลูกค้า (ไม่บังคับ)" },
+          note: { type: "string", description: "เรื่องที่นัด เช่น 'ลูกค้ามารับเอง' (ไม่บังคับ)" },
+          confirm: { type: "boolean", description: "true = คนยืนยันแล้ว บันทึกได้เลย" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "remind_me",
+      description:
+        "ตั้งเตือนตัวเอง — ใช้เมื่อคนบอก 'เตือนฉัน...' 'เตือนด้วยนะว่า...' " +
+        "เตือนเฉพาะคนสั่ง ไม่ไปกวนคนอื่น",
+      parameters: {
+        type: "object",
+        properties: {
+          when: { type: "string", description: "เมื่อไหร่ — tomorrow · dow:0-6 · date:N · today" },
+          day: { type: "string", description: "หรือวันที่ตรงๆ แบบ 2026-12-25" },
+          time: { type: "string", description: "เวลา เช่น 14:00 หรือ 'บ่าย 2' (ไม่บอก = 9 โมงเช้า)" },
+          body: { type: "string", description: "เตือนว่าอะไร (บังคับ)" },
+        },
+        required: ["body"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "remind_list",
+      description: "ดูเตือนที่ตั้งไว้ยังไม่ถึงเวลา หรือยกเลิกเตือน — ใส่ cancel เป็นเลขที่จะยกเลิก",
+      parameters: {
+        type: "object",
+        properties: {
+          cancel: { type: "integer", description: "เลขเตือนที่จะยกเลิก (ไม่ใส่ = แค่ดูรายการ)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "line_me",
+      description:
+        "ส่งข้อความเข้าไลน์ส่วนตัวของคนที่คุยอยู่ — ใช้เมื่อคนบอก 'ส่งเข้าไลน์ให้ที' " +
+        "'ส่งไลน์มาหน่อย' เอาไว้เก็บคำตอบไปอ่านต่อ หรือส่งต่อให้ทีม",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "ข้อความที่จะส่ง — เขียนให้ครบในตัวเอง อ่านแล้วรู้เรื่องโดยไม่ต้องดูแชท" },
+        },
+        required: ["text"],
       },
     },
   },
@@ -860,6 +931,9 @@ function createJarvis(pacredGet, extra) {
   const files = (extra && extra.files) || null;
   /* 📖 คำศัพท์ที่ทีมสอนเอง (ภูม 2026-12-21 *"ตอบผิดแล้วสอนได้ทันที"*) */
   const teach = (extra && extra.teach) || null;
+  /* 🔔 ตัวเตือนที่คนสั่งเอง + ท่อส่งไลน์ส่วนตัว (ภูม 2026-12-21) */
+  const reminders = (extra && extra.reminders) || null;
+  const lineSend = (extra && extra.lineSend) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
   async function runTool(name, args, staff) {
@@ -879,6 +953,49 @@ function createJarvis(pacredGet, extra) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "plan_add") {
+      /* 📅 จดนัด — 🔴 เขียนฐาน ⇒ ไม่ยืนยันไม่บันทึก (ดู axis-plan-add.js) */
+      const by = staff ? (staff.nickname || staff.name || staff.code || "") : "";
+      return addPlan(plans, a, by, Date.now());
+    }
+    if (name === "remind_me") {
+      if (!reminders) return { error: "ยังต่อตัวเตือนไม่ได้ครับ" };
+      const who = staff ? (staff.code || staff.line_user_id || staff.nickname || null) : null;
+      if (!who) return { error: "ระบบยังไม่รู้ว่าคุณเป็นใคร — ลองเข้าสู่ระบบใหม่" };
+      const w = whenToIso(a, Date.now());
+      if (w.error) return { error: w.error };
+      const r = await reminders.add(who, staff && staff.line_user_id, w.iso, a.body);
+      if (r.error) return { error: r.error };
+      const out = { ตั้งเตือนแล้ว: w.say, เรื่อง: String(a.body || "").trim(), เลขเตือน: r.id };
+      if (w.noTime) out.หมายเหตุ = "ไม่ได้บอกเวลา เลยตั้งไว้ 9 โมงเช้า";
+      return out;
+    }
+    if (name === "remind_list") {
+      if (!reminders) return { error: "ยังต่อตัวเตือนไม่ได้ครับ" };
+      const who = staff ? (staff.code || staff.line_user_id || staff.nickname || null) : null;
+      if (!who) return { error: "ระบบยังไม่รู้ว่าคุณเป็นใคร" };
+      if (a.cancel) {
+        const r = await reminders.remove(a.cancel, who);
+        if (r.error) return { error: r.error };
+        return { ยกเลิกแล้ว: "เลข " + a.cancel };
+      }
+      const rows = await reminders.list(who);
+      return rows.length ? { เตือนที่ตั้งไว้: rows } : { ว่าง: "ยังไม่มีเตือนที่ตั้งไว้ครับ" };
+    }
+    if (name === "line_me") {
+      /* 📲 ส่งเข้าไลน์ส่วนตัว — ของบอทไลน์ตัวนี้เอง ไม่ใช่บอทของระบบ Pacred */
+      if (!lineSend) return { error: "ยังส่งไลน์ไม่ได้ครับ ทีมพัฒนายังไม่ได้ต่อท่อ" };
+      const to = staff && staff.line_user_id;
+      if (!to) return { error: "ยังไม่ได้ผูกไลน์กับบัญชีนี้ครับ ทักบอทในไลน์ก่อนหนึ่งครั้ง" };
+      const text = String(a.text || "").trim();
+      if (!text) return { error: "ส่งอะไรเข้าไลน์ครับ" };
+      try {
+        await lineSend(to, text.slice(0, 4900));
+        return { ส่งเข้าไลน์แล้ว: "เรียบร้อย ไปดูในไลน์ได้เลยครับ" };
+      } catch (e) {
+        return { error: "ส่งไลน์ไม่สำเร็จครับ (" + ((e && e.message) || "ไม่ทราบสาเหตุ") + ")" };
+      }
     }
     if (name === "plan_calendar") {
       if (!plans) return { error: "ยังต่อปฏิทินไม่ได้ครับ" };

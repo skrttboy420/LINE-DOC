@@ -78,6 +78,36 @@
     opacity:0;transition:opacity .12s}
   .hrow:hover .x,.hrow.on .x{opacity:.75}
   .hrow .x:hover{opacity:1;color:#e06c5a;background:rgba(224,108,90,.12)}
+  /* ☑️ เช็คลิสต์หยิบของ — ออกแบบให้กดด้วยนิ้วโป้งข้างเดียวในโกดัง */
+  .pick{margin:10px 0 2px;border-radius:14px;overflow:hidden;
+    background:rgba(16,12,9,.9);border:1px solid rgba(240,168,74,.2)}
+  .phead{display:flex;align-items:center;gap:10px;padding:11px 13px 4px}
+  .phead b{font-size:13.5px;color:var(--gold);font-weight:600}
+  .pcnt{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted);
+    padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.05)}
+  .pcnt.all{color:#0b0b0b;background:#34d399}
+  .psub{padding:0 13px 8px;font-size:11.5px;color:var(--muted)}
+  .plist{max-height:62vh;overflow:auto;-webkit-overflow-scrolling:touch}
+  .pgrp{position:sticky;top:0;z-index:1;padding:6px 13px;font-size:11.5px;font-weight:600;
+    color:var(--gold);background:rgba(28,20,14,.97);border-top:1px solid rgba(255,255,255,.05)}
+  .pgrp.temp{color:#fbbf24}
+  .prow{display:flex;align-items:center;gap:11px;width:100%;padding:11px 13px;
+    background:none;border:0;border-top:1px solid rgba(255,255,255,.04);
+    color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}
+  .prow:active{background:rgba(240,168,74,.1)}
+  .prow.on{opacity:.45}
+  .prow.on .pmid b{text-decoration:line-through}
+  .pbox{flex:0 0 auto;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+    border:1.5px solid rgba(240,168,74,.4);font-size:15px;color:#0b0b0b}
+  .prow.on .pbox{background:#34d399;border-color:#34d399}
+  .pmid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .pmid b{font-size:16px;font-weight:700;letter-spacing:.5px}
+  .pmid i{font-style:normal;font-size:10.5px;color:var(--muted);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pright{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+  .pright em{font-style:normal;font-size:11px;color:var(--gold)}
+  .pright u{text-decoration:none;font-size:10.5px;color:var(--muted)}
+  .pmore{padding:8px 13px;font-size:11px;color:var(--muted)}
   /* 📈 การ์ดกราฟของเข้า */
   /* 🪤 พื้นต้องทึบพอ — ลูกแก้วหลังจอทะลุขึ้นมาแล้วอ่านแท่งไม่ออก */
   .chart{margin:10px 0 2px;padding:12px 12px 8px;border-radius:14px;
@@ -678,6 +708,120 @@ function bubble(who,text){
 /* 📄 ปุ่มโหลดไฟล์ — ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*
    🔒 วาดทีละชิ้นด้วย createElement ไม่ใช้ innerHTML — ชื่อไฟล์มาจากเซิร์ฟเวอร์
       (ข้อมูลที่คนพิมพ์เองไหลไปถึงชื่อเรื่องได้ ⇒ ห้ามเอาไปต่อเป็น HTML) */
+/* ☑️ เช็คลิสต์หยิบของ (ภูม 2026-12-21)
+   🔑 ออกแบบเพื่อ "ยืนอยู่หน้าชั้นในโกดัง ถือมือถือมือเดียว"
+      — เลขท้าย 6 ตัวใหญ่สุด (อ่านจากป้ายกล่องได้เลย) · แถวสูง นิ้วกดไม่พลาด
+      — แตะทั้งแถว = ติ๊ก ไม่ต้องเล็งช่องเล็กๆ
+   🔒 วาดด้วย createElement ไม่ใช่ innerHTML (ข้อมูลมาจากระบบ) */
+function pickCard(pl) {
+  var items = (pl && pl.รายการ) || [];
+  if (!items.length) return null;
+
+  var wrap = document.createElement("div");
+  wrap.className = "pick";
+
+  /* หัว + ตัวนับ */
+  var head = document.createElement("div");
+  head.className = "phead";
+  var ttl = document.createElement("b");
+  ttl.textContent = "☑️ เตรียมส่ง " + (pl.pr || "");
+  var cnt = document.createElement("span");
+  cnt.className = "pcnt";
+  head.appendChild(ttl); head.appendChild(cnt);
+  wrap.appendChild(head);
+
+  var sub = document.createElement("div");
+  sub.className = "psub";
+  sub.textContent = "บนชั้น " + (pl.อยู่บนชั้น || 0) + " ใบ · ยังไม่เข้าชั้น " + (pl.ยังไม่เข้าชั้น || 0) + " ใบ";
+  wrap.appendChild(sub);
+
+  var list = document.createElement("div");
+  list.className = "plist";
+  wrap.appendChild(list);
+
+  function redraw() {
+    var done = items.filter(function (x) { return x.ติ๊กแล้ว; }).length;
+    cnt.textContent = done + "/" + items.length;
+    cnt.className = "pcnt" + (done >= items.length ? " all" : "");
+  }
+
+  var lastSlot = null;
+  items.forEach(function (it) {
+    /* หัวกลุ่มชั้น — เดินถึงชั้นใหม่จะได้รู้ */
+    var slot = it.ชั้น || "ยังไม่เข้าชั้น (กองพัก)";
+    if (slot !== lastSlot) {
+      lastSlot = slot;
+      var g = document.createElement("div");
+      g.className = "pgrp" + (it.ชั้น ? "" : " temp");
+      g.textContent = it.ชั้น ? "📍 ชั้น " + it.ชั้น : "📦 " + slot;
+      list.appendChild(g);
+    }
+
+    var row = document.createElement("button");
+    row.type = "button";
+    row.className = "prow" + (it.ติ๊กแล้ว ? " on" : "");
+
+    var box = document.createElement("span");
+    box.className = "pbox";
+    box.textContent = it.ติ๊กแล้ว ? "✓" : "";
+
+    var mid = document.createElement("span");
+    mid.className = "pmid";
+    var big = document.createElement("b");
+    big.textContent = it.ท้าย6 || "";
+    var small = document.createElement("i");
+    small.textContent = it.tracking + (it.ใบที่ ? "" : "");
+    mid.appendChild(big); mid.appendChild(small);
+
+    var right = document.createElement("span");
+    right.className = "pright";
+    if (it.ใบที่) {
+      var pc = document.createElement("em");
+      pc.textContent = "ใบ " + it.ใบที่;
+      right.appendChild(pc);
+    }
+    var kg = document.createElement("u");
+    kg.textContent = (it.กล่อง != null ? it.กล่อง + " กล่อง" : "") +
+      (it.น้ำหนัก != null ? " · " + it.น้ำหนัก + " กก." : "");
+    right.appendChild(kg);
+
+    row.appendChild(box); row.appendChild(mid); row.appendChild(right);
+
+    row.addEventListener("click", function () {
+      var want = !it.ติ๊กแล้ว;
+      /* เปลี่ยนที่จอทันที — หน้างานต้องรู้สึกว่ากดติด ไม่รอเน็ต */
+      it.ติ๊กแล้ว = want;
+      row.className = "prow" + (want ? " on" : "");
+      box.textContent = want ? "✓" : "";
+      redraw();
+      fetch("/jarvis/api/pick", {
+        method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tracking: it.tracking, pr: pl.pr, on: want }),
+      }).catch(function () {
+        /* บันทึกไม่ได้ = คืนค่าเดิม ไม่งั้นคนนึกว่าติ๊กแล้วทั้งที่ไม่ได้เก็บ */
+        it.ติ๊กแล้ว = !want;
+        row.className = "prow" + (it.ติ๊กแล้ว ? " on" : "");
+        box.textContent = it.ติ๊กแล้ว ? "✓" : "";
+        redraw();
+        tag("⚠️ บันทึกติ๊กไม่ได้ ลองใหม่อีกที");
+      });
+    });
+    list.appendChild(row);
+  });
+
+  if (pl.เกินที่แสดง) {
+    var more = document.createElement("div");
+    more.className = "pmore";
+    more.textContent = "ยังมีอีก " + pl.เกินที่แสดง + " ใบที่ไม่ได้แสดง";
+    wrap.appendChild(more);
+  }
+
+  redraw();
+  feed.appendChild(wrap); feed.scrollTop = feed.scrollHeight;
+  return wrap;
+}
+
 /* 📈 การ์ดกราฟของเข้าโกดัง (ภูม 2026-12-21)
    🔑 วาดด้วย SVG มือเปล่า ไม่พึ่ง library — หน้านี้ต้องเบา เปิดบนมือถือในโกดังได้
    🔒 ทุก element สร้างด้วย createElement ไม่ใช่ innerHTML (ข้อความมาจาก AI) */
@@ -1034,6 +1178,7 @@ function send(text){
       if(j&&j.used&&j.used.length) tag("ดูจาก: "+j.used.map(nameOf).join(" · "));
       if(j&&j.file) fileCard(j.file);   /* 📄 มีไฟล์ให้โหลด = ขึ้นปุ่ม */
       if(j&&j.chart) chartCard(j.chart);  /* 📈 มีกราฟ = วาดใต้คำตอบ */
+      if(j&&j.picklist) pickCard(j.picklist);  /* ☑️ มีเช็คลิสต์ = วาดให้ติ๊ก */
       if(prefs.voice) speak(a);
       /* 💡 ปุ่มลัดตามเรื่องที่เพิ่งคุย — คำถามก่อน ถ้าไม่มีค่อยดูคำตอบ (ภูม 2026-12-20) */
       var nt=topicFromText(q)||topicFromText(a);

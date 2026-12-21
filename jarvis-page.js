@@ -137,7 +137,7 @@ function tooFast(who) {
  * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -538,6 +538,23 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
     }
   });
 
+  /** ☑️ ติ๊กว่าหาของเจอแล้ว — body: { tracking, pr, on } (ภูม 2026-12-21) */
+  app.post("/jarvis/api/pick", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!picks) return res.json({ ok: false });
+    try {
+      const me = personOf(staff);
+      const b = req.body || {};
+      const by = (me && (me.nickname || me.name || me.code)) || "";
+      const r = await picks.toggle(b.tracking, b.pr, by, b.on !== false);
+      if (r.error) return res.status(400).json({ error: r.error });
+      res.json({ ok: true, picked: r.ติ๊กแล้ว });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "ติ๊กไม่สำเร็จ" });
+    }
+  });
+
   /** 📌 ปักหมุด / ถอนหมุด — body: { on: true|false } */
   app.post("/jarvis/api/chats/:id/pin", express.json({ limit: "2kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
@@ -627,6 +644,7 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
         /* 📄 มีไฟล์ให้โหลด = หน้าเว็บขึ้นปุ่มให้ (ภูม 2026-12-21 *"ขอเป็นไฟล์ได้"*) */
         file: r.file || null,
         chart: r.chart || null,
+        picklist: r.picklist || null,
       });
 
       /* 📓 จดคำที่ฟังไม่ออกไว้เงียบๆ — ภูม 2026-12-21 *"ให้มันจดคำที่ฟังไม่ออกไว้ด้วย"*

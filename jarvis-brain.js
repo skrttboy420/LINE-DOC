@@ -33,6 +33,7 @@ const { wordsHint, fillRoutePrefix } = require("./axis-words");
 const { askInbound, compareInbound } = require("./axis-inbound");
 const { addPlan } = require("./axis-plan-add");
 const { whenToIso } = require("./axis-remind");
+const { buildList } = require("./axis-pick");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -123,6 +124,24 @@ const TOOLS = [
           vs: { type: "string", description: "ช่วงที่เอามาเทียบ (ตั้งต้น lastmonth)" },
           side: { type: "string", description: "china หรือ thai (ตั้งต้น china)" },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "pick_list",
+      description:
+        "รายการของที่ต้องหยิบเตรียมส่ง ของลูกค้ารายหนึ่ง — ขึ้นเป็นเช็คลิสต์ติ๊กได้บนจอ " +
+        "เรียงตามช่องวางให้เดินเก็บทีเดียวจบ " +
+        "ใช้เมื่อคนบอก 'ขอรายการเตรียมส่งของ PR622' 'ของ PR622 ต้องหยิบอะไรบ้าง' 'ทำเช็คลิสต์ให้ที'",
+      parameters: {
+        type: "object",
+        properties: {
+          pr: { type: "string", description: "รหัสลูกค้า เช่น PR622" },
+          clear: { type: "boolean", description: "true = ล้างติ๊กทั้งหมดของรายนี้ เริ่มหาใหม่" },
+        },
+        required: ["pr"],
       },
     },
   },
@@ -934,6 +953,8 @@ function createJarvis(pacredGet, extra) {
   /* 🔔 ตัวเตือนที่คนสั่งเอง + ท่อส่งไลน์ส่วนตัว (ภูม 2026-12-21) */
   const reminders = (extra && extra.reminders) || null;
   const lineSend = (extra && extra.lineSend) || null;
+  /* ☑️ เช็คลิสต์หยิบของ (ภูม 2026-12-21) */
+  const picks = (extra && extra.picks) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
   async function runTool(name, args, staff) {
@@ -953,6 +974,26 @@ function createJarvis(pacredGet, extra) {
     if (name === "warehouse_shelf") {
       const d = await pacredGet("warehouse");
       return briefWarehouse(d, a.pr);
+    }
+    if (name === "pick_list") {
+      /* ☑️ เช็คลิสต์หยิบของ — ภูม 2026-12-21 *"ติ๊กได้ว่าแทรคนี่หาไปแล้ว"* */
+      if (!picks) return { error: "ยังต่อเช็คลิสต์ไม่ได้ครับ" };
+      const code = String(a.pr || "").trim().toUpperCase();
+      if (!code) return { error: "บอกรหัสลูกค้าด้วยครับ เช่น PR622" };
+      if (a.clear) {
+        const c = await picks.clear(code);
+        if (c.error) return { error: c.error };
+      }
+      const d = await pacredGet("warehouse");
+      const w = (d && d.warehouse) || {};
+      const rows = [w.jobs, w.rows, d && d.jobs, d && d.rows].find(Array.isArray) || [];
+      const done = await picks.pickedOf(code);
+      const list = buildList(rows, code, done);
+      if (!list.ทั้งหมด) return { error: "ไม่เจอของ " + code + " ในโกดังไทยครับ" };
+      return {
+        เช็คลิสต์: list,
+        วิธีตอบ: "พูดสั้นๆ ว่ามีกี่ใบ อยู่บนชั้นกี่ใบ ยังไม่เข้าชั้นกี่ใบ — ห้ามไล่เลขแทรคทีละใบ รายการขึ้นบนจอให้แล้ว",
+      };
     }
     if (name === "plan_add") {
       /* 📅 จดนัด — 🔴 เขียนฐาน ⇒ ไม่ยืนยันไม่บันทึก (ดู axis-plan-add.js) */
@@ -1417,7 +1458,10 @@ function createJarvis(pacredGet, extra) {
          เพราะเสียงจะอ่านทีละตัวจนฟังไม่ไหว เหมือนกับลิงก์) */
       const chartOut = results.find((r) => r && r.กราฟ && Array.isArray(r.กราฟ.แท่ง));
       const chart = chartOut ? chartOut.กราฟ : null;
-      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used, file, chart };
+      /* ☑️ เช็คลิสต์ — ส่งขึ้นจอให้ติ๊กได้ ไม่ให้ AI ไล่เลขแทรคในคำตอบ (เสียงจะอ่านทีละตัว) */
+      const pickOut = results.find((r) => r && r.เช็คลิสต์ && Array.isArray(r.เช็คลิสต์.รายการ));
+      const picklist = pickOut ? pickOut.เช็คลิสต์ : null;
+      return { text: notBlank((second.choices?.[0]?.message?.content || "").trim(), used.length), used, file, chart, picklist };
     } catch (e) {
       const code = e?.response?.status;
       console.error("[jarvis]", code || "", e?.response?.data?.error?.message || e?.message || e);

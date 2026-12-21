@@ -35,6 +35,58 @@ function nextMonthFirst(day) {
   return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
 }
 
+/** ชื่อวันในสัปดาห์ภาษาไทย (ดัชนี = getUTCDay) */
+const TH_DOW = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+/** ชื่อเดือนย่อภาษาไทย */
+const TH_MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+/** YYYY-MM-DD → "25 ธ.ค." — คนอ่านรู้เรื่องกว่าเลขดิบ */
+function thDay(day) {
+  const [, m, d] = String(day).split("-").map(Number);
+  return Number(d) + " " + (TH_MON[Number(m) - 1] || "");
+}
+
+/** วันในสัปดาห์ของ YYYY-MM-DD (0 = อาทิตย์) */
+function dowOf(day) {
+  const [y, m, d] = String(day).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * วันถัดไปที่ตรงกับวันในสัปดาห์ที่ขอ
+ *
+ * 🔑 ภูม 2026-12-21 — *"วันจันทร์มีนัดไหม"*
+ *    คนพูด "วันจันทร์" กลางสัปดาห์ = **จันทร์ที่กำลังจะถึง** ไม่ใช่จันทร์ที่ผ่านมา
+ *    ถ้าวันนี้ตรงกับที่ขอพอดี = วันนี้ (ไม่ใช่อีก 7 วัน)
+ */
+function nextDow(day, want) {
+  const w = Number(want);
+  if (!Number.isFinite(w) || w < 0 || w > 6) return day;
+  const cur = dowOf(day);
+  const step = (w - cur + 7) % 7;      /* 0 = วันนี้เลย */
+  return addDays(day, step);
+}
+
+/**
+ * วันที่ N ที่กำลังจะถึง
+ *
+ * 🔑 "วันที่ 25 มีนัดอะไร" ถามวันที่ 21 = 25 เดือนนี้
+ *    ถามวันที่ 28 = 25 **เดือนหน้า** (เลยไปแล้ว ไม่มีใครถามย้อน)
+ * 🪤 เดือนที่ไม่มีวันนั้น (31 ก.พ.) = เลื่อนเป็นวันสุดท้ายของเดือน
+ */
+function nextDate(day, n) {
+  const want = Number(n);
+  if (!Number.isFinite(want) || want < 1 || want > 31) return day;
+  const [y, m, d] = String(day).split("-").map(Number);
+  const pick = (yy, mm) => {
+    const last = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const dd = Math.min(want, last);
+    return new Date(Date.UTC(yy, mm - 1, dd)).toISOString().slice(0, 10);
+  };
+  if (want >= d) return pick(y, m);
+  return m === 12 ? pick(y + 1, 1) : pick(y, m + 1);
+}
+
 /**
  * คำที่คนพูด → ช่วงวัน
  *
@@ -56,6 +108,35 @@ function rangeOf(when, nowMs) {
   if (w === "yesterday") {
     const t = addDays(today, -1);
     return { from: t, to: t, label: "เมื่อวาน", past: true };
+  }
+
+  /* 🔴 ภูม 2026-12-21 — "มะรืน" เคยถูกอ่านเป็น "พรุ่งนี้" = **ตอบผิดวัน**
+        ตอบผิดวันอันตรายกว่าไม่ตอบ: คนเตรียมของผิดวันเลย */
+  if (w === "day2") {
+    const t = addDays(today, 2);
+    return { from: t, to: t, label: "มะรืนนี้ (" + thDay(t) + ")" };
+  }
+  if (w === "back2") {
+    const t = addDays(today, -2);
+    return { from: t, to: t, label: "เมื่อวานซืน (" + thDay(t) + ")", past: true };
+  }
+
+  /* วันในสัปดาห์ — "วันจันทร์มีนัดไหม" (dow:1) */
+  if (w.startsWith("dow:")) {
+    const t = nextDow(today, w.slice(4));
+    return { from: t, to: t, label: "วัน" + TH_DOW[dowOf(t)] + "นี้ (" + thDay(t) + ")" };
+  }
+
+  /* วันที่ที่ระบุ — "วันที่ 25 มีนัดอะไร" (date:25) */
+  if (w.startsWith("date:")) {
+    const t = nextDate(today, w.slice(5));
+    return { from: t, to: t, label: thDay(t) + " (วัน" + TH_DOW[dowOf(t)] + ")" };
+  }
+
+  /* อีก N วัน — "3 วันข้างหน้ามีนัดอะไร" (in:3) = วันนี้ถึงอีก 3 วัน */
+  if (w.startsWith("in:")) {
+    const n = Math.max(1, Math.min(60, Number(w.slice(3)) || 1));
+    return { from: today, to: addDays(today, n), label: n + " วันข้างหน้า" };
   }
   if (w === "week") return { from: today, to: addDays(today, 7), label: "7 วันข้างหน้า" };
   if (w === "nextweek") return { from: addDays(today, 7), to: addDays(today, 14), label: "สัปดาห์หน้า" };
@@ -133,4 +214,4 @@ function briefPlans(rows, opt) {
   };
 }
 
-module.exports = { briefPlans, rangeOf, todayTh, addDays, isDone, endOfMonth };
+module.exports = { briefPlans, rangeOf, todayTh, addDays, isDone, endOfMonth, nextDow, nextDate, dowOf, thDay, TH_DOW };

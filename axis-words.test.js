@@ -6,6 +6,68 @@ let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log("  ✓ " + name); };
 const keys = (q) => asksFromWords(q).map((x) => x.key);
 
+/* ═══════════════════════════════════════════════════════════════
+   🗓 คำบอกวันแบบละเอียด — ภูม 2026-12-21
+   *"ปฏิทินนี่ทำให้ละเอียดนะ ไม่ใช่แค่เดือนนะ อาจจะถาม วันนี้ พรุ่งนี้ เมื่อวาน ไรงี้ด้วย"*
+
+   🔴 2 ข้อแรกคือบั๊กที่เคยตอบ **ผิดวัน** — ร้ายกว่าไม่ตอบ
+   ═══════════════════════════════════════════════════════════════ */
+
+t("มะรืน ≠ พรุ่งนี้ (เคยผิด ตอบไปวันเดียว)", () => {
+  assert.equal(whenFromWords("มะรืนนี้มีนัดอะไร").when, "day2");
+  assert.equal(whenFromWords("มะรืนมีงานไหม").when, "day2");
+  assert.equal(whenFromWords("วันมะรืนว่างไหม").when, "day2");
+});
+
+t("เมื่อวานซืน ≠ เมื่อวาน (เคยผิด ตอบไปวันเดียว)", () => {
+  assert.equal(whenFromWords("เมื่อวานซืนมีนัดอะไร").when, "back2");
+  assert.equal(whenFromWords("วานซืนส่งของไปกี่เจ้า").when, "back2");
+  /* ของเดิมต้องไม่พัง */
+  assert.equal(whenFromWords("เมื่อวานมีนัดอะไร").when, "yesterday");
+});
+
+t("วันในสัปดาห์ครบ 7 วัน", () => {
+  const want = { "วันอาทิตย์": 0, "วันจันทร์": 1, "วันอังคาร": 2, "วันพุธ": 3, "วันพฤหัสบดี": 4, "วันศุกร์": 5, "วันเสาร์": 6 };
+  for (const [word, n] of Object.entries(want)) {
+    assert.equal(whenFromWords(word + "มีนัดไหม").when, "dow:" + n, word);
+  }
+});
+
+t('"อาทิตย์นี้" ยังแปลว่าสัปดาห์ ไม่ใช่วันอาทิตย์', () => {
+  /* 🪤 คำกำกวม — "อาทิตย์" เดี่ยวๆ คนไทยใช้แทน "สัปดาห์" มากกว่า */
+  assert.equal(whenFromWords("อาทิตย์นี้มีนัดกี่งาน").when, "week");
+  assert.equal(whenFromWords("สัปดาห์นี้มีนัดกี่งาน").when, "week");
+  assert.equal(whenFromWords("อาทิตย์หน้ามีนัดอะไร").when, "nextweek");
+});
+
+t("วันที่ที่พิมพ์มาตรงๆ", () => {
+  assert.equal(whenFromWords("วันที่ 25 มีนัดอะไร").when, "date:25");
+  assert.equal(whenFromWords("วันที่25มีงานไหม").when, "date:25");
+  assert.equal(whenFromWords("วันที่ 1 มีนัดอะไร").when, "date:1");
+});
+
+t("วันที่ ชนะ วันในสัปดาห์ เมื่อพูดมาทั้งคู่", () => {
+  /* "วันที่ 25 วันศุกร์" — เลขวันที่เจาะจงกว่า */
+  assert.equal(whenFromWords("วันที่ 25 วันศุกร์มีนัดอะไร").when, "date:25");
+});
+
+t("ช่วงนับวัน", () => {
+  assert.equal(whenFromWords("3 วันข้างหน้ามีนัดอะไร").when, "in:3");
+  assert.equal(whenFromWords("อีก 2 วันมีงานไหม").when, "in:2");
+  assert.equal(whenFromWords("ภายใน 10 วันมีนัดกี่งาน").when, "in:10");
+});
+
+t('"7 วัน" ยังแปลว่าสัปดาห์ ไม่ใช่ in:7', () => {
+  /* 🪤 คนพูด "7 วัน" หมายถึงสัปดาห์ — ตัวนี้ต้องถูกจับก่อน IN_DAYS_RE */
+  assert.equal(whenFromWords("7 วันนี้มีนัดอะไร").when, "week");
+});
+
+t("คำที่ไม่ใช่ปฏิทิน ต้องไม่ถูกจับ", () => {
+  assert.equal(whenFromWords("ของค้างในโกดังมีอะไร"), null);
+  assert.equal(whenFromWords("ตู้ GZE261214-1 มีกี่ใบ"), null);
+  assert.equal(whenFromWords(""), null);
+});
+
 console.log("🗣 axis-words");
 
 /* ── ตู้ทางไหน ───────────────────────────────── */

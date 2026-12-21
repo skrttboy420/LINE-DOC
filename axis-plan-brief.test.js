@@ -165,5 +165,51 @@ it('🔑 ช่วงที่ผ่านมาแล้ว ต้องเร�
   assert.equal(soon["ยังไม่เสร็จ"], 1);
 });
 
+
+console.log("\n🗓 ช่วงวันละเอียด (ภูม 2026-12-21)");
+
+/* 🔑 DEC21 = จันทร์ 21 ธ.ค. 2026 — ยืนยันกับปฏิทินจริงแล้ว
+      2 ข้อแรกคือบั๊กที่เคยตอบ **ผิดวัน** ซึ่งร้ายกว่าไม่ตอบ */
+
+it("🔴 มะรืน = +2 วัน · เมื่อวานซืน = −2 วัน (เคยผิดไปวันเดียว)", () => {
+  assert.equal(rangeOf("day2", DEC21).from, "2026-12-23");
+  assert.equal(rangeOf("day2", DEC21).to, "2026-12-23");
+  assert.equal(rangeOf("back2", DEC21).from, "2026-12-19");
+  assert.equal(rangeOf("back2", DEC21).past, true);   /* ผ่านมาแล้ว = เรียก "เลยกำหนด" */
+});
+
+it("วันในสัปดาห์ = วันที่กำลังจะถึง", () => {
+  assert.equal(rangeOf("dow:5", DEC21).from, "2026-12-25");   /* ศุกร์นี้ */
+  assert.equal(rangeOf("dow:3", DEC21).from, "2026-12-23");   /* พุธนี้ */
+  assert.equal(rangeOf("dow:0", DEC21).from, "2026-12-27");   /* อาทิตย์นี้ */
+});
+
+it("🪤 ถามวันที่ตรงกับวันนี้ = วันนี้ ไม่ใช่อีก 7 วัน", () => {
+  assert.equal(rangeOf("dow:1", DEC21).from, "2026-12-21");
+});
+
+it("วันที่ N — ยังไม่ถึง = เดือนนี้ · เลยแล้ว = เดือนหน้า", () => {
+  assert.equal(rangeOf("date:25", DEC21).from, "2026-12-25");
+  assert.equal(rangeOf("date:21", DEC21).from, "2026-12-21");   /* วันนี้พอดี */
+  assert.equal(rangeOf("date:5", DEC21).from, "2027-01-05");    /* เลยแล้ว → ม.ค. */
+});
+
+it("🪤 วันที่ไม่มีในเดือน = เลื่อนเป็นวันสุดท้าย", () => {
+  assert.equal(rangeOf("date:31", FEB10).from, "2026-02-28");   /* ก.พ. 2026 = 28 วัน */
+});
+
+it("ช่วงนับวัน in:N", () => {
+  assert.equal(rangeOf("in:3", DEC21).from, "2026-12-21");
+  assert.equal(rangeOf("in:3", DEC21).to, "2026-12-24");
+  assert.equal(rangeOf("in:0", DEC21).to, "2026-12-22");                    /* ต่ำสุด 1 วัน */
+  assert.equal(rangeOf("in:999", DEC21).to, addDays("2026-12-21", 60));     /* เพดาน 60 วัน */
+});
+
+it("ป้ายช่วงมีวันที่ไทยกำกับ — คนฟังไม่ต้องนับนิ้วเอง", () => {
+  assert.ok(rangeOf("day2", DEC21).label.includes("23 ธ.ค."));
+  assert.ok(rangeOf("dow:5", DEC21).label.includes("ศุกร์"));
+  assert.ok(rangeOf("date:25", DEC21).label.includes("25 ธ.ค."));
+});
+
 console.log("\n" + (fail ? "❌ " : "✅ ") + pass + " ผ่าน · " + fail + " ตก\n");
 process.exitCode = fail ? 1 : 0;

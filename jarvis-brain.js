@@ -34,6 +34,7 @@ const { askInbound, compareInbound } = require("./axis-inbound");
 const { addPlan } = require("./axis-plan-add");
 const { whenToIso } = require("./axis-remind");
 const { buildList } = require("./axis-pick");
+const { buildCabinetList, briefCabinets } = require("./axis-cabinet");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -142,6 +143,34 @@ const TOOLS = [
           clear: { type: "boolean", description: "true = ล้างติ๊กทั้งหมดของรายนี้ เริ่มหาใหม่" },
         },
         required: ["pr"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "cabinet_check",
+      description:
+        "เช็คตู้ — **ตู้ไหนยังขาดของ** หรือ **ในตู้นั้นแทรคไหนยังไม่ได้ยิงรับเข้า** " +
+        "(ของเข้าโกดังไทยแล้วแต่โกดังยังไม่ได้ยิงรับ ⇒ ต้องเดินไปหาในโกดัง) · ขึ้นเป็นเช็คลิสต์ติ๊กได้บนจอ " +
+        "ใช้เมื่อคนถาม \"ตู้ไหนยังขาดบ้าง\" \"เช็คตู้ GZE261214-1\" \"ตู้นี้ขาดอะไรบ้าง\" " +
+        "\"ของในตู้ยิงครบยัง\" \"ตู้นี้ยิงรับครบยัง\" — **คนละเรื่องกับ pick_list** (นั่นคือหยิบของเพื่อส่งออกให้ลูกค้า)",
+      parameters: {
+        type: "object",
+        properties: {
+          cabinet: {
+            type: "string",
+            description: "เลขตู้ เช่น GZE261214-1 · **ไม่ใส่ = ภาพรวมว่าตู้ไหนยังขาดบ้าง**",
+          },
+          all: {
+            type: "boolean",
+            description: "true = เอาทุกตู้/ทุกแทรค ไม่ใช่เฉพาะที่ยังขาด",
+          },
+          clear: {
+            type: "boolean",
+            description: "true = ล้างติ๊กทั้งตู้ เริ่มไล่เช็คใหม่ (ต้องบอก cabinet ด้วย)",
+          },
+        },
       },
     },
   },
@@ -955,6 +984,8 @@ function createJarvis(pacredGet, extra) {
   const lineSend = (extra && extra.lineSend) || null;
   /* ☑️ เช็คลิสต์หยิบของ (ภูม 2026-12-21) */
   const picks = (extra && extra.picks) || null;
+  /* 📦 เช็คตู้ — ติ๊กว่าหาของเจอแล้ว (ภูม 2026-12-22) */
+  const cabChecks = (extra && extra.cabChecks) || null;
   const key = () => (process.env.GROQ_API_KEY || "").trim();
 
   async function runTool(name, args, staff) {
@@ -993,6 +1024,38 @@ function createJarvis(pacredGet, extra) {
       return {
         เช็คลิสต์: list,
         วิธีตอบ: "พูดสั้นๆ ว่ามีกี่ใบ อยู่บนชั้นกี่ใบ ยังไม่เข้าชั้นกี่ใบ — ห้ามไล่เลขแทรคทีละใบ รายการขึ้นบนจอให้แล้ว",
+      };
+    }
+    if (name === "cabinet_check") {
+      /* 📦 เช็คตู้ — ภูม 2026-12-22 *"อยากเพิ่มเช็คตู้ เหมือนของหน้า cabinet-check แต่ถาม axis ได้"*
+         🧱 ไม่คิดเลขเอง — ท่อเรียกตัวตัดสินเดิมของหน้าเว็บให้แล้ว
+         🔴 ติ๊ก = "หาเจอแล้ว" เท่านั้น **ไม่ใช่การยิงรับเข้า** (ของต้องไปยิงที่หน้ายิงรับเข้าตามระบบ) */
+      const cab = cleanContainer(a.cabinet);
+      if (!cab) {
+        /* ไม่บอกตู้ = ภาพรวม "ตู้ไหนยังขาดบ้าง" */
+        const d = await pacredGet("cabinet-check", a.all ? { all: "1" } : undefined);
+        return briefCabinets(d);
+      }
+      if (!cabChecks) return { error: "ยังต่อเช็คตู้ไม่ได้ครับ" };
+      if (a.clear) {
+        const c = await cabChecks.clear(cab);
+        if (c.error) return { error: c.error };
+      }
+      const d = await pacredGet("cabinet-check", { cab, ...(a.all ? { all: "1" } : {}) });
+      const ticked = await cabChecks.tickedOf(cab);
+      const list = buildCabinetList(d, ticked);
+      if (list.error) return { error: list.error };
+      if (!list.ทั้งหมด) {
+        return {
+          สรุป: "ตู้ " + list.ตู้ + " ไม่มีแทรคที่ต้องตามหาแล้วครับ (" + (list.สถานะตู้ || "ครบ") + ")",
+          ยิงแล้ว: list.ยิงแล้ว,
+        };
+      }
+      return {
+        เช็คลิสต์: list,
+        วิธีตอบ:
+          "พูดสั้นๆ ว่าตู้นี้ขาดกี่กล่อง เหลือกี่ใบที่ต้องหา อยู่บนชั้นกี่ใบ — " +
+          "ห้ามไล่เลขแทรคทีละใบ รายการขึ้นบนจอให้แล้ว · ย้ำด้วยว่าหาเจอแล้วต้องไปยิงรับเข้าที่หน้ายิงรับ",
       };
     }
     if (name === "plan_add") {

@@ -137,7 +137,7 @@ function tooFast(who) {
  * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks, cabChecks) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountPwa(app, {
     base: "/jarvis",
@@ -555,6 +555,29 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
     }
   });
 
+  /**
+   * 📦 เช็คตู้ — ติ๊กว่า "หาของเจอแล้ว" (ภูม 2026-12-22)
+   * body: { tracking, cabinet, on }
+   *
+   * 🔴 นี่ไม่ใช่การยิงรับเข้า — เป็นแค่โน้ตว่าเดินไปหาเจอแล้ว
+   *    ของต้องไปยิงที่หน้ายิงรับเข้าตามระบบเหมือนเดิม (ภูมสั่งไว้เองตอนทำหน้าเว็บ)
+   * 🪤 คนละตารางกับ /jarvis/api/pick (เตรียมส่ง) — ติ๊กคนละงาน ห้ามปนกัน
+   */
+  app.post("/jarvis/api/cabcheck", express.json({ limit: "2kb" }), async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!cabChecks) return res.json({ ok: false });
+    try {
+      const me = personOf(staff);
+      const b = req.body || {};
+      const by = (me && (me.nickname || me.name || me.code)) || "";
+      const r = await cabChecks.toggle(b.tracking, b.cabinet, by, b.on !== false);
+      if (r.error) return res.status(400).json({ error: r.error });
+      res.json({ ok: true, found: r.หาเจอแล้ว });
+    } catch (e) {
+      res.status(400).json({ error: (e && e.message) || "ติ๊กไม่สำเร็จ" });
+    }
+  });
   /** 📌 ปักหมุด / ถอนหมุด — body: { on: true|false } */
   app.post("/jarvis/api/chats/:id/pin", express.json({ limit: "2kb" }), async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;

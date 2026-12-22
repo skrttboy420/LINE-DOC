@@ -107,6 +107,7 @@ const { createFiles } = require("./axis-file");
 const { createChats } = require("./axis-chat");
 const { createReminders } = require("./axis-remind");
 const { createPicks } = require("./axis-pick");
+const { createCabChecks } = require("./axis-cabinet");
 const remindWatch = require("./remind-watch");
 const { createBrain } = require("./axis-brain");
 const { createMemory } = require("./axis-memory");
@@ -2535,6 +2536,8 @@ const axisChats = createChats(supabase);
 const axisReminders = createReminders(supabase);
 /* ☑️ เช็คลิสต์หยิบของ — ภูม 2026-12-21 *"ติ๊กได้ว่าแทรคนี่หาไปแล้ว"* */
 const axisPicks = createPicks(supabase);
+/* 📦 เช็คตู้ — ติ๊กว่าหาของเจอแล้ว (ภูม 2026-12-22 · คนละตารางกับเตรียมส่ง) */
+const axisCabChecks = createCabChecks(supabase);
 /* 📲 ท่อส่งไลน์ส่วนตัว — ใช้บอทไลน์ตัวนี้ (ไม่ใช่บอทของระบบ Pacred) */
 async function axisLineSend(to, text) {
   await lineClient.pushMessage(to, { type: "text", text: String(text || "").slice(0, 4900) });
@@ -2552,8 +2555,8 @@ const axisPlans = createPlans(supabase, pacredGet);
 
 mountJarvis(
   app,
-  createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach, files: axisFiles, reminders: axisReminders, lineSend: axisLineSend, picks: axisPicks }),
-  appSession, staffRegistry, axisMemory, axisUnknown, axisFiles, axisChats, axisPicks,
+  createJarvis(axisGet, { brain: axisBrain, memory: axisMemory, plans: axisPlans, unknown: axisUnknown, teach: axisTeach, files: axisFiles, reminders: axisReminders, lineSend: axisLineSend, picks: axisPicks, cabChecks: axisCabChecks }),
+  appSession, staffRegistry, axisMemory, axisUnknown, axisFiles, axisChats, axisPicks, axisCabChecks,
 );
 
 mountPlan(app, appSession, axisPlans);

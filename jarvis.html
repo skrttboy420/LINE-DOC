@@ -717,6 +717,14 @@ function pickCard(pl) {
   var items = (pl && pl.รายการ) || [];
   if (!items.length) return null;
 
+  /* 🏷 การ์ดเดียวใช้ 2 งาน (ภูม 2026-12-22)
+       เตรียมส่ง = หยิบของส่งออกให้ลูกค้า (ช่อง "ติ๊กแล้ว" · ผูกกับ PR)
+       เช็คตู้   = เดินหาของในโกดังเพื่อไปยิงรับเข้า (ช่อง "หาเจอแล้ว" · ผูกกับเลขตู้)
+     🔴 ติ๊กเช็คตู้ **ไม่ใช่การยิงรับเข้า** — ของต้องไปยิงที่หน้ายิงรับเข้าตามระบบ */
+  var isCab = pl && pl.โหมด === "ตู้";
+  var isOn = function (it) { return !!(it.ติ๊กแล้ว || it.หาเจอแล้ว); };
+  var setOn = function (it, v) { if (isCab) it.หาเจอแล้ว = v; else it.ติ๊กแล้ว = v; };
+
   var wrap = document.createElement("div");
   wrap.className = "pick";
 
@@ -724,7 +732,7 @@ function pickCard(pl) {
   var head = document.createElement("div");
   head.className = "phead";
   var ttl = document.createElement("b");
-  ttl.textContent = "☑️ เตรียมส่ง " + (pl.pr || "");
+  ttl.textContent = isCab ? "📦 เช็คตู้ " + (pl.ตู้ || "") : "☑️ เตรียมส่ง " + (pl.pr || "");
   var cnt = document.createElement("span");
   cnt.className = "pcnt";
   head.appendChild(ttl); head.appendChild(cnt);
@@ -732,7 +740,10 @@ function pickCard(pl) {
 
   var sub = document.createElement("div");
   sub.className = "psub";
-  sub.textContent = "บนชั้น " + (pl.อยู่บนชั้น || 0) + " ใบ · ยังไม่เข้าชั้น " + (pl.ยังไม่เข้าชั้น || 0) + " ใบ";
+  sub.textContent = isCab
+    ? "ขาด " + (pl.ขาดกี่กล่อง || 0) + " กล่อง · ยิงรับแล้ว " + (pl.ยิงแล้ว || "-") +
+      " · บนชั้น " + (pl.อยู่บนชั้น || 0) + " ใบ"
+    : "บนชั้น " + (pl.อยู่บนชั้น || 0) + " ใบ · ยังไม่เข้าชั้น " + (pl.ยังไม่เข้าชั้น || 0) + " ใบ";
   wrap.appendChild(sub);
 
   var list = document.createElement("div");
@@ -740,7 +751,7 @@ function pickCard(pl) {
   wrap.appendChild(list);
 
   function redraw() {
-    var done = items.filter(function (x) { return x.ติ๊กแล้ว; }).length;
+    var done = items.filter(isOn).length;
     cnt.textContent = done + "/" + items.length;
     cnt.className = "pcnt" + (done >= items.length ? " all" : "");
   }
@@ -748,7 +759,7 @@ function pickCard(pl) {
   var lastSlot = null;
   items.forEach(function (it) {
     /* หัวกลุ่มชั้น — เดินถึงชั้นใหม่จะได้รู้ */
-    var slot = it.ชั้น || "ยังไม่เข้าชั้น (กองพัก)";
+    var slot = it.ชั้น || (isCab ? "ยังไม่มีชั้น" : "ยังไม่เข้าชั้น (กองพัก)");
     if (slot !== lastSlot) {
       lastSlot = slot;
       var g = document.createElement("div");
@@ -759,50 +770,59 @@ function pickCard(pl) {
 
     var row = document.createElement("button");
     row.type = "button";
-    row.className = "prow" + (it.ติ๊กแล้ว ? " on" : "");
+    row.className = "prow" + (isOn(it) ? " on" : "");
 
     var box = document.createElement("span");
     box.className = "pbox";
-    box.textContent = it.ติ๊กแล้ว ? "✓" : "";
+    box.textContent = isOn(it) ? "✓" : "";
 
     var mid = document.createElement("span");
     mid.className = "pmid";
     var big = document.createElement("b");
     big.textContent = it.ท้าย6 || "";
     var small = document.createElement("i");
-    small.textContent = it.tracking + (it.ใบที่ ? "" : "");
+    small.textContent = it.tracking + (isCab && it.ลูกค้า ? " · " + it.ลูกค้า : "");
     mid.appendChild(big); mid.appendChild(small);
 
     var right = document.createElement("span");
     right.className = "pright";
-    if (it.ใบที่) {
-      var pc = document.createElement("em");
-      pc.textContent = "ใบ " + it.ใบที่;
-      right.appendChild(pc);
+    if (isCab) {
+      /* เช็คตู้ — บอกว่าใบนี้ขาดอะไร (คำมาจากท่อ ไม่ได้แต่งเอง) */
+      var st = document.createElement("u");
+      st.textContent = it.สถานะ || "";
+      right.appendChild(st);
+    } else {
+      if (it.ใบที่) {
+        var pc = document.createElement("em");
+        pc.textContent = "ใบ " + it.ใบที่;
+        right.appendChild(pc);
+      }
+      var kg = document.createElement("u");
+      kg.textContent = (it.กล่อง != null ? it.กล่อง + " กล่อง" : "") +
+        (it.น้ำหนัก != null ? " · " + it.น้ำหนัก + " กก." : "");
+      right.appendChild(kg);
     }
-    var kg = document.createElement("u");
-    kg.textContent = (it.กล่อง != null ? it.กล่อง + " กล่อง" : "") +
-      (it.น้ำหนัก != null ? " · " + it.น้ำหนัก + " กก." : "");
-    right.appendChild(kg);
 
     row.appendChild(box); row.appendChild(mid); row.appendChild(right);
 
     row.addEventListener("click", function () {
-      var want = !it.ติ๊กแล้ว;
+      var want = !isOn(it);
       /* เปลี่ยนที่จอทันที — หน้างานต้องรู้สึกว่ากดติด ไม่รอเน็ต */
-      it.ติ๊กแล้ว = want;
+      setOn(it, want);
       row.className = "prow" + (want ? " on" : "");
       box.textContent = want ? "✓" : "";
       redraw();
-      fetch("/jarvis/api/pick", {
+      fetch(isCab ? "/jarvis/api/cabcheck" : "/jarvis/api/pick", {
         method: "POST", credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tracking: it.tracking, pr: pl.pr, on: want }),
+        body: JSON.stringify(isCab
+          ? { tracking: it.tracking, cabinet: pl.ตู้, on: want }
+          : { tracking: it.tracking, pr: pl.pr, on: want }),
       }).catch(function () {
         /* บันทึกไม่ได้ = คืนค่าเดิม ไม่งั้นคนนึกว่าติ๊กแล้วทั้งที่ไม่ได้เก็บ */
-        it.ติ๊กแล้ว = !want;
-        row.className = "prow" + (it.ติ๊กแล้ว ? " on" : "");
-        box.textContent = it.ติ๊กแล้ว ? "✓" : "";
+        setOn(it, !want);
+        row.className = "prow" + (isOn(it) ? " on" : "");
+        box.textContent = isOn(it) ? "✓" : "";
         redraw();
         tag("⚠️ บันทึกติ๊กไม่ได้ ลองใหม่อีกที");
       });
@@ -810,10 +830,10 @@ function pickCard(pl) {
     list.appendChild(row);
   });
 
-  if (pl.เกินที่แสดง) {
+  if (pl.เกินที่แสดง || pl.ท่อตัดไป) {
     var more = document.createElement("div");
     more.className = "pmore";
-    more.textContent = "ยังมีอีก " + pl.เกินที่แสดง + " ใบที่ไม่ได้แสดง";
+    more.textContent = "ยังมีอีก " + ((pl.เกินที่แสดง || 0) + (pl.ท่อตัดไป || 0)) + " ใบที่ไม่ได้แสดง";
     wrap.appendChild(more);
   }
 

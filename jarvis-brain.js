@@ -35,6 +35,7 @@ const { addPlan } = require("./axis-plan-add");
 const { whenToIso } = require("./axis-remind");
 const { buildList } = require("./axis-pick");
 const { buildCabinetList, briefCabinets } = require("./axis-cabinet");
+const { buildShipToday } = require("./axis-ship");
 const { digestOf, digestText, whenOf } = require("./jarvis-digest");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -63,6 +64,32 @@ const HISTORY_TURNS = 12;
 
 /* ── เครื่องมือที่ผู้ช่วยหยิบใช้ได้ (เฉพาะโหมดระบบ) ─────────────────── */
 const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "ship_today",
+      description:
+        "ยอดส่งของในวันหนึ่ง — ส่งไปกี่เจ้า กี่จุด กี่กล่อง กี่คิว กี่กิโล และส่งถึงแล้วกี่จุด " +
+        "ใช้เมื่อคนถามภาพรวมการส่งของ เช่น 'วันนี้ส่งไปกี่เจ้า' 'ส่งกี่คิว' 'วันนี้ส่งกี่กล่อง' " +
+        "'ส่งครบยัง' 'เมื่อวานส่งไปเท่าไหร่' — **ไม่ใช่** การเช็คของชิ้นเดียว (นั่นใช้ job_status) " +
+        "และไม่ใช่รายการของที่ต้องหยิบ (นั่นใช้ pick_list)",
+      parameters: {
+        type: "object",
+        properties: {
+          day: {
+            type: "string",
+            description:
+              "วันที่แบบ YYYY-MM-DD · ไม่ใส่ = วันนี้ · เมื่อวาน/วันก่อนให้คิดวันที่มาแล้วใส่มา",
+          },
+          when_word: {
+            type: "string",
+            description: "คำที่คนพูด เช่น 'วันนี้' 'เมื่อวาน' — ไว้ให้ตอบด้วยคำเดียวกัน",
+          },
+        },
+        required: [],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -990,6 +1017,15 @@ function createJarvis(pacredGet, extra) {
 
   async function runTool(name, args, staff) {
     const a = args || {};
+    if (name === "ship_today") {
+      /* 🔑 ยืมท่อ driver-runs ที่มีอยู่ — ยอดสรุปคิดฝั่งเว็บ Pacred (ตัวตัดสินเดียว)
+         ที่นี่แค่บีบให้สั้น ไม่คิดเลขเอง (ไม่งั้นมี 2 สูตรแล้วตอบคนละเลขกับหน้าจอ) */
+      const args = {};
+      const day = String(a.day || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) args.day = day;
+      const d = await pacredGet("driver-runs", args);
+      return buildShipToday(d, a.when_word);
+    }
     if (name === "job_status") {
       const d = await pacredGet("job-status", { ask: String(a.ask || "") });
       return briefJobStatus(d);

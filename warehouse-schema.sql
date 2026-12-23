@@ -121,7 +121,175 @@ create table if not exists public.wh_cage (
   made_at  timestamptz not null default now(),
   constraint wh_cage_kind_rng check (kind in ('small','nocode')),
   constraint wh_cage_wh_rng   check (wh in ('WH1','WH2')),
-  constraint wh_cage_slot_fmt check (slot ~ '^[A-Z][0-9]{4}$'),
+  -- 🧺 ภูม 2026-12-23: กรงไม่ได้อยู่บนชั้นวาง — ตั้งพื้นติดกำแพงท้ายโกดัง
+  --    ⇒ รับรหัสกรงของตัวเอง (G1…G6) เพิ่มจากรหัสช่องชั้นวางเดิม
+  --    (ของเก่าที่เคยผูกกับช่องชั้นวางยังอยู่ได้ ไม่ต้องรีบย้าย)
+  constraint wh_cage_slot_fmt check (slot ~ '^([A-Z][0-9]{4}|G[0-9]{1,2})
+  constraint wh_cage_one_per_slot unique (wh, slot)
+);
+
+comment on table public.wh_cage is
+  'โกดัง 3D: ช่องไหนมีกรงเหล็กวางอยู่ (ของในกรง = แถว wh_placement ช่องเดียวกัน)';
+
+create index if not exists wh_cage_wh_idx   on public.wh_cage (wh);
+create index if not exists wh_cage_name_idx on public.wh_cage (name);
+
+alter table public.wh_cage enable row level security;
+
+-- ── ⑥ เลิกแยกซ้าย/ขวา (ภูม 2026-11-14) ─────────────────────────────
+--
+-- ภูม: *"คอนเฟิร์มแล้วว่าไม่ใช้ L กับ R ไม่ต้องแยกซ้ายขวาอะ รวมเป็นล็อกนึงไปเลย
+--        A0101 = โซน A ชั้น 1 ล็อก 1"*
+--
+-- 🔑 ช่องวาง = รหัสโลเคชั่นตรงๆ ไม่มีหาง -L/-R ⇒ **1 ล็อก 1 ชั้น = 1 ช่อง**
+--    แถวที่เคยอยู่ A0101-L กับ A0101-R กลายเป็นอยู่ช่อง A0101 ด้วยกัน
+--    (ของจริงมันก็กองเดียวกันอยู่แล้ว — แค่เลิกจดว่าอยู่ครึ่งไหน)
+-- 🔒 คีย์หลักของ wh_placement = **แทรค** ⇒ รวมช่องแล้วแถวไม่ชนกัน ไม่มีของหาย
+-- ⚠️ ด่าน slot_fmt เดิมบังคับว่าต้องมีหาง ⇒ ถอดด่านก่อน แล้วค่อยแก้ข้อมูล แล้วใส่ด่านใหม่
+-- 🗂 ประวัติใน wh_move_log **ไม่แตะ** — ตอนนั้นของอยู่ครึ่งนั้นจริง ประวัติต้องพูดความจริง
+
+-- ⑥.1 ถอดด่านเก่าออกก่อน (ไม่งั้น update ข้างล่างถูกปฏิเสธ)
+alter table public.wh_placement drop constraint if exists wh_placement_slot_fmt;
+alter table public.wh_placement drop constraint if exists wh_placement_side_rng;
+alter table public.wh_cage       drop constraint if exists wh_cage_slot_fmt;
+
+-- ⑥.2 ช่อง side เลิกใช้ — ปลด "ต้องมีค่า" (แถวเก่าคงค่า L/R ไว้เป็นร่องรอย)
+--     🔒 ไม่ลบคอลัมน์ทิ้ง: ลบแล้วถอยกลับไม่ได้ · ปล่อยว่างไว้ไม่มีใครอ่านแล้ว
+alter table public.wh_placement alter column side drop not null;
+
+-- ⑥.3 กรงเหล็ก: ถ้า 1 ล็อกมีกรงทั้งซ้ายและขวา จะเหลือได้ใบเดียว (unique wh+slot)
+--     ⇒ เก็บใบที่ทำก่อน · ชื่อใบที่ถูกรวมไปจดไว้ในหมายเหตุ **ไม่ทิ้งเงียบ**
+--     🔑 จัดอันดับทุกแถวต่อ (โกดัง · ล็อก): ใบที่รหัสไม่มีหางมาก่อน ไม่งั้นเอาใบที่ทำก่อน
+--        ⇒ รันซ้ำได้ (ตัดหางไปแล้ว ทุกล็อกเหลือใบเดียว = อันดับ 1 เสมอ ไม่มีอะไรเกิดขึ้น)
+with ranked as (
+  select id, wh, name, made_at,
+         regexp_replace(slot, '-[LR]$', '') as bare,
+         row_number() over (partition by wh, regexp_replace(slot, '-[LR]$', '')
+                            order by (slot ~ '-[LR]$'), made_at, id) as rn
+    from public.wh_cage
+)
+update public.wh_cage c
+   set note = concat_ws(' · ', nullif(c.note, ''),
+              'รวมกรง "' || d.name || '" เข้ามาตอนเลิกแยกซ้าย/ขวา 14/11')
+  from ranked d
+  join ranked k on k.wh = d.wh and k.bare = d.bare and k.rn = 1
+ where d.rn > 1 and c.id = k.id;
+
+with ranked as (
+  select id,
+         row_number() over (partition by wh, regexp_replace(slot, '-[LR]$', '')
+                            order by (slot ~ '-[LR]$'), made_at, id) as rn
+    from public.wh_cage
+)
+delete from public.wh_cage c using ranked r where r.id = c.id and r.rn > 1;
+
+-- ⑥.4 ตัดหาง -L/-R ออกจากรหัสช่อง
+update public.wh_placement
+   set slot = regexp_replace(slot, '-[LR]$', ''),
+       location = regexp_replace(slot, '-[LR]$', ''),
+       side = null
+ where slot ~ '-[LR]$';
+
+update public.wh_cage
+   set slot = regexp_replace(slot, '-[LR]$', '')
+ where slot ~ '-[LR]$';
+
+-- id ของกรง = '<wh>-<slot>' ⇒ ต่อใหม่จากค่าที่แก้แล้ว
+update public.wh_cage set id = wh || '-' || slot where id <> wh || '-' || slot;
+
+-- ⑥.5 ด่านใหม่ — รหัสช่องห้ามมีหางอีก (คีย์ผิดรูปเข้าไม่ได้ตั้งแต่ประตูฐาน)
+alter table public.wh_placement
+  add constraint wh_placement_slot_fmt check (slot ~ '^[A-Z][0-9]{4}$');
+alter table public.wh_cage
+  add constraint wh_cage_slot_fmt check (slot ~ '^[A-Z][0-9]{4}$');
+
+comment on column public.wh_placement.side is
+  '⛔ เลิกใช้ 2026-11-14 (ภูมเคาะ: 1 ล็อก 1 ชั้น = 1 ช่อง) — แถวเก่าคงค่า L/R ไว้ดูย้อนหลัง';
+
+-- ── ⑦ สลับรหัสเป็น [โซน][ล็อก][ชั้น] (ภูม 2026-11-14) ────────────────
+--
+-- ภูม: *"โลเคชั่นตอนนี้เราเป็น โซน + ชั้น + ล็อก ถูกไหม เปลี่ยนใหม่เป็น โซน + ล็อก + ชั้น
+--        ให้สลับเอาล็อกมาไว้ชั้นก่อนแทน"*
+--
+-- ⚠️ **ของไม่ได้ย้ายช่อง** — ล็อกเดิม ชั้นเดิม เปลี่ยนแค่ "วิธีสะกดรหัส"
+--    A0105 (ชั้น 1 ล็อก 5) → A0501 (ล็อก 5 ชั้น 1) = กล่องใบเดิม ชั้นเดิม
+--
+-- 🪤 **รหัส 2 รูปนี้ทับกันได้ 48 จาก 104 ช่อง** — A0203 อ่านได้ทั้ง "ชั้น 2 ล็อก 3"
+--    และ "ล็อก 2 ชั้น 3" ⇒ ตัวอ่านบนจอแยกไม่ออก **ห้ามให้มันเดา**
+--    ⇒ ต้องแปลงที่ฐานทีเดียวตรงนี้ + **พิมพ์ป้ายใหม่ทั้งชุด** (ป้ายเก่าใช้ต่อไม่ได้)
+
+create table if not exists public.wh_migration (
+  key     text primary key,
+  done_at timestamptz not null default now(),
+  note    text
+);
+comment on table public.wh_migration is
+  'โกดัง 3D: จดว่าแปลงข้อมูลรอบไหนไปแล้ว (กันสคริปต์ที่รันซ้ำไม่ได้ โดนรันซ้ำ)';
+alter table public.wh_migration enable row level security;
+
+do $$
+declare n_pl int := 0; n_cg int := 0; already boolean;
+begin
+  already := exists (select 1 from public.wh_migration where key = 'bay-before-level-2026-11-14');
+
+  /* ⑦.1 ของที่วางอยู่ — **สร้างรหัสใหม่จากช่อง "ล็อกที่/ชั้นที่" ของแถวนั้นตรงๆ**
+     🔑 ไม่ใช่สลับตัวอักษร ⇒ รันกี่รอบก็ได้ผลเดิม และซ่อมแถวที่รหัสไม่ตรงค่าจริงให้ด้วย
+        (ค่าจริงคือสิ่งที่พนักงานกดเลือกตอนคีย์ — เชื่อถือได้กว่าตัวอักษรในรหัส) */
+  update public.wh_placement
+     set slot     = zone || lpad(bay::text, 2, '0') || lpad(lvl::text, 2, '0'),
+         location = zone || lpad(bay::text, 2, '0') || lpad(lvl::text, 2, '0')
+   where slot     is distinct from zone || lpad(bay::text, 2, '0') || lpad(lvl::text, 2, '0')
+      or location is distinct from zone || lpad(bay::text, 2, '0') || lpad(lvl::text, 2, '0');
+  get diagnostics n_pl = row_count;
+  raise notice '📦 ของที่วางอยู่: แก้รหัส % แถว', n_pl;
+
+  /* ⑦.2 กรงเหล็ก — ตารางนี้ไม่มีช่องล็อก/ชั้นให้คำนวณ ⇒ ต้องสลับตัวอักษร = ทำได้ครั้งเดียว
+     🔒 กันรันซ้ำด้วย wh_migration · ถ้าเคยสลับแล้วจะข้ามไปเฉยๆ (ไม่สลับกลับ) */
+  if already then
+    raise notice '⏭ กรงเหล็ก: สลับรหัสไปแล้ว — ข้าม';
+  else
+    /* 🪤 กรง 2 ใบที่รหัสสลับกันพอดี (A0102 ↔ A0201) จะชน unique ระหว่างทาง
+       ⇒ พักไว้ด้วยเครื่องหมาย ~ ก่อน แล้วค่อยถอดออก (ด่านรูปแบบต้องปิดชั่วคราว) */
+    execute 'alter table public.wh_cage drop constraint if exists wh_cage_slot_fmt';
+
+    update public.wh_cage
+       set slot = '~' || regexp_replace(slot, '^([A-Z])([0-9]{2})([0-9]{2})$', '\1\3\2'),
+           id   = wh || '-~' || regexp_replace(slot, '^([A-Z])([0-9]{2})([0-9]{2})$', '\1\3\2')
+     where slot ~ '^[A-Z][0-9]{4}$';
+
+    update public.wh_cage
+       set slot = substring(slot from 2),
+           id   = wh || '-' || substring(slot from 2)
+     where slot like '~%';
+    get diagnostics n_cg = row_count;
+
+    execute 'alter table public.wh_cage add constraint wh_cage_slot_fmt check (slot ~ ''^[A-Z][0-9]{4}$'')';
+
+    insert into public.wh_migration (key, note)
+    values ('bay-before-level-2026-11-14', 'สลับรหัสเป็น [โซน][ล็อก][ชั้น] · กรงเหล็ก ' || n_cg || ' ใบ');
+    raise notice '🧺 กรงเหล็ก: สลับรหัส % ใบ', n_cg;
+  end if;
+end $$;
+
+-- ── ⑧ เช็คว่าลงครบ ─────────────────────────────────────────────────
+select
+  (select count(*) from information_schema.tables
+    where table_schema='public' and table_name in ('wh_placement','wh_move_log','wh_cage')) as "ตารางที่ลงแล้ว (ต้องได้ 3)",
+  (select count(*) from information_schema.columns
+    where table_schema='public' and table_name='wh_placement' and column_name='wh')         as "ช่องโกดังใน wh_placement (ต้องได้ 1)",
+  (select count(*) from public.wh_placement) as "กล่องที่วางอยู่",
+  (select count(*) from public.wh_placement where wh='WH2') as "ของที่อยู่โกดัง 2",
+  (select count(*) from public.wh_cage)      as "กรงเหล็ก",
+  (select count(*) from public.wh_move_log)  as "ประวัติการย้าย",
+  (select count(*) from public.wh_placement where slot ~ '-[LR]$') as "ช่องที่ยังมีหาง L/R (ต้องได้ 0)",
+  (select count(*) from public.wh_cage       where slot ~ '-[LR]$') as "กรงที่ยังมีหาง L/R (ต้องได้ 0)",
+  (select count(*) from public.wh_cage where note like '%รวมกรง%')  as "กรงที่ถูกรวมเพราะเคยมีซ้าย+ขวา",
+  (select count(*) from public.wh_placement
+    where slot is distinct from zone || lpad(bay::text,2,'0') || lpad(lvl::text,2,'0'))
+                                                                    as "รหัสไม่ตรงล็อก/ชั้นจริง (ต้องได้ 0)",
+  (select count(*) from public.wh_migration where key = 'bay-before-level-2026-11-14')
+                                                                    as "สลับรหัสเป็น ล็อก+ชั้น แล้ว (ต้องได้ 1)";
+),
   constraint wh_cage_one_per_slot unique (wh, slot)
 );
 

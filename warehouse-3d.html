@@ -900,11 +900,17 @@ function paintCages() {
   if (!caged.length) return;
 
   const C = DATA.layout.cell;
-  /* 🧺 กรงกว้างครึ่งล็อกตามของจริง (ภูม: *"ไม่ได้กินทั้งล็อก"*) วางกลางช่องที่เป็นเต็มล็อก */
-  const w = (C.d - 8) * S, h = (C.h - 24) * S, d = (C.w / 2 - 8) * S;
   cageGroup = new THREE.Group();
 
   for (const s of caged) {
+    /* 🧺 กรงมี 2 แบบ (ภูม 23/12):
+         • กรงติดกำแพงท้าย (kind "cage") — มีพิกัด/ขนาดของตัวเองในผัง ⇒ วาดตรงนั้นเลย
+         • กรงรุ่นเก่าที่ยัง "ยึด" ช่องบนชั้นวางอยู่ — วาดครึ่งล็อกกลางช่องแบบเดิม
+           (ยังไม่ลบทิ้ง เพราะของในฐานบางใบยังผูกช่องชั้นวาง ⇒ ต้องเห็นจนกว่าจะย้ายเสร็จ) */
+    const wall = s.kind === "cage";
+    const w = wall ? (s.box.w - 6) * S : (C.d - 8) * S;
+    const h = wall ? (s.box.h - 6) * S : (C.h - 24) * S;
+    const d = wall ? (s.box.d - 6) * S : (C.w / 2 - 8) * S;
     const hex = CAGE_COLOR[s.cage.kind] || CAGE_COLOR.small;
     const g = new THREE.Group();
     g.add(new THREE.LineSegments(cageWire(w, h, d),
@@ -935,8 +941,11 @@ function paintCages() {
     badge.position.set(0, h / 2 + 0.22, 0);
     g.add(badge);
 
-    /* วางให้นั่งบนคานของช่องนั้น (box.y = กลางช่อง ⇒ ถอยลงมาครึ่งช่องแล้วบวกครึ่งกรง) */
-    g.position.set(s.box.x * S, (s.box.y - C.h / 2) * S + h / 2 + 0.02, s.box.z * S);
+    /* 📍 กรงติดกำแพง = ผังบอกพิกัดมาแล้ว (ตั้งพื้นท้ายโกดัง) ⇒ วางตรงๆ
+       กรงรุ่นเก่าบนชั้นวาง = นั่งบนคานของช่องนั้น (box.y = กลางช่อง) */
+    g.position.set(s.box.x * S,
+      wall ? s.box.y * S : (s.box.y - C.h / 2) * S + h / 2 + 0.02,
+      s.box.z * S);
     cageGroup.add(g);
   }
   scene.add(cageGroup);
@@ -1770,7 +1779,9 @@ function applyData(v) {
   DATA = v;
   /* 🔗 หน้า 'ยิงเก็บเข้าชั้น' ของ Pacred — ที่เดียวที่แก้ตำแหน่งของได้ (ภูม 2026-11-17) */
   PACRED_PUTAWAY = v.putawayUrl || null;
-  slotList = v.layout.slots;
+  /* 🧺 กรงติดกำแพงท้ายเป็น "ที่วางของ" อีกชนิด (ภูม 23/12) — ต่อท้ายรายการช่องชั้นวาง
+     ⇒ วาดกล่อง · ค้นหา · ป๊อปอัพ · ตัวนับ ใช้โค้ดเดิมทั้งหมด ไม่มีสาขาพิเศษ */
+  slotList = v.layout.slots.concat(v.layout.cages || []);
   /* 🏭 ทะเบียนโกดังมาจากเซิร์ฟเวอร์ (พร้อมจำนวนของแต่ละโกดัง) — ปุ่มสลับเดินตาม */
   if (v.warehouses && v.warehouses.length) {
     WH_LIST = v.warehouses;

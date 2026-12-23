@@ -49,7 +49,12 @@ ok("รวม 29 ล็อก · 116 ช่องชั้น · 116 ช่อ�
   /* 🔴 ภูม 14/11: *"ไม่ใช้ L กับ R ไม่ต้องแยกซ้ายขวาอะ รวมเป็นล็อกนึงไปเลย"*
      ⇒ ช่องวาง = ช่องชั้น เท่ากันเป๊ะ (เดิม 208 = ผ่าครึ่งซ้าย/ขวา) */
   const t = L.buildLayout().totals;
-  assert.deepEqual(t, { bays: 29, cells: 116, slots: 116 }); // A10+B3+C5+D5+E6 = 29 ล็อก
+  /* 🧺 23/12 เพิ่ม cages — กรงติดกำแพงท้าย **ไม่นับรวมใน slots**
+     (ถ้ากรงไปปนใน slots เมื่อไหร่ ตัวเลข "116 ช่อง" ที่ทุกจอใช้จะเพี้ยนทันที) */
+  assert.deepEqual(t, { bays: 29, cells: 116, slots: 116, cages: 6 }); // A10+B3+C5+D5+E6 = 29 ล็อก
+  const b = L.buildLayout();
+  assert.equal(b.slots.filter((x) => x.kind === "cage").length, 0, "กรงต้องไม่อยู่ในกองช่องชั้นวาง");
+  assert.equal(b.cages.length, 6);
 });
 
 ok("🔴 ไม่มีช่องไหนในผังมีหาง -L/-R แล้ว", () => {
@@ -314,7 +319,9 @@ ok("ช่องที่มีของได้สีตามงาน · ช
   assert.equal(b.status, "wait");
   assert.equal(v.counts.ready, 1);
   assert.equal(v.counts.wait, 1);
-  assert.equal(v.counts.empty, 114, "ที่เหลือจาก 116 ต้องว่าง");
+  /* 🧺 23/12 — กรงติดกำแพงท้าย 6 ใบเป็น "ที่วางของ" ด้วย ⇒ นับรวมในช่องว่าง
+     (116 ช่องชั้น + 6 กรง − 2 ที่มีของ = 120) · ถ้าไม่นับ พนักงานจะไม่เห็นว่ากรงยังว่าง */
+  assert.equal(v.counts.empty, 120, "ที่เหลือจาก 116 ช่อง + 6 กรง ต้องว่าง");
 });
 
 ok("ช่องเดียววางได้หลายแทรค · นับกล่องรวม", () => {
@@ -1527,6 +1534,89 @@ ok("🔢 ตัวเลข รอเก็บเข้าชั้น / ถอ�
     assert.equal(byMember.length, 2, "ค้นรหัสลูกค้าต้องเจอทั้ง 2 ใบ");
     const temp = await mkWh([jb({ tracking: "TMP-1", location: "TEMP" })]).find("TMP-1");
     assert.equal(temp.length, 0, "ของที่ยังอยู่ที่พักของต้องไม่ขึ้นว่าอยู่ชั้นไหน");
+  });
+
+  /* ════ 🧺 กรงเหล็กติดกำแพงท้าย (ภูม 2026-12-23) ═══════════════════════
+     🔴 ภูม: *"กรงมันอยู่ติดหลังกำแพงโกดัง 1 เลย มันควรแยกโลเคชั่นเป็นของมันเองเลยสิ
+              … มันวางนอกล็อกกับชั้น มันอยู่ติดกำแพงท้ายโกดังเลย วางได้ 5-6 กรงอะ"*
+     กันไม่ให้ถอยกลับ: กรงต้องไม่ถูกลากกลับไปผูกกับช่องชั้นวางอีก */
+  section("กรงเหล็กติดกำแพงท้าย");
+
+  ok("รหัสกรง G1…G6 — คนละรูปกับรหัสช่องชั้นวาง", () => {
+    assert.deepEqual(L.allCages(), ["G1", "G2", "G3", "G4", "G5", "G6"]);
+    assert.equal(L.cageCode(3), "G3");
+    assert.equal(L.parseCage("g5"), 5);
+    assert.equal(L.parseCage(" G2 "), 2);
+  });
+
+  ok("🔴 รหัสกรงกับรหัสช่องชั้นวางต้องแยกออกจากกัน ไม่ปนกัน", () => {
+    /* ถ้าปนกันเมื่อไหร่ = ยิงของเข้ากรงแล้วไปโผล่บนชั้น (หรือกลับกัน) */
+    assert.equal(L.isCageCode("G1"), true);
+    assert.equal(L.isCageCode("A0101"), false);
+    assert.equal(L.parseLocation("G1"), null);
+    assert.equal(L.parseCage("A0101"), null);
+  });
+
+  ok("กรงเกินจำนวนที่มีจริง = ไม่รับ (ไม่เดาให้)", () => {
+    assert.equal(L.parseCage("G7"), null);
+    assert.equal(L.parseCage("G0"), null);
+    assert.equal(L.parseCage("G"), null);
+    assert.throws(() => L.cageCode(7));
+    assert.throws(() => L.cageCode(0));
+  });
+
+  ok("🧭 กรงอยู่ **เลยปลายชั้นวาง** = ติดกำแพงท้าย ไม่ใช่บนชั้น", () => {
+    const zEnd = L.fullZ();
+    for (const c of L.allCages()) {
+      const b = L.cageBox(c);
+      assert.ok(b.z - b.w / 2 >= zEnd, c + " ต้องอยู่เลย z=" + zEnd + " (ได้ " + b.z + ")");
+    }
+  });
+
+  ok("🧭 กรงตั้งพื้น ไม่ได้ลอยอยู่บนคานเหมือนช่องชั้น", () => {
+    for (const c of L.allCages()) {
+      const b = L.cageBox(c);
+      assert.equal(Math.round(b.y - b.h / 2), 0, c + " ก้นกรงต้องแตะพื้น");
+    }
+  });
+
+  ok("🔴 ภูมชี้ของจริง: กรงใบท้าย (G6) ต้องอยู่ตรงแนวแถว A ล็อก 10", () => {
+    /* ภูม 23/12: *"นับกรงจากซ้ายไปขวา กรงที่ 5-6 จะวางอยู่ที่ A1001"* */
+    const a = L.slotBox("A1001");
+    const g6 = L.cageBox("G6");
+    const aL = a.x - a.d / 2, aR = a.x + a.d / 2;
+    const gL = g6.x - g6.d / 2, gR = g6.x + g6.d / 2;
+    assert.ok(gL <= aR && gR >= aL, "G6 (x " + gL + "-" + gR + ") ต้องคาบแนว A1001 (x " + aL + "-" + aR + ")");
+  });
+
+  ok("กรงเรียงไม่ซ้อนกัน และไม่ล้นความกว้างโกดัง", () => {
+    const ext = L.layoutExtent();
+    const boxes = L.allCages().map((c) => L.cageBox(c));
+    for (const b of boxes) {
+      assert.ok(b.x - b.d / 2 >= -1, "กรงล้นขอบซ้าย");
+      assert.ok(b.x + b.d / 2 <= ext.x + 1, "กรงล้นขอบขวา");
+    }
+    const sorted = boxes.slice().sort((p, q) => p.x - q.x);
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = (sorted[i].x - sorted[i].d / 2) - (sorted[i - 1].x + sorted[i - 1].d / 2);
+      assert.ok(gap >= 0, "กรงซ้อนกัน");
+    }
+  });
+
+  ok("แถวกรงกว้างรวมตรงสูตร (ใบ × กว้าง + ช่องไฟ)", () => {
+    const c = L.CAGE_ZONE;
+    assert.equal(L.cageSpan(), c.count * c.w + (c.count - 1) * c.gap);
+  });
+
+  ok("ป้ายกรงอ่านรู้เรื่อง · รหัสมั่วคืนค่าเดิมไม่พัง", () => {
+    assert.match(L.cageLabel("G1"), /กรง/);
+    assert.match(L.cageLabel("G1"), /1/);
+    assert.equal(L.cageLabel("ZZZ"), "ZZZ");
+  });
+
+  ok("รหัสกรงมั่ว = โยน ไม่วาดมั่ว", () => {
+    assert.throws(() => L.cageBox("A0101"));
+    assert.throws(() => L.cageBox("G9"));
   });
 
   /* ════ สรุป ═══════════════════════════════════════════════════════════ */

@@ -146,8 +146,12 @@ function applySize() {
 function rowsOf() { return LAYOUT ? LAYOUT.rows : []; }
 
 function fillPickers() {
-  $("row").innerHTML = '<option value="">ทุกโซน</option>' +
-    rowsOf().map((r) => '<option value="' + r.key + '">' + esc(r.key + " · " + r.name) + "</option>").join("");
+  /* 🧺 กรงติดกำแพงท้าย = ป้ายอีกชุด ไม่ได้อยู่บนชั้นวาง (ภูม 23/12)
+     ⇒ ใส่เป็นตัวเลือกของตัวเอง · "ทุกโซน" พิมพ์ทั้งช่องชั้นวาง + กรง */
+  $("row").innerHTML = '<option value="">ทุกโซน (รวมกรง)</option>' +
+    rowsOf().map((r) => '<option value="' + r.key + '">' + esc(r.key + " · " + r.name) + "</option>").join("") +
+    ((LAYOUT && LAYOUT.cages && LAYOUT.cages.length)
+      ? '<option value="__CAGE__">🧺 กรงเหล็ก (กำแพงท้าย)</option>' : "");
   $("row").addEventListener("change", () => { fillBays(); render(); });
   $("bay").addEventListener("change", render);
   $("size").addEventListener("change", render);
@@ -155,6 +159,13 @@ function fillPickers() {
 }
 function fillBays() {
   const k = $("row").value;
+  /* 🧺 กรงไม่มีล็อก/ชั้น ⇒ ปิดตัวกรองล็อกไว้ ไม่งั้นเลือกแล้วได้ป้ายเปล่า */
+  if (k === "__CAGE__") {
+    $("bay").innerHTML = '<option value="">—</option>';
+    $("bay").disabled = true;
+    return;
+  }
+  $("bay").disabled = false;
   const row = rowsOf().find((r) => r.key === k);
   const max = row ? row.bays : Math.max(...rowsOf().map((r) => r.bays));
   let html = '<option value="">ทุกล็อก</option>';
@@ -165,9 +176,15 @@ function fillBays() {
 /** ป้ายที่จะพิมพ์ตามตัวกรอง — 1 ล็อก 1 ชั้น = 1 ป้าย (ภูม 14/11) */
 function labels() {
   const rk = $("row").value, bay = Number($("bay").value) || 0;
-  return LAYOUT.slots
+  const cages = (LAYOUT.cages || [])
+    .map((c) => ({ code: c.slot, title: c.slot, sub: String(c.label || "") }));
+  /* 🧺 เลือก "กรงเหล็ก" = พิมพ์เฉพาะป้ายกรง */
+  if (rk === "__CAGE__") return cages;
+  const shelf = LAYOUT.slots
     .filter((s) => (!rk || s.row === rk) && (!bay || s.bay === bay))
     .map((s) => ({ code: s.slot, title: s.slot, sub: String(s.label || "") }));
+  /* ไม่เลือกโซน = พิมพ์ทั้งโกดัง ⇒ ป้ายกรงต้องมาด้วย ไม่งั้นลืมพิมพ์ */
+  return rk ? shelf : shelf.concat(cages);
 }
 
 /** แท่งบาร์โค้ดบางสุดที่จะได้บนกระดาษจริง (มม.) — ต่ำกว่า 0.19 มม. เครื่องยิงอ่านยาก */

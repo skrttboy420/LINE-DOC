@@ -125,7 +125,7 @@ function mergeView(placements, jobs, cages) {
      ภูม 13/11: *"ของในกรงมันก็กล่องนะ แต่กล่องเล็กไง"* ⇒ ไม่มีที่เก็บของแยกอีกชุด */
   const cageBy = new Map();
   for (const c of cages || []) {
-    const parsed = LAYOUT.parseSlot((c && c.slot) || "");
+    const parsed = LAYOUT.parseAnySlot((c && c.slot) || "");
     if (parsed) cageBy.set(parsed.slot, c);
   }
   const jobBy = new Map();
@@ -143,7 +143,7 @@ function mergeView(placements, jobs, cages) {
        ⇒ ถ้าเดา จะพาพนักงานไปผิดช่อง "เงียบๆ" ครึ่งหนึ่งของเวลา — แย่กว่าไม่เจอ
        ⇒ อ่านตรงๆ อย่างเดียว · ที่อ่านไม่ออกไปโผล่ในรายการเตือนให้คนตัดสิน
        📌 แปลงข้อมูลให้ถาวรที่ warehouse-schema.sql ข้อ ⑦ (วางใน SQL Editor) */
-    const parsed = LAYOUT.parseSlot(p.slot);
+    const parsed = LAYOUT.parseAnySlot(p.slot);
     if (!parsed) { orphans.push(p); continue; }
     if (!bySlot.has(parsed.slot)) bySlot.set(parsed.slot, []);
     bySlot.get(parsed.slot).push(p);
@@ -152,7 +152,9 @@ function mergeView(placements, jobs, cages) {
   const counts = { ready: 0, wait: 0, problem: 0, unknown: 0, empty: 0, cages: 0 };
   const alerts = [];
 
-  for (const s of layout.slots) {
+  /* 🧺 กรงติดกำแพงท้ายเป็น "ที่วางของ" อีกชนิด — เดินรวมกับช่องชั้นวางชุดเดียวกัน
+     ⇒ ของในกรง · สี · ป้ายเตือน · ตัวนับ ใช้กติกาเดียวกันหมด ไม่มีสาขาพิเศษ (ภูม 23/12) */
+  for (const s of layout.slots.concat(layout.cages || [])) {
     const items = bySlot.get(s.slot) || [];
     s.items = items.map((p) => {
       const job = jobBy.get(String(p.tracking || "").trim()) || null;
@@ -324,11 +326,11 @@ function createWarehouse(supabase, pacredGet, pacredPost) {
   async function putCage(opts, who) {
     const o = opts || {};
     const wh = strictWh(o.wh);
-    const s = LAYOUT.parseSlot(o.slot);
+    const s = LAYOUT.parseAnySlot(o.slot);
     if (!s) throw new Error('ช่อง "' + o.slot + '" ไม่มีในผังโกดัง');
     const kind = o.kind === "nocode" ? "nocode" : "small";
     const name = String(o.name || "").trim() ||
-      (kind === "nocode" ? "กรง No-Code " : "กรงชิ้นเล็ก ") + LAYOUT.slotLabel(s.slot);
+      (kind === "nocode" ? "กรง No-Code " : "กรงชิ้นเล็ก ") + LAYOUT.anySlotLabel(s.slot);
     if (name.length > 40) throw new Error("ชื่อกรงยาวเกิน 40 ตัวอักษร");
 
     const row = {
@@ -342,7 +344,7 @@ function createWarehouse(supabase, pacredGet, pacredPost) {
       throw new Error(error.message);
     }
     await log("-", "cage_put", null, s.slot, row.made_by, name, wh);
-    return { ok: true, cage: { wh: wh, slot: s.slot, kind: kind, name: name }, label: LAYOUT.slotLabel(s.slot) };
+    return { ok: true, cage: { wh: wh, slot: s.slot, kind: kind, name: name }, label: LAYOUT.anySlotLabel(s.slot) };
   }
 
   /** 🧺 เอากรงออกจากช่อง — ของที่อยู่ในกรงไม่ถูกแตะ (ยังวางอยู่ช่องเดิม) */

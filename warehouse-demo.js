@@ -111,14 +111,28 @@ const PLACEMENTS_WH2 = [
   { tracking: "NOCODE-SMALL-01", slot: "C0201", boxes: 1, member_code: null,    placed_by: "แบม", placed_at: now(), wh: "WH2" },
 ];
 
+/* 🧺 ของที่วางอยู่ในกรงติดกำแพง — ยิงเข้ารหัสกรงตรงๆ (ไม่มีขั้นตอนพิเศษ) */
+const PLACEMENTS_CAGE = [
+  { tracking: "SF9001112223334", slot: "G1", boxes: 3, member_code: "PR1156", placed_by: "ภูม", placed_at: now(), wh: "WH1" },
+  { tracking: "YT8800011122233", slot: "G1", boxes: 2, member_code: "PR622",  placed_by: "ภูม", placed_at: now(), wh: "WH1" },
+  { tracking: "NOCODE-G3-001",   slot: "G3", boxes: 5, member_code: null,     placed_by: "นิล", placed_at: now(), wh: "WH1" },
+  { tracking: "SF7700088899911", slot: "G6", boxes: 1, member_code: "PR479",  placed_by: "นิล", placed_at: now(), wh: "WH1" },
+];
+
 /* 🧺 กรงเหล็กตัวอย่าง — กรงชิ้นเล็ก (ฟ้า) ที่โกดัง 1 · กรง No-Code (ม่วง) ที่โกดัง 2 */
 const CAGES = [
-  { id: "WH1-C0502", wh: "WH1", slot: "C0502", kind: "small",  name: "กรงชิ้นเล็ก A1",  made_by: "ภูม", made_at: now() },
+  /* 🧺 กรงติดกำแพงท้าย G1…G6 (ภูม 23/12 — ของจริงอยู่ตรงนี้ ไม่ได้อยู่บนชั้นวาง) */
+  { id: "WH1-G1", wh: "WH1", slot: "G1", kind: "small",  name: "กรงชิ้นเล็ก 1",  made_by: "ภูม", made_at: now() },
+  { id: "WH1-G2", wh: "WH1", slot: "G2", kind: "small",  name: "กรงชิ้นเล็ก 2",  made_by: "ภูม", made_at: now() },
+  { id: "WH1-G3", wh: "WH1", slot: "G3", kind: "nocode", name: "กรง No-Code 1",  made_by: "ภูม", made_at: now() },
+  { id: "WH1-G5", wh: "WH1", slot: "G5", kind: "nocode", name: "กรง No-Code 2",  made_by: "ภูม", made_at: now() },
+  { id: "WH1-G6", wh: "WH1", slot: "G6", kind: "small",  name: "กรงชิ้นเล็ก 3",  made_by: "ภูม", made_at: now() },
+  /* กรงรุ่นเก่าที่ยังยึดช่องบนชั้นวาง — ไว้ดูว่าของเดิมไม่พัง */
   { id: "WH2-C0201", wh: "WH2", slot: "C0201", kind: "nocode", name: "กรง No-Code 01", made_by: "ภูม", made_at: now() },
 ];
 
 /* 📦 ของบนชั้นในโหมดลองดู — เก็บในหน่วยความจำ (เริ่มจากชุดตัวอย่างข้างบน) */
-const shelf = PLACEMENTS.map((p) => Object.assign({ wh: "WH1" }, p)).concat(PLACEMENTS_WH2);
+const shelf = PLACEMENTS.map((p) => Object.assign({ wh: "WH1" }, p)).concat(PLACEMENTS_WH2, PLACEMENTS_CAGE);
 const LOG = [];
 const { parseSlot, slotLabel } = require("./warehouse-layout");
 

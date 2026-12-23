@@ -289,6 +289,29 @@ function parseSlot(code) {
   return { row: loc.row, bay: loc.bay, level: loc.level, code: loc.code, slot: loc.code };
 }
 
+/**
+ * แกะรหัส "ที่วางของ" ทุกชนิด — ช่องบนชั้นวาง (A0501) **หรือ** กรงติดกำแพงท้าย (G1)
+ *
+ * 🧺 ภูม 2026-12-23 — กรงย้ายออกจากชั้นวางมามีรหัสของตัวเอง ⇒ ทุกที่ที่เคยรับแค่
+ *    ช่องชั้นวางต้องรับกรงด้วย ไม่งั้นยิงของเข้ากรงแล้วระบบตอบ "ไม่มีช่องนี้"
+ * 🔑 คืนรูปเดียวกับ parseSlot เสมอ (row/bay/level เป็น null เมื่อเป็นกรง) + ธง kind
+ *    ⇒ ตัวเรียกเดิมที่อ่านแค่ .slot ใช้ต่อได้ ไม่ต้องแก้
+ */
+function parseAnySlot(code) {
+  const n = parseCage(code);
+  if (n) {
+    const c = cageCode(n);
+    return { row: null, bay: null, level: null, code: c, slot: c, kind: "cage", cage: n };
+  }
+  const s = parseSlot(code);
+  return s ? Object.assign({ kind: "shelf", cage: null }, s) : null;
+}
+
+/** ชื่อไทยของที่วางของทุกชนิด — ช่องชั้นวางหรือกรงก็อ่านรู้เรื่องเหมือนกัน */
+function anySlotLabel(code) {
+  return isCageCode(code) ? cageLabel(code) : slotLabel(code);
+}
+
 /** ชื่อที่คนอ่านรู้เรื่อง — "A0501" → "โซนขวา ล็อก 5 ชั้น 1"
     🔑 เรียงคำตามรหัส (ล็อกก่อน ชั้นทีหลัง) ไม่งั้นคนอ่านรหัสกับอ่านคำแล้วได้คนละลำดับ */
 function slotLabel(code) {
@@ -474,6 +497,7 @@ function buildLayout() {
           location: location, row: r.key, bay: bay, level: level,
           /** หน้าชั้นที่ช่องนี้อยู่ — แถวชั้นคู่ใช้แยกว่าอยู่ฝั่งไหน (B1 / B2) */
           face: faceOfBay(r.key, bay).face.key,
+          kind: "shelf",
           label: slotLabel(location),
           box: slotBox(location),
           status: "empty",
@@ -481,6 +505,20 @@ function buildLayout() {
       }
     }
   }
+  /* 🧺 กรงเหล็กติดกำแพงท้าย — เป็น "ช่องวาง" อีกชนิด ไม่ได้อยู่บนชั้นวาง (ภูม 23/12)
+     🔑 รูปร่างเหมือน slot เป๊ะ (มี box/label/status) ⇒ จอ 3D เอาไปวาด/ค้น/เปิดป๊อปอัพ
+        ด้วยโค้ดชุดเดียวกันได้เลย — แยกด้วย kind:"cage" · row/bay/level = null เพราะไม่มีจริง
+     🪤 **อยู่คนละอาร์เรย์กับ slots** — "116 ช่อง" เป็นตัวเลขที่ทุกจอใช้นับของบนชั้นวาง
+        ถ้าเอากรงไปปนจะกลายเป็น 122 แล้วทุกจอพูดเลขผิดพร้อมกัน
+        (ป้ายสติกเกอร์ก็คนละชุด — allLocations() ยังเป็นของชั้นวางล้วน) */
+  const cageSlots = allCages().map((code) => ({
+    slot: code, location: code,
+    row: null, bay: null, level: null, face: null,
+    kind: "cage",
+    label: cageLabel(code),
+    box: cageBox(code),
+    status: "empty",
+  }));
   const bays = ROWS.reduce((n, r) => n + r.bays, 0);
   return {
     unit: "cm",
@@ -490,12 +528,111 @@ function buildLayout() {
     levels: LEVELS,
     door: Object.assign({}, DOOR),
     rows: rows, extent: layoutExtent(),
-    totals: { bays: bays, cells: bays * LEVELS, slots: slots.length },
+    /** 🧺 โซนกรงติดกำแพงท้าย — จอ 3D วาดจากตรงนี้ ไม่คิดพิกัดเอง */
+    cageZone: Object.assign({}, CAGE_ZONE),
+    totals: { bays: bays, cells: bays * LEVELS, slots: slots.length, cages: cageSlots.length },
     slots: slots,
+    /** 🧺 กรงเหล็กติดกำแพงท้าย — รูปร่างเดียวกับ slot แต่คนละกอง */
+    cages: cageSlots,
   };
 }
 
 /** รหัสโลเคชั่นทั้งหมดในผัง (เรียง A→C · ล็อกน้อย→มาก · ชั้นล่าง→บน = เรียงตามรหัส) */
+
+/* ══ 🧺 กรงเหล็กติดกำแพงท้าย — พื้นที่วางของ **นอกชั้นวาง** (ภูม 2026-12-23) ══
+ *
+ * 🔴 ภูม: *"กรงมันอยู่ติดหลังกำแพงโกดัง 1 เลย มันควรแยกโลเคชั่นเป็นของมันเองเลยสิ
+ *          ตอนนี้ในโกดัง 3D มันเพิ่มกรงได้แค่ในล็อกหรือในชั้นหนิ … มันวางนอกล็อกกับชั้น
+ *          มันอยู่ติดกำแพงท้ายโกดังเลย วางได้ 5-6 กรงอะ"*
+ *
+ * ⇒ เดิมกรงถูกบังคับให้ "ยึด" ช่องบนชั้นวาง (wh_cage.slot = A0101) ซึ่งผิดของจริง
+ *   แถมเสียช่องวางของไปใบละช่อง ⇒ รอบนี้กรงมี **รหัสของตัวเอง G1…G6**
+ *
+ * 🔑 รหัส = G + เลข (ภูมเคาะ 23/12 — "สั้น พูดง่าย พิมพ์เร็ว")
+ *   ⚠️ ห้ามชนกับรหัสช่องชั้นวาง (รูป [A-Z]0000) — G1 ไม่มีเลข 4 หลัก ⇒ แยกออกจากกันชัด
+ *
+ * 📍 ตำแหน่งจริง: เรียงแถวเดียวขวางปลายโกดัง ติดกำแพงท้าย (เลยปลายชั้นวางไป)
+ *   ภูม: *"นับกรงจากซ้ายไปขวา กรงที่ 5-6 จะวางอยู่ที่ A1001"*
+ *   ⇒ กรงใบท้ายๆ อยู่ตรงแนวแถว A ⇒ เรียงจากฝั่ง X มาก (แถวท้าย) ไปหา X น้อย (แถว A)
+ *   🔧 ถ้าของจริงกลับด้าน สลับ `fromFarX` ตัวเดียว ทั้งจอ 3D และป้ายเดินตามเอง
+ */
+const CAGE_ZONE = Object.freeze({
+  /** กรงกี่ใบ — ภูม 23/12 "วางได้ 5-6 กรง" ⇒ ตั้ง 6 (ใบที่ยังไม่มีของก็แค่ว่าง) */
+  count: 6,
+  /** ขนาดกรง (ซม.) — ภูม 13/11: *"กรงมันขนาดเท่า[ช่อง] มันไม่ได้กินทั้งล็อก"* */
+  w: 125, d: 120, h: 165,
+  /** ช่องไฟระหว่างกรง */
+  gap: 15,
+  /** ระยะจากปลายชั้นวางถึงหน้ากรง (ทางเดินท้ายโกดัง) */
+  wallGap: 60,
+  /** true = กรง 1 อยู่ฝั่ง X มาก แล้วไล่เข้าหาแถว A (ตรงกับที่ภูมชี้: กรง 5-6 อยู่แนว A) */
+  fromFarX: true,
+});
+
+/** รหัสกรงใบที่ n (1-based) เช่น 1 → "G1" */
+function cageCode(n) {
+  const i = Number(n);
+  if (!Number.isInteger(i) || i < 1 || i > CAGE_ZONE.count)
+    throw new Error("กรงมี " + CAGE_ZONE.count + " ใบ — ใบที่ " + n + " ไม่มีอยู่");
+  return "G" + i;
+}
+
+/** "G1" → 1 · ไม่ใช่รหัสกรง (หรือเกินจำนวน) = null — ไม่เดา ไม่โยน */
+function parseCage(code) {
+  const m = /^G(\d{1,2})$/.exec(String(code == null ? "" : code).trim().toUpperCase());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= CAGE_ZONE.count ? n : null;
+}
+
+/** รหัสนี้เป็นกรงไหม — ใช้ก่อนส่งเข้า parseLocation (คนละรูปกัน) */
+function isCageCode(code) { return parseCage(code) !== null; }
+
+/** รหัสกรงทั้งหมด เรียง G1 → G6 */
+function allCages() {
+  const out = [];
+  for (let i = 1; i <= CAGE_ZONE.count; i++) out.push(cageCode(i));
+  return out;
+}
+
+/** ชื่อไทยของกรง — ขึ้นบนป้าย/ป๊อปอัพ */
+function cageLabel(code) {
+  const n = parseCage(code);
+  return n ? "กรงเหล็กใบที่ " + n + " (กำแพงท้าย)" : String(code || "");
+}
+
+/** ความกว้างรวมของแถวกรง (ซม.) — กรงทุกใบ + ช่องไฟระหว่างใบ */
+function cageSpan() {
+  const c = CAGE_ZONE;
+  return c.count * c.w + (c.count - 1) * c.gap;
+}
+
+/**
+ * พิกัดกึ่งกลางของกรง + ขนาดกล่องที่จะวาด (ซม.) — ทรงเดียวกับ `slotBox`
+ *
+ * 🧭 Z = เลยปลายชั้นวางไป (กำแพงท้าย) · X = เรียงขวางโกดัง · Y = ตั้งพื้น
+ */
+function cageBox(code) {
+  const n = parseCage(code);
+  if (!n) throw new Error("รหัสกรง \"" + code + "\" ไม่ถูกต้อง");
+  const c = CAGE_ZONE;
+  const ext = layoutExtent();
+  /* เรียงชิดขอบด้านที่เลือก แล้วไล่ไปอีกฝั่ง */
+  const step = c.w + c.gap;
+  /* 🧭 ภูม 23/12 ชี้ของจริง: *"นับกรงจากซ้ายไปขวา กรงที่ 5-6 จะวางอยู่ที่ A1001"*
+     ⇒ แถวกรง **ชิดขอบฝั่งแถว A** แล้วไล่ออกไปอีกฝั่ง ⇒ ใบท้ายๆ ตรงแนวแถว A พอดี
+     (ที่ว่างที่เหลือไปอยู่ฝั่งตรงข้าม ซึ่งของจริงเป็นทางเดิน) */
+  const x = c.fromFarX
+    ? (c.count - n) * step + c.w / 2
+    : ext.x - c.w / 2 - (c.count - n) * step;
+  return {
+    x,
+    y: c.h / 2,                       // ตั้งพื้น (ไม่ได้อยู่บนคานเหมือนชั้นวาง)
+    z: fullZ() + c.wallGap + c.d / 2, // เลยปลายชั้นวาง = กำแพงท้าย
+    w: c.d, d: c.w, h: c.h,           // 🪤 สลับ w/d ให้ตรงแกน (เหมือน slotBox: w วิ่งตาม Z)
+  };
+}
+
 function allLocations() {
   const out = [];
   for (const r of ROWS)
@@ -551,7 +688,10 @@ module.exports = {
   WAREHOUSES, DEFAULT_WH, isWh, normWh, whName,
   CELL, STRUCT, LEVELS, ROWS, BAY_PITCH, LEVEL_PITCH, DOOR,
   baysOf, locationCode, parseLocation, slotCode, parseSlot, slotLabel,
+  parseAnySlot, anySlotLabel,
   rowOf, facesOf, faceOfBay, faceByKey, faceOriginX, faceZSpan,
   rowOriginX, bayZ0, rowZSpan, fullZ,
   slotBox, layoutExtent, buildLayout, allLocations, legacyGuess, convertOldCode,
+  /* 🧺 กรงเหล็กติดกำแพงท้าย (ภูม 2026-12-23) */
+  CAGE_ZONE, cageCode, parseCage, isCageCode, allCages, cageLabel, cageSpan, cageBox,
 };

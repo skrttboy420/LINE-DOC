@@ -288,6 +288,27 @@
   .clip svg{width:21px;height:21px}
   .clip:active{background:rgba(240,168,74,.18)}
   .clip.busy{opacity:.45;pointer-events:none}
+  /* 📷 ปุ่มสแกนบาร์โค้ด/QR — ภูม 2026-12-23 *"เผื่อเวลาอยู่ในโกดังอยากเช็คว่าของชิ้นนี้ถึงไหนแล้ว"* */
+  .scan{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(240,168,74,.22);
+    background:rgba(240,168,74,.06);color:#c99a5c;display:grid;place-items:center;cursor:pointer;padding:0}
+  .scan svg{width:21px;height:21px}
+  .scan:active{background:rgba(240,168,74,.18)}
+  .scan[hidden]{display:none}
+  /* หน้าต่างกล้อง — เต็มจอ ถือมือถือข้างเดียวก็สแกนได้ */
+  .scanWrap{position:fixed;inset:0;z-index:70;background:#000;display:none}
+  .scanWrap.on{display:block}
+  .scanWrap video{width:100%;height:100%;object-fit:cover}
+  .scanBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(78vw,320px);height:min(42vw,170px);border:2px solid rgba(240,168,74,.9);
+    border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.52)}
+  .scanBox:after{content:"";position:absolute;left:6px;right:6px;top:50%;height:2px;
+    background:linear-gradient(90deg,transparent,#f0a84a,transparent);animation:scanLine 1.6s ease-in-out infinite}
+  @keyframes scanLine{0%,100%{top:12%}50%{top:88%}}
+  .scanTip{position:absolute;left:0;right:0;bottom:92px;text-align:center;color:#f3dcc0;
+    font-size:14px;text-shadow:0 1px 6px #000;padding:0 20px}
+  .scanX{position:absolute;right:16px;top:16px;width:44px;height:44px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font-size:22px;
+    display:grid;place-items:center;cursor:pointer;padding:0;line-height:1}
   .mic{flex:0 0 auto;width:50px;height:50px;border-radius:50%;border:1px solid rgba(240,168,74,.3);
     background:radial-gradient(circle at 50% 35%,rgba(240,168,74,.3),rgba(240,168,74,.06));
     display:grid;place-items:center;cursor:pointer;position:relative;padding:0}
@@ -444,10 +465,27 @@
     <svg viewBox="0 0 24 24"><path d="M16.5 6.5v8.75a4.75 4.75 0 1 1-9.5 0V5.75a3.25 3.25 0 1 1 6.5 0v9a1.75 1.75 0 1 1-3.5 0V6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
   </button>
   <input type="file" id="pick" accept="image/*,audio/*,.pdf,.csv,.txt,.md,.xlsx,.docx" style="display:none">
+  <!-- 📷 ทางถอยของปุ่มสแกน: เครื่องที่อ่านบาร์โค้ดเองไม่ได้ ให้ถ่ายรูปแล้วให้ AI อ่านแทน -->
+  <input type="file" id="snapPick" accept="image/*" capture="environment" style="display:none">
+  <!-- 📷 สแกนบาร์โค้ด/QR บนกล่อง — ภูม 2026-12-23 (ซ่อนเองถ้าเครื่องอ่านบาร์โค้ดไม่ได้) -->
+  <button class="scan" id="scan" type="button" aria-label="สแกนบาร์โค้ด" title="สแกนบาร์โค้ด/QR บนกล่อง" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+      <path d="M7 8v8M10 8v8M13 8v8M17 8v8"/>
+    </svg>
+  </button>
   <input class="ask" id="ask" placeholder="พิมพ์ถาม หรือกดไมค์พูด…" autocomplete="off">
   <button class="mic" id="mic" type="button" aria-label="พูด">
     <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg>
   </button>
+</div>
+
+<!-- 📷 หน้าต่างสแกน — เปิดกล้องหลัง อ่านบาร์โค้ด/QR แล้วถามให้เลย -->
+<div class="scanWrap" id="scanWrap">
+  <video id="scanVid" playsinline muted></video>
+  <div class="scanBox"></div>
+  <div class="scanTip" id="scanTip">ส่องบาร์โค้ดบนกล่องให้อยู่ในกรอบ</div>
+  <button class="scanX" id="scanX" type="button" aria-label="ปิด">✕</button>
 </div>
 
 <div class="err" id="err"></div>
@@ -1855,6 +1893,118 @@ if (clipBtn && pick) {
     paintHold();
     ask.focus();               /* พร้อมพิมพ์ต่อทันที ไม่ต้องจิ้มช่องเอง */
   };
+}
+
+/* ── 📷 สแกนบาร์โค้ด / QR บนกล่อง ────────────────────────────────────
+   ภูม 2026-12-23: *"เผื่อเวลาอยู่ในโกดังอยากเช็คว่าของชิ้นนี้ถึงไหนแล้ว ก็สามารถกดปุ่ม
+   สแกนเพื่อเปิดหน้างานนั้นมาได้เลย … ถ้าภูมิสแกน X9005555-1/8 หรือไม่ว่าแทรคย่อยแทรคไหน
+   ก็อยากให้ AXIS บอกข้อมูลชิปเม้นนั้นให้ครบ กระชับ และมีประโยชน์"*
+
+   🔑 สแกนเสร็จ = ถามให้เลย ไม่ต้องพิมพ์ต่อ — ตัวหาแทรคของ AXIS เทียบด้วย "เลขฐาน"
+      อยู่แล้ว ⇒ ยิงกล่องไหนของชิปเม้นก็เห็นทั้งชิปเม้น + ลิงก์เปิดหน้างาน
+   🪤 เครื่องที่อ่านบาร์โค้ดเองไม่ได้ (iOS Safari ยังไม่มี BarcodeDetector) ⇒ ซ่อนปุ่มไปเลย
+      ดีกว่าโผล่แล้วกดไม่ติด · คนใช้ยังถ่ายรูปส่งทางปุ่มแนบไฟล์ได้เหมือนเดิม */
+var scanBtn = document.getElementById("scan");
+var scanWrap = document.getElementById("scanWrap");
+var scanVid = document.getElementById("scanVid");
+var scanTip = document.getElementById("scanTip");
+var scanXBtn = document.getElementById("scanX");
+var scanStream = null, scanTimer = null, scanDet = null, scanning = false;
+
+var SCAN_KINDS = ["code_128", "code_39", "ean_13", "ean_8", "itf", "qr_code", "codabar", "upc_a", "upc_e"];
+
+function scannerReady() {
+  return typeof window.BarcodeDetector === "function" &&
+         navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+}
+
+function closeScanner() {
+  scanning = false;
+  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+  if (scanVid) scanVid.srcObject = null;
+  if (scanWrap) scanWrap.classList.remove("on");
+}
+
+/** อ่านได้แล้ว — ปิดกล้องแล้วถามเลย (สั่นบอกให้รู้ว่าติด) */
+function scanHit(code) {
+  var t = String(code || "").trim();
+  if (!t) return;
+  closeScanner();
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+  send("เช็คแทรค " + t);
+}
+
+function openScanner() {
+  if (!scannerReady() || scanning) return;
+  scanning = true;
+  if (scanTip) scanTip.textContent = "ส่องบาร์โค้ดบนกล่องให้อยู่ในกรอบ";
+  scanWrap.classList.add("on");
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
+    audio: false,
+  }).then(function (st) {
+    if (!scanning) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+    scanStream = st;
+    scanVid.srcObject = st;
+    return scanVid.play();
+  }).then(function () {
+    if (!scanning) return;
+    try { scanDet = scanDet || new window.BarcodeDetector({ formats: SCAN_KINDS }); }
+    catch (e) { scanDet = new window.BarcodeDetector(); }
+    /* 🪤 อ่านทุก 250 ms — ถี่กว่านี้มือถือร้อนและไม่ได้เร็วขึ้นจริง */
+    scanTimer = setInterval(function () {
+      if (!scanning || !scanDet || !scanVid.videoWidth) return;
+      scanDet.detect(scanVid).then(function (list) {
+        if (!scanning || !list || !list.length) return;
+        var v = String(list[0].rawValue || "").trim();
+        /* ป้ายโลเคชั่น (A0501 · G1) ก็สแกนได้ แต่นั่นคือ "ช่องวาง" ไม่ใช่ของ
+           ⇒ ถามคนละแบบ จะได้ไม่ไปหาแทรคที่ชื่อ A0501 */
+        if (/^(?:[A-Za-z]\d{4}|[Gg]\d{1,2}|TEMP)$/.test(v)) {
+          closeScanner();
+          try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+          send("ช่อง " + v.toUpperCase() + " มีของอะไรบ้าง");
+          return;
+        }
+        if (v.length >= 4) scanHit(v);
+      }).catch(function () { /* เฟรมนี้อ่านไม่ออก = ข้าม */ });
+    }, 250);
+  }).catch(function (e) {
+    scanning = false;
+    scanWrap.classList.remove("on");
+    var msg = (e && e.name === "NotAllowedError")
+      ? "ยังไม่ได้อนุญาตให้ใช้กล้อง — เปิดสิทธิ์กล้องให้เว็บนี้ก่อนครับ"
+      : "เปิดกล้องไม่ได้ครับ ลองใหม่อีกที";
+    say(msg);
+  });
+}
+
+/* 📷 ทางถอย — เครื่องที่ไม่มีตัวอ่านบาร์โค้ด (iOS Safari · Chrome เก่า)
+   ⇒ **ปุ่มยังอยู่** แต่เปลี่ยนเป็นเปิดกล้องถ่ายรูปแล้วให้ AI อ่านเลขจากรูป
+      (ทางเดียวกับที่ภูมถ่ายรูปป้ายถามอยู่แล้ว) — ดีกว่าซ่อนปุ่มจนคนนึกว่าไม่มีฟีเจอร์ */
+var snapPick = document.getElementById("snapPick");
+function snapInstead() {
+  if (!snapPick) { say("เครื่องนี้สแกนบาร์โค้ดไม่ได้ครับ"); return; }
+  snapPick.click();
+}
+if (snapPick) {
+  snapPick.onchange = function () {
+    var f = snapPick.files && snapPick.files[0];
+    snapPick.value = "";
+    if (!f) return;
+    held = f;
+    paintHold();
+    /* ถ่ายแล้วถามให้เลย ไม่ต้องพิมพ์ต่อ — คำถามเดียวกับตอนสแกนได้ */
+    send("อ่านเลขแทรคในรูปนี้ แล้วเช็คให้หน่อยว่าของอยู่ไหนแล้ว");
+  };
+}
+
+if (scanBtn && scanWrap && scanVid) {
+  scanBtn.hidden = false;                       /* ปุ่มโผล่เสมอ · ทางถอยรออยู่แล้ว */
+  scanBtn.onclick = function () { scannerReady() ? openScanner() : snapInstead(); };
+  scanXBtn.onclick = closeScanner;
+  /* ออกจากหน้า/สลับแอป = ปิดกล้อง ไม่ให้ค้างกินแบต */
+  document.addEventListener("visibilitychange", function () { if (document.hidden) closeScanner(); });
 }
 
 /* ── 🎙 กดไมค์ค้าง = อัดยาว ───────────────────────────────────────── */

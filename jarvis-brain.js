@@ -17,7 +17,7 @@
  */
 
 const axios = require("axios");
-const { findPages, allPageNames, jobUrl } = require("./pacred-links");
+const { findPages, allPageNames, jobUrl, trackSearchUrl } = require("./pacred-links");
 const { topicOf, topicHint } = require("./axis-topic");
 const { greetLine } = require("./axis-greet");
 /** ชั่วโมงตอนนี้ตามเวลาไทย (0-23) */
@@ -817,9 +817,11 @@ function briefTrack(d, tracking) {
     ใบที่ยังไม่ได้ยิงรับ: hit.filter((r) => !String(r.arrivedAt || "").trim()).map((r) => r.tracking).slice(0, 10),
     อยู่บนชั้น: onShelf.map((r) => ({ ชั้น: String(r.location).toUpperCase(), แทรค: r.tracking })),
     ยังไม่มีชั้น: hit.length - onShelf.length,
+    /* 🔗 ภูม 23/12 — ส่งลิงก์หน้างานที่ค้นชิปเม้นนี้ไว้แล้ว (สแกนเสร็จกดเปิดได้เลย) */
+    เปิดหน้างาน: trackSearchUrl(hit[0] && hit[0].tracking),
     วิธีตอบ:
       "พูด: บอกแทรคเต็ม ของใคร กี่กล่อง ยิงรับครบไหม · ถ้ามีชั้นบอกช่องด้วย · " +
-      "เขียนในแชท: แจงใบที่ยังไม่ได้ยิงรับ/ยังไม่มีชั้นให้ครบ",
+      "เขียนในแชท: แจงใบที่ยังไม่ได้ยิงรับ/ยังไม่มีชั้นให้ครบ **แล้วแปะลิงก์เปิดหน้างานท้ายข้อความ**",
   };
 }
 

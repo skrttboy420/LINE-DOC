@@ -81,6 +81,24 @@ function jobUrl(fid) {
   return Number.isFinite(n) && n > 0 ? pacredUrl("/admin/forwarders/" + n) : null;
 }
 
+/**
+ * 🔎 ลิงก์หน้ารายการนำเข้าที่ **ค้นแทรคนี้ไว้ให้แล้ว** (ภูม 2026-12-23)
+ *
+ * ภูม: *"ส่งลิงค์ของหน้างานนั้นมาให้ได้เลย อาจจะเป็นลิงค์หน้า /admin/forwarders นี้
+ *        หน้ารายการนำเข้า ที่ค้นหาแทรคชิบเม้นนั้นมาให้แล้ว"*
+ *
+ * 🔑 `all=1` = หนีกรอบ "30 วันล่าสุด" ของหน้านั้น — ไม่ใส่แล้วของเก่าจะหาไม่เจอ
+ *    (กดลิงก์ไปแล้วหน้าว่าง ทั้งที่ของมีอยู่ = เสียเวลากว่าไม่ส่งลิงก์)
+ * 🔒 ค้นด้วย **เลขฐานของชิปเม้น** (ตัดหาง -1/8 ทิ้ง) ⇒ เห็นทั้งชิปเม้น ไม่ใช่กล่องเดียว
+ */
+function trackSearchUrl(tracking) {
+  const t = String(tracking == null ? "" : tracking).trim();
+  if (!t) return null;
+  const base = t.replace(/-\d+\/\d+$/, "").trim();
+  if (!base) return null;
+  return pacredUrl("/admin/forwarders") + "?q=" + encodeURIComponent(base) + "&all=1";
+}
+
 const norm = (s) => String(s || "").toLowerCase().replace(/[\s\-_.]/g, "");
 
 /**
@@ -119,4 +137,4 @@ function allPageNames() {
   return PAGES.map((p) => p.name);
 }
 
-module.exports = { PAGES, pacredUrl, jobUrl, findPages, allPageNames };
+module.exports = { PAGES, pacredUrl, jobUrl, trackSearchUrl, findPages, allPageNames };

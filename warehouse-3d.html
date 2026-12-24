@@ -1541,7 +1541,31 @@ function renderMap() {
       (row.faces.length > 1 ? "fstack" : "bays") + '">' +
       cells.join("") + "</div></div>";
   }).join("");
-  for (const b of $("mapRows").querySelectorAll(".bay"))
+  /* 🧺 แถวกรงติดกำแพงท้าย — ต่อท้ายแถวชั้นวาง (ภูม 24/12 ถามว่าทำไมไม่เห็นกรงในผัง)
+     ไม่มีปุ่มล็อกแถว เพราะกรงไม่ได้เป็นชั้นที่กล้องจะไปยืนตั้งฉากได้เหมือนแถว A–E */
+  const cages = (DATA.layout.cages || []).filter((c) => c.cage);
+  if (cages.length) {
+    const open = openCode && String(openCode).toUpperCase();
+    $("mapRows").insertAdjacentHTML("beforeend",
+      '<div class="mrow' + (lockedRow ? " dim" : "") + '">' +
+      '<button class="lk" disabled title="กรงเหล็กติดกำแพงท้ายโกดัง (ไม่ใช่ชั้นวาง)" ' +
+        'style="opacity:.45;cursor:default">🧺</button>' +
+      '<div class="rk">G</div><div class="bays">' +
+      cages.map((c) => {
+        const boxes = c.boxes || 0;
+        const col = (DATA.pickColor && DATA.pickColor[c.status]) || "#1e293b";
+        const n = String(c.slot).replace(/^G/i, "");
+        return '<button class="bay' + (boxes ? " has" : "") +
+          (open === String(c.slot).toUpperCase() ? " on" : "") + '" data-cage="' + esc(c.slot) + '"' +
+          ' title="' + esc((c.cage.name || c.slot) + (boxes ? " · " + boxes + " กล่อง" : " · ว่าง")) + '"' +
+          (boxes ? ' style="background:' + col + '22;border-color:' + col + '"' : "") + ">" + n +
+          (boxes ? '<span class="pin" style="background:' + col + '">' + boxes + "</span>" : "") + "</button>";
+      }).join("") + "</div></div>");
+    for (const b of $("mapRows").querySelectorAll(".bay[data-cage]"))
+      b.addEventListener("click", () => { pushHistory(); openSlot(b.dataset.cage); });
+  }
+
+  for (const b of $("mapRows").querySelectorAll(".bay:not([data-cage])"))
     b.addEventListener("click", () => openBayDetail(b.dataset.r, Number(b.dataset.b)));
   for (const b of $("mapRows").querySelectorAll(".lk"))
     b.addEventListener("click", (e) => { e.stopPropagation(); toggleLockRow(b.dataset.lock); });
@@ -1816,9 +1840,14 @@ function applyData(v) {
   tickClock();
 
   const t = v.layout.totals;
+  /* 🧺 กรงท้ายโกดัง = ที่เก็บของอีกชนิด ไม่ใช่ช่องชั้นวาง ⇒ เขียนเป็น "ช่อง + กรง"
+     ให้ตัวเลข "ว่าง" บวกกลับได้ (116 + 6 = 122) — ไม่งั้นอ่านแล้วงงว่าทำไมว่างเกินช่อง
+     เพราะตัวนับเดินกองเดียวกัน (กรงว่างก็นับว่าง เหมือนช่องชั้นวาง) */
+  const wc = v.counts.wallCages || 0;
   $("meta").textContent = (v.whName || whNameOf(WH)) + " · " + t.bays + " ล็อก · " +
-    t.slots + " ช่องวาง · ว่าง " + (v.counts.empty || 0) +
-    (v.counts.cages ? " · กรงเหล็ก " + v.counts.cages : "");
+    t.slots + " ช่องวาง" + (wc ? " + กรงท้ายโกดัง " + wc : "") +
+    " · ว่าง " + (v.counts.empty || 0) +
+    (v.counts.cages ? " · กรงบนชั้น " + v.counts.cages : "");
 
   /** แปลเหตุที่ต่อเว็บไม่ติด เป็น "ต้องไปทำอะไร" — ไม่งั้นอ่านแล้วก็ยังไม่รู้จะทำยังไงต่อ */
   function fixHint(err) {

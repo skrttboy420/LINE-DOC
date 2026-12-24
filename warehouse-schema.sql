@@ -124,7 +124,7 @@ create table if not exists public.wh_cage (
   -- 🧺 ภูม 2026-12-23: กรงไม่ได้อยู่บนชั้นวาง — ตั้งพื้นติดกำแพงท้ายโกดัง
   --    ⇒ รับรหัสกรงของตัวเอง (G1…G6) เพิ่มจากรหัสช่องชั้นวางเดิม
   --    (ของเก่าที่เคยผูกกับช่องชั้นวางยังอยู่ได้ ไม่ต้องรีบย้าย)
-  constraint wh_cage_slot_fmt check (slot ~ '^([A-Z][0-9]{4}|G[0-9]{1,2})
+  constraint wh_cage_slot_fmt check (slot ~ '^([A-Z][0-9]{4}|G[0-9]{1,2})$'),
   constraint wh_cage_one_per_slot unique (wh, slot)
 );
 
@@ -436,6 +436,24 @@ begin
   end if;
 end $$;
 
+-- ── ⑨ กรงติดกำแพงท้ายใช้รหัสของตัวเอง G1…G6 (ภูม 2026-12-23) ────────
+--
+-- ภูม: *"กรงมันอยู่ติดหลังกำแพง โกดัง 1 เลย มันควรแยกโลเคชั่นเป็นของมันเองเลยสิ"*
+--
+-- 🪤 **ต้องอยู่ท้ายสุดของไฟล์** — บล็อก ⑥/⑦ ข้างบนใส่กฎเดิม '^[A-Z][0-9]{4}$' กลับทุกครั้ง
+--    ที่รัน (ไฟล์นี้มีบล็อกนั้น 2 ชุด) ⇒ ถ้าวางบล็อกนี้ไว้ก่อน กฎเดิมจะทับ แล้ว G1 ใส่ไม่ได้
+--    แบบเงียบๆ จนกว่าจะลอง insert จริง
+-- 🔒 ของเก่าที่ผูกช่องชั้นวางอยู่ยังอยู่ได้ — กฎใหม่รับทั้ง 2 แบบ
+-- 📌 ไม่ต้อง insert กรง 6 ใบ: จอ 3D วาดจากผัง (warehouse-layout.js) อยู่แล้ว
+--    ลงทะเบียนเมื่ออยากตั้งชื่อเอง หรือบอกว่าเป็นกรงของไม่มีรหัส (kind 'nocode')
+do $$
+begin
+  alter table public.wh_cage drop constraint if exists wh_cage_slot_fmt;
+  alter table public.wh_cage
+    add constraint wh_cage_slot_fmt check (slot ~ '^([A-Z][0-9]{4}|G[0-9]{1,2})$');
+  raise notice '🧺 กรงเหล็ก: ฐานรับรหัส G1…G6 แล้ว';
+end $$;
+
 -- ── ⑧ เช็คว่าลงครบ ─────────────────────────────────────────────────
 select
   (select count(*) from information_schema.tables
@@ -453,4 +471,8 @@ select
     where slot is distinct from zone || lpad(bay::text,2,'0') || lpad(lvl::text,2,'0'))
                                                                     as "รหัสไม่ตรงล็อก/ชั้นจริง (ต้องได้ 0)",
   (select count(*) from public.wh_migration where key = 'bay-before-level-2026-11-14')
-                                                                    as "สลับรหัสเป็น ล็อก+ชั้น แล้ว (ต้องได้ 1)";
+                                                                    as "สลับรหัสเป็น ล็อก+ชั้น แล้ว (ต้องได้ 1)",
+  (select count(*) from pg_constraint
+    where conname = 'wh_cage_slot_fmt' and pg_get_constraintdef(oid) like '%G[0-9]%')
+                                                                    as "ฐานรับรหัสกรง G1…G6 (ต้องได้ 1)",
+  (select count(*) from public.wh_cage where slot ~ '^G[0-9]{1,2}$') as "กรงท้ายโกดังที่ตั้งชื่อเอง";

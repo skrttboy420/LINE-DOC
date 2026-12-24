@@ -1158,6 +1158,34 @@ ok("กรงชนิดมั่ว = ตกเป็นกรงชิ้น�
   assert.equal(s.cage.name, "กรงเหล็ก", "ไม่มีชื่อ = ชื่อสำรอง ไม่ใช่ช่องว่าง");
 });
 
+ok("🔴 กรงติดกำแพงท้าย G1…G6 ต้องมีข้อมูลเสมอ แม้ไม่มีใครลงทะเบียน", () => {
+  /* 🪤 ของเดิมวาดเฉพาะกรงที่มีแถวในฐาน ⇒ กรง 6 ใบหายทั้งแถวจากจอ 3D
+     (ภูม 24/12: *"ทำไมโกดัง3D ยังไม่เห็นมีกรงท้ายโกดังเลย"*)
+     กรงพวกนี้เป็นโครงสร้างถาวรของโกดัง — ต้องเห็นเหมือนชั้นวางที่ว่างก็ยังเห็นโครง */
+  const v = W.mergeView([], []);              // ไม่ส่งตารางกรงมาเลย
+  const cages = v.layout.cages || [];
+  assert.equal(cages.length, 6, "ผังต้องมีกรง 6 ใบ");
+  for (const c of cages) {
+    assert.ok(c.cage, c.slot + " ต้องมีข้อมูลกรงติดมาด้วย (ไม่งั้นจอ 3D ข้าม)");
+    assert.equal(c.cage.wall, true, "ต้องบอกว่าเป็นกรงติดกำแพง");
+    assert.equal(c.cage.registered, false, "ยังไม่มีใครลงทะเบียน");
+    assert.equal(c.cage.items, 0);
+  }
+  assert.equal(v.counts.wallCages, 6, "นับกรงติดกำแพงแยกจากกรงที่ลงทะเบียน");
+  assert.equal(v.counts.cages, 0, "ไม่มีกรงที่ลงทะเบียน ⇒ ตัวนับเดิมต้องยังเป็น 0");
+  assert.equal(cages[0].cage.name, "กรง 1", "ชื่อตั้งต้นอ่านรู้เรื่องบนป้าย 3D");
+});
+
+ok("🧺 ลงทะเบียนกรงติดกำแพงได้ — ชื่อในฐานชนะชื่อตั้งต้น", () => {
+  const v = W.mergeView([], [], [{ slot: "G2", kind: "nocode", name: "กรงของไม่มีรหัส" }]);
+  const g2 = (v.layout.cages || []).find((c) => c.slot === "G2");
+  assert.equal(g2.cage.name, "กรงของไม่มีรหัส");
+  assert.equal(g2.cage.kind, "nocode");
+  assert.equal(g2.cage.registered, true);
+  assert.equal(g2.cage.wall, true, "ลงทะเบียนแล้วก็ยังเป็นกรงติดกำแพง");
+  assert.equal(v.counts.cages, 0, "กรงติดกำแพงไม่ไปปนตัวนับกรงบนชั้นวาง");
+});
+
 ok("กรงที่ชี้ช่องที่ไม่มีในผัง = ข้ามไป (ไม่ทำให้จอล้ม)", () => {
   const v = W.mergeView([], [], [{ slot: "Z9999-L", kind: "small", name: "กรงผี" }]);
   assert.equal(v.counts.cages, 0);

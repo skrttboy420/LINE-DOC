@@ -149,7 +149,10 @@ function mergeView(placements, jobs, cages) {
     bySlot.get(parsed.slot).push(p);
   }
 
-  const counts = { ready: 0, wait: 0, problem: 0, unknown: 0, empty: 0, cages: 0 };
+  /* 🧺 นับกรงแยก 2 กอง — คนละความหมาย ห้ามรวม
+       cages     = กรงที่คนลงทะเบียนไว้ (วางบนชั้นวาง · ย้ายได้ · มีแถวในฐาน)
+       wallCages = กรงติดกำแพงท้ายที่ผังกำหนด (G1…G6 · อยู่ตรงนั้นเสมอ ไม่ต้องลงทะเบียน) */
+  const counts = { ready: 0, wait: 0, problem: 0, unknown: 0, empty: 0, cages: 0, wallCages: 0, wallCagesEmpty: 0 };
   const alerts = [];
 
   /* 🧺 กรงติดกำแพงท้ายเป็น "ที่วางของ" อีกชนิด — เดินรวมกับช่องชั้นวางชุดเดียวกัน
@@ -190,18 +193,37 @@ function mergeView(placements, jobs, cages) {
     s.boxes = s.items.reduce((n, i) => n + i.boxes, 0);
     counts[info.pick] = (counts[info.pick] || 0) + 1;
 
-    /* 🧺 ช่องนี้มีกรงไหม — จำนวนในกรงนับจากของที่วางในช่องนี้ตรงๆ */
+    /* 🧺 ช่องนี้มีกรงไหม — จำนวนในกรงนับจากของที่วางในช่องนี้ตรงๆ
+
+       🧱 กรงติดกำแพงท้าย (kind "cage") = **โครงสร้างถาวรของโกดัง** อยู่ในผังมาแล้ว
+          ⇒ ต้องเห็นบนจอเสมอ เหมือนชั้นวางที่ว่างก็ยังเห็นโครง — ไม่ต้องรอใครลงทะเบียน
+       🪤 ของเดิมวาดเฉพาะกรงที่มีแถวใน wh_cage (กติกาของกรงรุ่นเก่าที่ "วางบนชั้นวาง"
+          ได้หลายที่ ⇒ ต้องมีคนบอกว่าวางตรงไหน) ⇒ กรง G1…G6 หายทั้งแถวจากจอ 3D
+          ทั้งที่ผังมีแล้ว (ภูม 24/12: *"ทำไมยังไม่เห็นมีกรงท้ายโกดังเลย"*)
+       📌 ลงทะเบียนในฐานยังทำได้ — ไว้ตั้งชื่อเอง/บอกชนิด (ชื่อในฐานชนะชื่อตั้งต้น) */
     const cage = cageBy.get(s.slot);
-    s.cage = cage
+    const wallCage = s.kind === "cage";
+    s.cage = (cage || wallCage)
       ? {
-          kind: cage.kind === "nocode" ? "nocode" : "small",
-          name: String(cage.name || "").trim() || "กรงเหล็ก",
-          note: cage.note || null,
+          kind: (cage && cage.kind === "nocode") ? "nocode" : "small",
+          name: String((cage && cage.name) || "").trim() ||
+                (wallCage ? "กรง " + String(s.slot).replace(/^G/i, "") : "กรงเหล็ก"),
+          note: (cage && cage.note) || null,
+          /** true = กรงติดกำแพงที่ผังกำหนด (ไม่ใช่กรงที่คนวางบนชั้นวาง) */
+          wall: wallCage,
+          /** true = มีแถวในฐาน (คนตั้งชื่อ/บอกชนิดไว้เอง) */
+          registered: !!cage,
           items: s.items.length,
           boxes: s.boxes,
         }
       : null;
-    if (s.cage) counts.cages = (counts.cages || 0) + 1;
+    if (s.cage) {
+      if (wallCage) {
+        counts.wallCages = (counts.wallCages || 0) + 1;
+        if (!s.items.length) counts.wallCagesEmpty = (counts.wallCagesEmpty || 0) + 1;
+      }
+      else counts.cages = (counts.cages || 0) + 1;
+    }
 
     for (const it of s.items)
       if (it.pick === PICK.PROBLEM || it.pick === PICK.UNKNOWN)

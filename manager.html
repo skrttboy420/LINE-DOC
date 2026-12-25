@@ -220,6 +220,26 @@
       <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div><div class="n" id="h-truck">—</div><div class="l">รถที่ลงทะเบียน</div></div>
       <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/></svg></div><div class="n" id="h-team">—</div><div class="l">ทีมที่ประเมิน</div></div>
     </div>
+    <div class="sec"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg> เป้าหมายโกดัง (กำลังที่รับไหว)</div>
+    <div class="grid">
+      <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 5.3a3 3 0 0 1 0 5.4M18 14.3c2 .6 3.5 2.3 3.5 4.7"/></svg></div><div class="n">5</div><div class="l">คนในโกดัง<br><span class="hint">ต้า · เวทู · โจ · นาย · ยี่ห้า</span></div></div>
+      <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 20h16"/></svg></div><div class="n" style="color:var(--green);font-size:22px">70–80</div><div class="l">รับเข้าไหว คิว/วัน<br><span class="hint">= รถเทรลเลอร์ 1 คัน</span></div></div>
+      <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 7h11v9h-11zM13.5 10.5H18l3.5 3v2.5h-8z"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></div><div class="n">5</div><div class="l">รถส่งของ<br><span class="hint">กระบะ 4 · หกล้อ 1</span></div></div>
+      <div class="stat"><div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M12 21V9M7.5 13.5 12 9l4.5 4.5"/><path d="M4 4h16"/></svg></div><div class="n" style="color:var(--green);font-size:22px">70–80</div><div class="l">ส่งออกไหว คิว/วัน<br><span class="hint">ต้องเท่ากับที่รับเข้า</span></div></div>
+    </div>
+    <div class="card flat" style="padding:12px;margin-top:10px">
+      <div style="font-size:12.5px;font-weight:800;color:var(--green);margin-bottom:5px">ทำไมเป้ารับกับเป้าส่งต้องเท่ากัน</div>
+      <div style="font-size:13px;line-height:1.55;color:var(--ink)">รับเข้ามากกว่าส่งออกทุกวัน = ของค้างสะสมขึ้นเรื่อยๆ ไม่กี่วันก็เต็มคลัง แล้วต้องไปวางนอกคลัง ซึ่งเป็นสิ่งที่เราห้าม<br>
+      วันไหนรับเข้าเกินเป้า ต้องรู้ตัววันนั้นเลยว่าพรุ่งนี้ต้องเร่งส่งออกมากกว่าปกติ</div>
+    </div>
+    <div class="card flat" style="padding:12px;margin-top:8px">
+      <div style="font-size:12.5px;font-weight:800;color:var(--amber);margin-bottom:5px">2 ตัวเลขที่ต้องจดทุกวันตอนปิดงาน</div>
+      <div style="font-size:13px;line-height:1.55;color:var(--ink)">
+        <b>① ของเข้าโกดังวันนี้ (คิว)</b> — เกิน 80 = เกินกำลังคน ต้องขอคนเพิ่ม หรือกันไว้ทำพรุ่งนี้<br>
+        <b>② ของค้างคลังตอนนี้ (คิว)</b> — โตขึ้นติดกัน 3 วัน = ส่งออกช้ากว่ารับเข้า ต้องเพิ่มรอบรถ
+      </div>
+      <div class="hint" style="margin-top:6px">ระบบยังไม่สรุป 2 ตัวเลขนี้ให้ — จดไว้ก่อน พอมีย้อนหลังสัก 2 สัปดาห์ จะเห็นเลยว่าวันไหนผิดปกติ</div>
+    </div>
     <div class="sec"><svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg> ที่ต้องตามต่อ</div>
     <div class="card" id="home-todo"><div class="empty">กำลังโหลด…</div></div>
     <div class="hint" style="margin:2px">ข้อมูลทั้งหมดในแอปนี้ภูมกรอกเอง เก็บในที่เก็บของบอท — ไม่เกี่ยวกับระบบ pacred</div>
@@ -280,6 +300,29 @@
   <!-- อบรม -->
   <div class="page" id="p-train">
     <div class="sec"><svg class="i" viewBox="0 0 24 24"><path d="M12 5 2.5 9 12 13l9.5-4L12 5Z"/><path d="M6 11v4.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V11M21.5 9v5"/></svg> คู่มือสอน (ใช้พูดตอนอบรมพนักงาน)</div>
+    <div class="tr"><div class="h"><div class="tic" style="background:var(--danger-soft)">🛑</div><div class="nm">กฎเหล็ก — ผิดข้อไหนบอกทันที</div><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="b"><div class="lead">3 ข้อนี้ไม่มีข้อยกเว้น</div><ul>
+        <li><b>ของไม่เกิน 2 ตัน — ห้ามเอาเด็กติดรถไปด้วยเด็ดขาด</b> คนขับไปคนเดียว ของน้ำหนักเท่านี้คนขับยกเองไหว ค่าแรงเด็กที่จ่ายไปคือต้นทุนที่ไม่ได้อะไรกลับมา</li>
+        <li><b>ของเกิน 2 ตัน — เบนต้องแจ้งภูมิทันที</b> ไม่ใช่ให้คนขับไปลุ้นเอาหน้างาน เพราะต้องจ้างเด็กติดรถข้างนอก ซึ่งต้องหาล่วงหน้า แจ้งสายไป = รถออกช้า หรือคนขับยกเองจนเจ็บ</li>
+        <li><b>ห้ามวางของนอกคลัง</b> ของนอกคลังเปียกฝน หาย ไม่มีโลเคชั่น ยิงไม่ได้ ⇒ ของจะหายจากระบบทันที วางนอกคลังเมื่อไหร่แปลว่าของค้างเกินกำลังแล้ว ต้องแจ้งไม่ใช่หาที่วางเพิ่ม</li>
+      </ul>
+      <div class="hint" style="margin-top:8px">เจอใครทำผิด 3 ข้อนี้ บอกตรงนั้นเลย ไม่ต้องรอประชุม</div></div></div>
+    <div class="tr"><div class="h"><div class="tic" style="background:var(--blue-soft)">👥</div><div class="nm">ใครทำอะไร (ไม่ใช่ใครว่างคนนั้นทำ)</div><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="b"><div class="lead">แบ่งตามความรับผิดชอบ</div><ul>
+        <li><b>ภูมิ</b> — ตัดสินใจเรื่องคน เงิน และของที่เกินกำลัง</li>
+        <li><b>ต้า</b> — ตรวจของจริง: นับ เช็คสภาพ ยืนยันว่าของอยู่ตรงช่องที่ระบบบอก · <span style="color:var(--muted)">ไม่ใช่งาน: วางแผนรถ · งานระบบ/เอกสาร</span></li>
+        <li><b>นิน</b> — ระบบและประสานงาน: คีย์ข้อมูล เอกสาร จัดรถรับของต้นทาง · <span style="color:var(--muted)">ไม่ใช่งาน: ตรวจของจริงแทนต้า · วางแผนรถส่งลูกค้าแทนเบน</span></li>
+        <li><b>เบน</b> — วางแผนรถส่งลูกค้า: จัดรอบ จัดคนขับ แจ้งภูมิเมื่อของเกิน 2 ตัน · <span style="color:var(--muted)">ไม่ใช่งาน: ตรวจของจริง</span></li>
+        <li><b>เวทู · โจ · นาย · ยี่ห้า</b> — ลงของ ขึ้นของ เก็บเข้าชั้น ยิงบาร์โค้ด · <span style="color:var(--muted)">ไม่ใช่งาน: ตัดสินใจเรื่องโลเคชั่นเอง</span></li>
+      </ul>
+      <div class="hint" style="margin-top:8px">ช่วยกันได้ แต่คนรับผิดชอบยังเป็นคนเดิม — เวลาของหาย เราต้องรู้ว่าถามใคร</div></div></div>
+    <div class="tr"><div class="h"><div class="tic" style="background:var(--amber-soft)">🔧</div><div class="nm">ปัญหาที่เจอบ่อย — แก้ยังไง กันยังไง</div><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="b"><div class="lead">3 เรื่องที่เสียเวลาและเสียเงินที่สุด</div><ul>
+        <li><b>ของแน่นคลัง</b><br>แก้: เร่งส่งของที่ค้างนานที่สุดออกก่อน ขอรถเสริมถ้าจำเป็น<br>กัน: ดูของค้างคลังทุกวัน โตติดกัน 3 วันเมื่อไหร่ เพิ่มรอบรถทันที อย่ารอจนเต็ม</li>
+        <li><b>หาของไม่เจอ / ของหาย</b><br>แก้: ยิงหาในระบบก่อนเดินหา ถ้าระบบบอกช่องแล้วไม่เจอ = มีคนย้ายโดยไม่ยิง<br>กัน: ย้ายของทุกครั้งต้องยิง ไม่มีข้อยกเว้น · ของเข้าใหม่เก็บเข้าชั้นภายในวันเดียวกัน ไม่กองที่พักของข้ามวัน</li>
+        <li><b>ของออกช้า ลูกค้าโทรตาม</b><br>แก้: เช็คว่าของอยู่ในคลังจริงไหม แล้วจัดใส่รอบรถถัดไปทันที<br>กัน: จัดรอบรถตั้งแต่เย็นวันก่อน ไม่ใช่มาจัดตอนเช้า · ของที่ลูกค้าเร่งแยกกองไว้ใกล้ประตู</li>
+      </ul>
+      <div class="hint" style="margin-top:8px">ทั้ง 3 เรื่องมีต้นเหตุเดียวกันคือ "รู้ช้า" — รู้ตอนของเต็มแล้ว รู้ตอนลูกค้าโทรมาแล้ว</div></div></div>
     <div class="tr"><div class="h"><div class="tic" style="background:var(--amber-soft)">🚜</div><div class="nm">ขับรถโฟล์คลิฟท์ ปลอดภัย</div><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="b"><div class="lead">พูดสั้นๆ เน้นจำง่าย</div><ul><li>คาดเข็มขัดทุกครั้งก่อนสตาร์ท</li><li>ก่อนขับเช็ครอบรถ: เบรก · แตร · ไฟ · น้ำมัน/แบต</li><li>ยกของ "ไม่เกินพิกัด" · วิ่งงาส้อมต่ำติดพื้น</li><li>ในโกดังวิ่งช้าๆ เท่าคนเดิน · มุมอับ/ทางแยกบีบแตร</li><li>ห้ามคนยืนใต้ของที่ยก · ห้ามคนขึ้นบนงา</li><li>จอดแล้วดับเครื่อง ลดงาลงพื้น ดึงเบรกมือ</li></ul></div></div>
     <div class="tr"><div class="h"><div class="tic" style="background:var(--green-soft)">📥</div><div class="nm">คลังรับ (ยิงรับ + เก็บเข้าชั้น)</div><svg class="i cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>

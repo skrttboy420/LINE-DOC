@@ -3,6 +3,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060504">
 <title>A.X.I.S. · Pacred</title>
+<script>
+/* 🚪 เปิดจากไอคอนแอป = แวะหน้าเลือกระบบก่อน (ภูม 2026-12-26)
+   🪤 ตั้ง start_url ใน manifest อย่างเดียวไม่พอ — แอปที่ติดตั้งไปแล้วจำหน้าแรกเดิมไว้
+      ตั้งแต่วันติดตั้ง มือถือจะมาอ่าน manifest ใหม่เองก็จริง แต่กินเวลาเป็นวัน
+      (บางเครื่องต้องถอนแล้วลงใหม่) ⇒ เด้งเองจากหน้านี้เลย ได้ผลทันทีทุกเครื่อง
+   🔑 ไม่เด้งเมื่อ: เปิดในเบราว์เซอร์ปกติ (พิมพ์ /jarvis ตรงๆ ยังเข้าได้เหมือนเดิม)
+      · มี go=1 (มาจากปุ่มบนหน้าเลือกระบบ — ไม่งั้นวนกลับไปกลับมา)
+      · เคยเข้าในรอบนี้แล้ว (กดถอยกลับมาไม่ต้องเจอหน้าเลือกอีก) */
+(function () {
+  try {
+    var app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!app) return;
+    if (/[?&]go=1/.test(location.search)) { sessionStorage.setItem("axis.enter", "1"); return; }
+    if (sessionStorage.getItem("axis.enter") === "1") return;
+    location.replace("/jarvis/start");
+  } catch (e) {}
+})();
+</script>
 <style>
   :root{
     --gold:#f0a84a; --gold-hi:#ffd79a; --gold-dim:#8a5a1e;

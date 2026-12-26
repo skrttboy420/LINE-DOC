@@ -14,6 +14,7 @@ const path = require("node:path");
 const express = require("express");
 const axios = require("axios");
 const { mountPwa, injectPwa } = require("./pwa");
+const { mountAxisStart } = require("./axis-start");
 const { inAppBrowser, welcomePage } = require("./app-session");
 const { appById } = require("./app-access");
 /* 🧭 แถบเมนูซ้ายของกลาง — ภูม 2026-12-15: *"เพิ่มเมนู javis มาใน sidebar …
@@ -139,13 +140,18 @@ function tooFast(who) {
  */
 function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks, cabChecks) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
+  mountAxisStart(app, { base: "/jarvis" });
+
   mountPwa(app, {
     base: "/jarvis",
     name: "A.X.I.S. · Pacred",
     short: "AXIS",
     themeColor: "#060504",
     bgColor: "#060504",
-    startUrl: "/jarvis",
+    /* 🚪 เปิดแอปมาเจอหน้าเลือกระบบก่อน — ภูม 2026-12-26 *"ทำหน้า login ด้วยได้ไหม
+       … ปุ่ม กดเข้าสู่ระบบ Axis กับ อีกปุ่ม เป็นกดเข้าไปหน้า /admin/me/hr"*
+       พิมพ์ /jarvis ตรงๆ ยังเข้า AXIS ได้เหมือนเดิมทุกประการ */
+    startUrl: "/jarvis/start",
   });
 
   /* ── หน้าเว็บ ── */

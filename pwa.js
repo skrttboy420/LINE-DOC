@@ -163,18 +163,25 @@ function mountPwa(app, opt) {
   const o = opt || {};
   const base = String(o.base || "").replace(/\/+$/, "");
   if (!base) throw new Error("mountPwa: ต้องบอก base เช่น /delivery");
+  /* 🔑 หน้าแรกต้องอยู่ใต้ `scope` ของแอป ไม่งั้นกดไอคอนแล้วเด้งออกไปเบราว์เซอร์ปกติ */
+  const startUrl = String(o.startUrl || base).replace(/\/+$/, "") || base;
+  if (startUrl !== base && !startUrl.startsWith(base + "/")) {
+    throw new Error("mountPwa: startUrl ต้องอยู่ใต้ " + base + " (ได้ " + startUrl + ")");
+  }
 
   app.get(base + "/app.webmanifest", (req, res) => {
     res.type("application/manifest+json").send(JSON.stringify({
       name: o.name || "Pacred",
       short_name: o.short || o.name || "Pacred",
       description: o.desc || "",
-      start_url: base,
+      /* 🪤 เดิมเขียน `start_url: base` ตายตัว — ค่า startUrl ที่คนเรียกส่งมาถูกทิ้งเงียบๆ
+         (AXIS ส่ง startUrl · themeColor · bgColor มาตั้งแต่แรกแต่ไม่เคยมีผล) */
+      start_url: startUrl,
       scope: base + "/",
       display: "standalone",          /* เต็มจอ ไม่มีแถบที่อยู่เว็บ */
       orientation: "portrait-primary",
-      background_color: "#ffffff",
-      theme_color: BRAND,
+      background_color: o.bgColor || "#ffffff",
+      theme_color: o.themeColor || BRAND,
       lang: "th",
       icons: [
         { src: base + "/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

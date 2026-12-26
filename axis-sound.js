@@ -24,9 +24,11 @@
 
 const fs = require("fs");
 const path = require("path");
+const { clientSource: bootSource } = require("./axis-boot");
 
 const SOUND_DIR = "app-sounds";
-let tapCache = null;
+const ALLOW = ["tap", "boot"];   /* tap = จิ้มเมนู · boot = ตอนเข้าระบบ */
+const cache = {};
 
 /** ตัวจัดการเสียงฝั่งหน้าเว็บ — เสิร์ฟเป็น `<base>/snd.js` */
 function clientSource(base) {
@@ -35,7 +37,8 @@ function clientSource(base) {
 (function (w) {
   var KEY = "axis.sound";          /* "0" = ปิด · อย่างอื่น/ไม่มี = เปิด */
   var tapUrl = ${JSON.stringify(b + "/snd/tap.mp3")};
-  var pool = [], POOL = 4, idx = 0, ctx = null, warmed = false;
+  var bootUrl = ${JSON.stringify(b + "/snd/boot.mp3")};
+  var pool = [], POOL = 4, idx = 0, ctx = null, warmed = false, bootEl = null;
 
   function on() { try { return w.localStorage.getItem(KEY) !== "0"; } catch (e) { return true; } }
   function setOn(v) { try { w.localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) {} }
@@ -67,65 +70,28 @@ function clientSource(base) {
     } catch (e) {}
   }
 
-  /* 🤖 เสียง "ระบบกำลังเปิดตัวเอง" — สังเคราะห์สด 3 ชั้นซ้อน:
-       ① เสียงกวาดความถี่ขึ้น (จาก 180 → 900 Hz) = ระบบกำลังไต่ขึ้นมา
-       ② คอร์ด 3 เสียง (A4 · C#5 · E5) เข้าทีละตัว = ส่วนประกอบทยอยพร้อม
-       ③ เสียงลมจางๆ ท้ายสุด = ระบบพร้อมแล้ว
-     ปรับโทนได้ที่ตัวเลขพวกนี้ตรงๆ ไม่ต้องไปหาไฟล์ใหม่ */
+  /* 🤖 เสียงเปิดระบบ — ไฟล์ที่ภูมหามาเอง (ภูม 2026-12-26: *"เสียงเข้าสู่ระบบที่แกใส่มา
+     น่ารักเกินนน เอาตามไฟล์ที่ภูมิส่งให้"*) เดิมผมสังเคราะห์เองเพราะกลัวไฟล์ใหญ่
+     แต่ไฟล์นี้ 50 KB โหลดล่วงหน้าไว้ตั้งแต่เปิดหน้าได้สบาย */
+  function preload() {
+    if (bootEl) return bootEl;
+    bootEl = new Audio(bootUrl);
+    bootEl.volume = 0.6;
+    bootEl.preload = "auto";
+    return bootEl;
+  }
   function boot() {
     if (!on()) return;
     try {
-      wake();
-      var AC = w.AudioContext || w.webkitAudioContext;
-      if (!AC) return;
-      ctx = ctx || new AC();
-      if (ctx.state === "suspended") ctx.resume();
-      var t = ctx.currentTime, out = ctx.createGain();
-      out.gain.value = 0.3;
-      out.connect(ctx.destination);
-
-      /* ① กวาดขึ้น */
-      var s = ctx.createOscillator(), sg = ctx.createGain();
-      s.type = "sawtooth";
-      s.frequency.setValueAtTime(180, t);
-      s.frequency.exponentialRampToValueAtTime(900, t + 0.52);
-      var lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(600, t);
-      lp.frequency.exponentialRampToValueAtTime(5200, t + 0.52);
-      sg.gain.setValueAtTime(0.0001, t);
-      sg.gain.exponentialRampToValueAtTime(0.26, t + 0.14);
-      sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
-      s.connect(lp); lp.connect(sg); sg.connect(out);
-      s.start(t); s.stop(t + 0.66);
-
-      /* ② คอร์ดเข้าทีละตัว */
-      [[440, 0.30], [554.37, 0.40], [659.25, 0.50]].forEach(function (n) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = "triangle";
-        o.frequency.value = n[0];
-        var a = t + n[1];
-        g.gain.setValueAtTime(0.0001, a);
-        g.gain.exponentialRampToValueAtTime(0.14, a + 0.05);
-        g.gain.exponentialRampToValueAtTime(0.0001, a + 0.85);
-        o.connect(g); g.connect(out);
-        o.start(a); o.stop(a + 0.9);
-      });
-
-      /* ③ ลมจางท้ายสุด */
-      var len = Math.floor(ctx.sampleRate * 0.5);
-      var buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      var ns = ctx.createBufferSource(), ng = ctx.createGain(), bp = ctx.createBiquadFilter();
-      ns.buffer = buf;
-      bp.type = "bandpass"; bp.frequency.value = 2400; bp.Q.value = 0.9;
-      ng.gain.setValueAtTime(0.0001, t + 0.42);
-      ng.gain.exponentialRampToValueAtTime(0.07, t + 0.52);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
-      ns.connect(bp); bp.connect(ng); ng.connect(out);
-      ns.start(t + 0.42);
+      var el = preload();
+      el.currentTime = 0;
+      var p = el.play();
+      if (p && p.catch) p.catch(function () {});
     } catch (e) {}
   }
+  /* เตรียมเสียงไว้ตั้งแต่คนแตะจอครั้งแรก — กดปุ่มแล้วต้องดังทันที ไม่ใช่รอโหลด */
+  w.addEventListener("pointerdown", function () { try { preload().load(); } catch (e) {} },
+    { once: true, capture: true });
 
   w.AxisSound = { tap: tap, boot: boot, on: on, setOn: setOn };
 })(window);
@@ -143,14 +109,18 @@ function mountAxisSound(app, opt) {
 
   app.get(base + "/snd.js", (req, res) => {
     res.set("cache-control", "no-cache, no-store, must-revalidate");
-    res.type("application/javascript").send(clientSource(base));
+    /* ส่งทั้งตัวเสียงและหน้าจอบูตในไฟล์เดียว — มือถือในโกดังยิ่งโหลดน้อยไฟล์ยิ่งดี */
+    res.type("application/javascript").send(clientSource(base) + "\n" + bootSource());
   });
 
-  app.get(base + "/snd/tap.mp3", (req, res) => {
+  app.get(base + "/snd/:name.mp3", (req, res) => {
+    /* 🔒 รับเฉพาะชื่อที่รู้จัก — กันคนลองไต่โฟลเดอร์ด้วยชื่อแปลกๆ */
+    const name = String(req.params.name || "");
+    if (!ALLOW.includes(name)) return res.status(404).end();
     try {
-      if (!tapCache) tapCache = fs.readFileSync(path.join(__dirname, SOUND_DIR, "tap.mp3"));
+      if (!cache[name]) cache[name] = fs.readFileSync(path.join(__dirname, SOUND_DIR, name + ".mp3"));
       res.set("cache-control", "public, max-age=604800");   /* เสียงไม่เปลี่ยน เก็บไว้ได้ 7 วัน */
-      res.type("audio/mpeg").send(tapCache);
+      res.type("audio/mpeg").send(cache[name]);
     } catch (e) {
       res.status(404).end();
     }

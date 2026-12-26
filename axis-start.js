@@ -178,12 +178,15 @@ function page(opt) {
     document.querySelectorAll('[data-snd="tap"]').forEach(function (el) {
       el.addEventListener("click", function () { S.tap(); });
     });
+    /* 🖥 กดเข้าระบบ = ขึ้นหน้าจอบูต (แถบโหลด + แผง HUD) พร้อมเสียง แล้วค่อยเข้า AXIS
+       ภูม 2026-12-26: *"อยากให้มีแทบโหลดแบบรูปที่ 1"* + *"แผง HUD ชอบมากเลยอยากได้มาใส่ด้วย"*
+       แตะที่ไหนก็ข้ามได้ · ปิดเสียงอยู่ = ย่อเวลาลงครึ่งหนึ่ง (คนที่ปิดเสียงมักรีบ) */
     var go = document.getElementById("go");
     go.addEventListener("click", function (e) {
-      if (!S.on()) return;
+      if (!window.AxisBoot) return;              /* โหลดตัวบูตไม่ได้ = เข้าตรงเหมือนเดิม */
       e.preventDefault();
       S.boot();
-      setTimeout(function () { location.href = go.getAttribute("href"); }, 420);
+      window.AxisBoot.run(go.getAttribute("href"), S.on());
     });
   } else {
     mute.style.display = "none";

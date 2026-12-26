@@ -19,12 +19,24 @@
 
 const PACRED_HR_URL = "https://pacred.co.th/admin/me/hr";
 
+/* 🎨 ไอคอนวาดเป็นเส้น (SVG) ไม่ใช้อิโมจิ — ภูม 2026-12-26 *"ใส่ไอคอนอิโมจิมาเลย มันไม่สวยเลย"*
+      อิโมจิหน้าตาเปลี่ยนไปตามเครื่อง (Android/iOS/Windows คนละแบบ) และสีไม่เข้ากับธีมแดง-ทอง
+      เส้น SVG คุมสีได้ด้วย currentColor ⇒ เข้าชุดกับการ์ดเสมอ และคมทุกความละเอียดจอ */
+const SVG = {
+  /* ใบหน้าในกรอบสแกน — ลงเวลาเข้างานด้วยการสแกนหน้า */
+  face: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><circle cx="12" cy="10.4" r="2.4"/><path d="M7.9 17c.5-1.9 2.2-3.1 4.1-3.1s3.6 1.2 4.1 3.1"/></svg>',
+  /* อาคารโกดังหลังคาจั่ว + ประตู — ศูนย์จัดการโกดัง */
+  hub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V9.6L12 4l9 5.6V20"/><path d="M3 20h18"/><path d="M9.2 20v-5.2h5.6V20"/><path d="M9.2 11.1h5.6"/></svg>',
+  /* รถบรรทุกหัวลาก — งานส่งของ */
+  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7.2h10.6v9H2.6z"/><path d="M13.2 10.4h3.9l2.8 3v2.8h-6.7z"/><circle cx="6.6" cy="18.2" r="1.9"/><circle cx="16.6" cy="18.2" r="1.9"/><path d="M8.5 18.2h6.2"/></svg>',
+};
+
 /** ทางลัดแถวไอคอน — ปลายทางจริงในระบบนี้ทั้งหมด ไม่ใช่ไอคอนประดับ */
 function shortcuts() {
   return [
-    { icon: "🙋", label: "สแกนหน้า\nเข้างาน", href: PACRED_HR_URL, tone: "red" },
-    { icon: "🏭", label: "ศูนย์จัดการ\nโกดัง", href: "/manager", tone: "gold" },
-    { icon: "🚚", label: "งานส่งของ\nวันนี้", href: "/delivery", tone: "gold" },
+    { svg: SVG.face, label: "สแกนหน้า\nเข้างาน", href: PACRED_HR_URL, tone: "red" },
+    { svg: SVG.hub, label: "ศูนย์จัดการ\nโกดัง", href: "/manager", tone: "gold" },
+    { svg: SVG.truck, label: "งานส่งของ\nวันนี้", href: "/delivery", tone: "gold" },
   ];
 }
 
@@ -34,8 +46,8 @@ function page(opt) {
   const axisUrl = o.axisUrl || base + "?go=1";
   const list = o.shortcuts || shortcuts();
   const cells = list.map((s) =>
-    `<a class="cell ${s.tone}" href="${s.href}">
-       <span class="ci">${s.icon}</span>
+    `<a class="cell ${s.tone}" href="${s.href}" data-snd="tap">
+       <span class="ci">${s.svg}</span>
        <span class="cl">${s.label.replace(/\n/g, "<br>")}</span>
      </a>`).join("");
 
@@ -64,6 +76,14 @@ function page(opt) {
     border:1px solid rgba(240,168,74,.22);
     box-shadow:0 22px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05)}
 
+  /* 🔇 ปิดเสียงได้ตรงนี้เลย — ภูม: *"สามารถไปกดปิดเสียงจิ้ม เสียงแอพ ในตั้งค่าได้"*
+     ค่าเก็บที่เครื่อง ไม่ใช่ที่เซิร์ฟเวอร์ เพราะคนเดียวกันอาจอยากให้มือถือดังแต่คอมเงียบ */
+  .mute{position:absolute;top:14px;right:14px;width:32px;height:32px;padding:0;
+    border-radius:50%;border:1px solid rgba(240,168,74,.22);background:rgba(240,168,74,.06);
+    color:var(--muted);font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .mute:active{transform:scale(.92)}
+  .mute.on{color:var(--gold);border-color:rgba(240,168,74,.45)}
+
   .brow{display:flex;align-items:center;justify-content:center;gap:8px}
   .brow b{font-size:13px;letter-spacing:.16em;font-weight:700;
     background:linear-gradient(95deg,var(--red),var(--gold2));
@@ -72,20 +92,19 @@ function page(opt) {
   .dot.on{background:#34d399;box-shadow:0 0 9px #34d399}
   .qe{text-align:center;font-size:10.5px;letter-spacing:.3em;color:var(--muted);margin-top:3px}
 
-  /* โลโก้ PR — ตัวอักษรไล่สีแดง→ทอง + เงาซ้อนให้ดูนูน (CSS ล้วน ไม่ใช้รูป) */
-  .logo{height:148px;display:grid;place-items:center;position:relative;margin:4px 0 2px}
-  .logo .ring{position:absolute;width:140px;height:140px;border-radius:50%;
-    background:radial-gradient(circle,rgba(240,168,74,.16),transparent 66%)}
-  .logo .pr{position:relative;font-size:84px;font-weight:900;letter-spacing:-.04em;
-    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-    background:linear-gradient(142deg,#ff5a5a 6%,var(--red) 34%,#c98a2e 62%,var(--gold2) 96%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(0 5px 14px rgba(214,42,42,.42)) drop-shadow(0 -2px 9px rgba(240,168,74,.3))}
-  .logo .spark{position:absolute;width:13px;height:13px;border-radius:50%;
-    background:radial-gradient(circle,#fff6e0,rgba(255,208,137,.08) 68%,transparent);
-    animation:pulse 2.6s ease-in-out infinite}
-  @keyframes pulse{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.45);opacity:.6}}
-  @media (prefers-reduced-motion:reduce){.logo .spark{animation:none}}
+  /* โลโก้ = ไอคอนแอปตัวจริง (ภูม 2026-12-26: *"โลโก้ของแอพก็มีแล้วหนิ เอาโลโก้แอพสิ"*)
+     ไฟล์เดียวกับที่ขึ้นบนหน้าจอโฮมตอนติดตั้งแอป ⇒ เปิดมาแล้วรู้ทันทีว่าแอปไหน */
+  .logo{height:156px;display:grid;place-items:center;position:relative;margin:6px 0 2px}
+  .logo .ring{position:absolute;width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle,rgba(240,168,74,.2),transparent 66%);
+    animation:breathe 3.4s ease-in-out infinite}
+  /* 🪤 ไฟล์ไอคอนมีพื้นหลังเทาติดมาด้วย (ทำไว้ให้ขึ้นบนหน้าจอโฮม) ⇒ ใส่กรอบมนให้ดูเป็นไอคอนลอย
+     เคยลอง mix-blend-mode ให้พื้นกลืน แต่วงแสงด้านหลังบังไว้ เลยไม่ได้ผล */
+  .logo .mark{position:relative;width:142px;height:142px;border-radius:31px;
+    box-shadow:0 10px 30px rgba(214,42,42,.26),0 -3px 18px rgba(240,168,74,.16),
+      inset 0 0 0 1px rgba(240,168,74,.14)}
+  @keyframes breathe{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.1);opacity:.55}}
+  @media (prefers-reduced-motion:reduce){.logo .ring{animation:none}}
 
   .ttl{margin:0;text-align:center;font-size:23px;font-weight:800;letter-spacing:.07em;
     background:linear-gradient(95deg,#ff6b6b,var(--gold2));
@@ -101,7 +120,9 @@ function page(opt) {
   a.cell.red{border-color:rgba(214,42,42,.3);background:rgba(214,42,42,.07)}
   a.cell:active{transform:scale(.95);border-color:rgba(240,168,74,.6);background:rgba(240,168,74,.11)}
   a.cell.red:active{border-color:rgba(214,42,42,.65)}
-  .ci{font-size:23px;line-height:1}
+  .ci{display:grid;place-items:center;width:25px;height:25px;color:var(--gold)}
+  .ci svg{width:25px;height:25px}
+  a.cell.red .ci{color:#ff7a7a}
   .cl{font-size:10.5px;line-height:1.35;text-align:center;color:#c3b6a8}
 
   a.go{display:flex;align-items:center;justify-content:center;gap:11px;text-decoration:none;
@@ -119,13 +140,13 @@ function page(opt) {
   <div class="glow"></div>
 
   <div class="card">
+    <button class="mute" id="mute" type="button" aria-label="เปิด/ปิดเสียงในแอป"></button>
     <div class="brow"><span class="dot" id="dot"></span><b>PACRED OS</b></div>
     <div class="qe">Q U I C K &nbsp; E N T R Y</div>
 
     <div class="logo">
       <span class="ring"></span>
-      <span class="pr">PR</span>
-      <span class="spark"></span>
+      <img class="mark" src="${base}/app-icon-512.png" alt="Pacred" width="140" height="140" decoding="async">
     </div>
 
     <p class="ttl">PACRED OS</p>
@@ -134,7 +155,7 @@ function page(opt) {
 
     <div class="cells">${cells}</div>
 
-    <a class="go" href="${axisUrl}">
+    <a class="go" href="${axisUrl}" id="go" data-snd="boot">
       <span>เข้าสู่ระบบ AXIS</span>
       <span class="chev">›</span>
     </a>
@@ -142,6 +163,33 @@ function page(opt) {
     <p class="foot">PACRED OS · เข้าใช้งานเฉพาะพนักงานที่มีสิทธิ์<br>ถ้าเข้าไม่ได้ให้แจ้งภูมิ</p>
   </div>
 
+<script src="${base}/snd.js"></script>
+<script>
+/* 🔊 เสียง — จิ้มเมนู + เสียงเปิดระบบตอนกดปุ่มใหญ่ (ภูม 2026-12-26)
+   🪤 กดปุ่มแล้วหน้าเปลี่ยนทันที เสียงจะถูกตัดกลางคัน ⇒ หน่วงเปลี่ยนหน้า 420 ms
+      ให้เสียงได้ดังก่อน (สั้นพอที่จะไม่รู้สึกว่าแอปอืด) · ปิดเสียงอยู่ = ไปทันทีไม่หน่วง */
+(function () {
+  var S = window.AxisSound;
+  var mute = document.getElementById("mute");
+  function paint() { if (!S) return; mute.textContent = S.on() ? "🔊" : "🔇"; mute.classList.toggle("on", S.on()); }
+  if (S) {
+    paint();
+    mute.onclick = function () { S.setOn(!S.on()); paint(); if (S.on()) S.tap(); };
+    document.querySelectorAll('[data-snd="tap"]').forEach(function (el) {
+      el.addEventListener("click", function () { S.tap(); });
+    });
+    var go = document.getElementById("go");
+    go.addEventListener("click", function (e) {
+      if (!S.on()) return;
+      e.preventDefault();
+      S.boot();
+      setTimeout(function () { location.href = go.getAttribute("href"); }, 420);
+    });
+  } else {
+    mute.style.display = "none";
+  }
+})();
+</script>
 <script>
 /* 🔎 ตรวจสิทธิ์เงียบๆ — ขึ้นชื่อคนที่ล็อกอินอยู่ + ไฟเขียวว่าระบบพร้อม
    ล้มเมื่อไหร่ก็แค่ไม่โชว์ชื่อ ปุ่มทุกปุ่มยังกดได้ตามปกติ (ด่านจริงอยู่ปลายทาง) */

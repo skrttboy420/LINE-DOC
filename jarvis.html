@@ -341,6 +341,7 @@
   .err.show{opacity:1}
 </style></head>
 <body>
+<script src="/jarvis/snd.js"></script>
 <script>
 /* 📱 ภูม 2026-12-15: *"ถ้าไม่กดหุบ sidebar มันจะถูกตัดออกไปเลย"*
    จอ JARVIS กินพื้นที่เต็มจอ (ลูกแก้ว + แชท) ⇒ บนมือถือแถบเมนูกินที่ไปเกือบ 20%
@@ -398,6 +399,15 @@
       <div class="tx"><b>อ่านคำตอบออกเสียง</b>
         <i>ปิดไว้ตอนอยู่ที่ประชุมหรือที่เงียบๆ ได้</i></div>
       <div class="sw" id="sw-voice"></div>
+    </div>
+
+    <!-- 🔉 เสียงในแอป — ภูม 2026-12-26 *"สามารถไปกดปิดเสียงจิ้ม เสียงแอพ ในตั้งค่าได้"*
+         🪤 อันนี้เก็บที่เครื่อง ไม่ใช่ที่เซิร์ฟเวอร์เหมือนแถวอื่น เพราะคนเดียวกัน
+            มักอยากให้มือถือในโกดังดัง แต่คอมในออฟฟิศเงียบ -->
+    <div class="row" id="rowSnd">
+      <div class="tx"><b>เสียงจิ้มปุ่ม</b>
+        <i>เสียงตอนกดเมนูกับตอนเข้าระบบ — ตั้งแยกของแต่ละเครื่อง</i></div>
+      <div class="sw" id="sw-snd"></div>
     </div>
 
     <!-- 🔊 เลือกเสียง — ภูม 2026-12-20 *"ปุ่มตั้งค่าเพศชายหญิง · ปรับความเร็ว · ปุ่มทดสอบ"* -->
@@ -1412,8 +1422,10 @@ function paintPrefs(){
   });
   /* เปิดหน้าด้วยคีย์แอดมิน (ไม่ใช่ลิงก์ส่วนตัว) = ไม่รู้ว่าเก็บค่าให้ใคร ⇒ หรี่ทั้งแผง */
   Array.prototype.forEach.call(document.querySelectorAll(".sheet .row"),function(r){
-    r.classList.toggle("off",!canSave);
+    /* แถวเสียงเก็บค่าที่เครื่อง ⇒ ใช้ได้เสมอ ไม่ต้องรู้ว่าเป็นใคร */
+    r.classList.toggle("off", !canSave && r.id !== "rowSnd");
   });
+  sndPaint();
   if(!canSave){
     sheetNote.textContent="เปิดจากลิงก์ส่วนตัวของคุณก่อนถึงจะตั้งค่าได้ครับ (ขอลิงก์ที่บอทไลน์)";
     return;
@@ -1597,14 +1609,42 @@ function turnPushOff(){
 /* กดได้ทั้งแถว ไม่ต้องจิ้มสวิตช์เล็กๆ */
 Array.prototype.forEach.call(document.querySelectorAll(".sheet .row"),function(row){
   row.onclick=function(){
+    /* 🔉 เสียงในแอป — เก็บที่เครื่องคนใช้ ไม่ใช่ที่เซิร์ฟเวอร์ (ภูม 2026-12-26)
+       ⇒ ไม่ผ่าน savePref และใช้ได้แม้เปิดหน้าด้วยคีย์แอดมิน */
+    if(row.id==="rowSnd"){ sndToggle(); return; }
     var k=row.getAttribute("data-k");
     if(k==="push"){ if(prefs.push) turnPushOff(); else turnPushOn(); return; }
     savePref(k,!prefs[k]);
   };
 });
 
+/* ══ 🔉 เสียงในแอป — ภูม 2026-12-26 ══════════════════════════════════
+   *"อยากได้เสียงตอนกดเข้าระบบด้วยอะ กับเสียงตอนจิ้มเข้าเมนู … ปิดได้ในตั้งค่า"*
+   🪤 แถวนี้ต้องกดได้เสมอ แม้เปิดหน้าด้วยคีย์แอดมิน (แถวอื่นถูกหรี่เพราะไม่รู้ว่าเก็บให้ใคร)
+      — เสียงไม่ได้ผูกกับคน มันผูกกับเครื่อง */
+function sndPaint(){
+  var el=document.getElementById("sw-snd"), row=document.getElementById("rowSnd");
+  if(!el||!row) return;
+  if(!window.AxisSound){ row.style.display="none"; return; }
+  el.classList.toggle("on", window.AxisSound.on());
+  row.classList.remove("off");
+}
+function sndToggle(){
+  if(!window.AxisSound) return;
+  window.AxisSound.setOn(!window.AxisSound.on());
+  sndPaint();
+  if(window.AxisSound.on()) window.AxisSound.tap();
+}
+/* เสียงจิ้มทุกปุ่ม/แถวในแอป — ดักที่ชั้นบนสุดครั้งเดียว ไม่ต้องไล่ผูกทีละปุ่ม
+   (ปุ่มใหม่ที่เพิ่มทีหลังจะมีเสียงเองโดยไม่ต้องแก้อะไร) */
+document.addEventListener("click", function(e){
+  if(!window.AxisSound) return;
+  var t=e.target.closest("button, .sw, .row, .chip, .orb-pick, a.dl");
+  if(t) window.AxisSound.tap();
+}, true);
+
 document.getElementById("cog").onclick=function(){
-  sheet.classList.add("show"); sheetNote.textContent=""; loadPrefs();
+  sheet.classList.add("show"); sheetNote.textContent=""; loadPrefs(); sndPaint();
 };
 document.getElementById("btnClose").onclick=function(){ sheet.classList.remove("show"); };
 sheet.onclick=function(e){ if(e.target===sheet) sheet.classList.remove("show"); };

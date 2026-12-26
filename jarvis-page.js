@@ -15,6 +15,7 @@ const express = require("express");
 const axios = require("axios");
 const { mountPwa, injectPwa } = require("./pwa");
 const { mountAxisStart } = require("./axis-start");
+const { mountAxisSound } = require("./axis-sound");
 const { inAppBrowser, welcomePage } = require("./app-session");
 const { appById } = require("./app-access");
 /* 🧭 แถบเมนูซ้ายของกลาง — ภูม 2026-12-15: *"เพิ่มเมนู javis มาใน sidebar …
@@ -141,6 +142,7 @@ function tooFast(who) {
 function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks, cabChecks) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountAxisStart(app, { base: "/jarvis" });
+  mountAxisSound(app, { base: "/jarvis" });
 
   mountPwa(app, {
     base: "/jarvis",

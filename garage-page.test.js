@@ -75,10 +75,12 @@ ok("ชนิดที่ลงทะเบียนไว้ครบและ�
   assert.deepEqual(ART_KINDS, ["truck", "bg", "parts", "ui", "fx", "snd", "char"]);
 });
 
-ok("🚚 รูปรถครบ 4 ระดับ ทั้งมุมหน้าและมุมท้าย + ฉากอู่", () => {
+ok("🚚 รูปรถครบ 4 ระดับ ทั้งมุมอู่และมุมท้ายตรง + ฉากอู่", () => {
+  /* 🔑 ไฟล์เปล่า = มุมเฉียงใช้ในอู่ · -rear = มุมตรงจากหลัง ใช้ในฉากวิ่ง
+     (-rear ต้องสมมาตร เพราะรถล็อกกลางเลน) ขาดไฟล์ไหนจอนั้นรูปแตก */
   const dir = path.join(__dirname, "game-art");
   for (const t of ["tier1", "tier2", "tier3", "tier4"]) {
-    for (const s of ["", "-back"]) {
+    for (const s of ["", "-rear"]) {
       const p = path.join(dir, "truck", t + s + ".png");
       assert.ok(fs.existsSync(p), "ไม่มีรูป: " + t + s + ".png");
     }

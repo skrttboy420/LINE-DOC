@@ -40,7 +40,7 @@ body{padding-bottom:calc(74px + var(--safe-b))}
 .gold{color:var(--gold2)}
 
 /* ── รายการวัน ── */
-.wrap{padding:12px 16px 20px}
+.wrap{padding:12px 16px 92px}   /* ท้าย 92 = เผื่อแถบล่างลอยทับ */
 h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font-weight:500}
 .day{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
 .day>summary{list-style:none;cursor:pointer;padding:13px 15px;
@@ -72,8 +72,10 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   align-items:center;justify-content:center;padding:18px}
 /* 🏁 ฉากวิ่ง — ชั้นซ้อนกันให้รู้สึกว่าพุ่งไปข้างหน้า
    ① สนามจริงอยู่หลังสุด ซูมช้าๆ ② ถนนเลื่อนลง ③ เส้นความเร็ว ④ รถ ⑤ ควัน */
-.rc .road{position:relative;width:100%;max-width:420px;aspect-ratio:4/5;border-radius:16px;overflow:hidden;
-  background:#07070a;border:1px solid var(--line)}
+/* 🪤 ห้ามมีเส้นขอบรอบสนาม — ภูมเห็นเป็น "กล่องสี่เหลี่ยมรอบรถ" ทำให้รถดูลอย
+   สนามต้องกลืนกับพื้นจอ เหมือนมองผ่านกระจกหน้ารถ */
+.rc .road{position:relative;width:100%;max-width:400px;aspect-ratio:9/16;max-height:62vh;
+  border-radius:18px;overflow:hidden;background:#07070a;margin:0 auto}
 
 /* ① สนามจริง */
 .rc .bgz{position:absolute;inset:-6%;background:url(/garage/art/bg/track.jpg) center top/cover no-repeat;
@@ -98,20 +100,43 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 @keyframes zip{0%{transform:translateY(-40%);opacity:0}20%{opacity:.8}100%{transform:translateY(160%);opacity:0}}
 
 /* ④ รถ */
-.rc .car{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);width:58%;max-width:215px;z-index:4;
-  filter:drop-shadow(0 14px 18px rgba(0,0,0,.8))}
-.rc .car.go{animation:shake .1s infinite}
-@keyframes shake{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+/* 🔑 รถล็อกกลางเลนเสมอ — แกน X ไม่ขยับ ไม่หมุน
+   การวิ่งสื่อด้วย "ความลึก" อย่างเดียว (ขยับขึ้นนิด + ย่อลงนิด = ไกลออกไป)
+   🪤 ห้ามใช้ rotate() หรือเลื่อน X กว้างๆ — รถบรรทุกวิ่งตรงไม่ได้เอียงไปมา */
+.rc .carwrap{position:absolute;left:50%;bottom:4%;width:54%;max-width:200px;z-index:4;
+  transform:translateX(-50%);will-change:transform}
+.rc .car{display:block;width:100%;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.55));transform-origin:50% 100%}
+/* เงาใต้ท้องรถ — ทำให้รถ "วางอยู่บนถนน" ไม่ใช่ลอย */
+.rc .carwrap::after{content:"";position:absolute;left:50%;bottom:-2%;width:82%;height:9%;
+  transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.55);filter:blur(7px);z-index:-1}
+.rc .car.go{animation:eng .09s infinite}
+@keyframes eng{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.5px) scale(.996)}}
+/* สั่นตอนเปลี่ยนเกียร์ — กระชากขึ้นแล้วย่อ (ความลึกล้วน) */
+.rc .carwrap.kick{animation:kick .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes kick{0%{transform:translateX(-50%) translateY(0) scale(1)}
+  35%{transform:translateX(-50%) translateY(-9px) scale(.955)}
+  100%{transform:translateX(-50%) translateY(0) scale(1)}}
 
 /* ⑤ ควัน + ไฟท่อ — พื้นดำของรูปหายเองด้วย screen */
 .rc .puff{position:absolute;z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:0}
-.rc .smoke{left:50%;bottom:0;width:72%;z-index:3;transform:translateX(-50%)}
+/* ควันยาง — ออกจากซุ้มล้อ 2 ข้าง ไม่ใช่กลางรถ */
+.rc .smoke{left:50%;bottom:-2%;width:86%;z-index:3;transform:translateX(-50%)}
 .rc .smoke.on{animation:puff .7s ease-out}
 @keyframes puff{0%{opacity:.8;transform:translateX(-50%) scale(.45)}100%{opacity:0;transform:translateX(-50%) scale(1.6) translateY(30px)}}
-.rc .flame{left:44%;bottom:1%;width:26%;z-index:5;transform:translateX(-50%) rotate(90deg)}
+/* ไฟท่อไอเสีย — ท่อคู่อยู่ใต้กันชนหลัง ซ้าย/ขวา */
+.rc .flame{bottom:1%;width:17%;z-index:5}
+.rc .flame.lf{left:31%;transform:translateX(-50%) rotate(90deg)}
+.rc .flame.rf{left:69%;transform:translateX(-50%) rotate(90deg)}
 .rc .flame.on{animation:flame .35s ease-out}
-@keyframes flame{0%{opacity:1;transform:translateX(-50%) rotate(90deg) scale(.5)}100%{opacity:0;transform:translateX(-50%) rotate(90deg) scale(1.15)}}
-.rc .spark{left:50%;top:40%;width:72%;transform:translate(-50%,-50%)}
+@keyframes flame{0%{opacity:1;transform:translateX(-50%) rotate(90deg) scale(.45)}100%{opacity:0;transform:translateX(-50%) rotate(90deg) scale(1.1)}}
+.rc .spark{left:50%;top:38%;width:66%;transform:translate(-50%,-50%)}
+/* ไฟใต้ท้องรถ — เรืองตอนเร่ง */
+.rc .glow{position:absolute;left:50%;bottom:1%;width:62%;height:5%;z-index:2;
+  transform:translateX(-50%);border-radius:50%;opacity:0;
+  background:radial-gradient(ellipse,rgba(214,42,42,.85),rgba(214,42,42,0) 70%);filter:blur(5px)}
+.rc .glow.on{animation:glow .5s ease-out}
+@keyframes glow{0%{opacity:.95}100%{opacity:0}}
 .rc .spark.on{animation:spark .45s ease-out}
 @keyframes spark{0%{opacity:.95;transform:translate(-50%,-50%) scale(.5)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.4)}}
 
@@ -127,18 +152,18 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   background:rgba(8,8,10,.75);border:1px solid var(--line);border-radius:9px;padding:4px 11px}
 
 /* แถบจังหวะ — ตัวชี้วิ่งไปมา กดตอนอยู่ในโซนทอง */
-.meter{position:relative;width:100%;max-width:420px;height:46px;margin-top:16px;border-radius:12px;
+.meter{position:relative;width:100%;max-width:400px;height:44px;margin-top:18px;border-radius:12px;
   background:#15151a;border:1px solid var(--line);overflow:hidden}
 .meter .zone{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,rgba(240,168,74,.3),rgba(240,168,74,.14));
   border-left:1px solid rgba(240,168,74,.6);border-right:1px solid rgba(240,168,74,.6)}
 .meter .zone.mid{background:linear-gradient(180deg,rgba(240,168,74,.6),rgba(240,168,74,.3))}
 .meter .cur{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.75)}
-.rc .hit{height:17px;margin-top:9px;font-size:12.5px;color:var(--gold2);font-weight:600}
-.rc .big{width:100%;max-width:420px;margin-top:14px;border:0;border-radius:14px;padding:17px;
+.rc .hit{height:18px;margin-top:13px;font-size:13px;color:var(--gold2);font-weight:600}
+.rc .big{width:100%;max-width:400px;margin-top:11px;border:0;border-radius:14px;padding:16px;
   font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;
   background:linear-gradient(135deg,var(--gold),#e08a2a);color:#1a1208;
   box-shadow:0 6px 20px rgba(240,168,74,.3)}
-.rc .big.ghost{background:transparent;border:1px solid var(--line);color:var(--txt);box-shadow:none;font-weight:500}
+.rc .big.ghost{background:transparent;border:1px solid var(--line);color:var(--txt);box-shadow:none;font-weight:500;margin-top:9px}
 .rc .res{text-align:center;margin-top:4px}
 .rc .res .t{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 .rc .res .t small{font-size:17px;color:var(--dim);font-weight:500;margin-left:5px}
@@ -218,34 +243,42 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .toast.bad{border-color:rgba(214,42,42,.5);color:#ffb4b4}
 
 /* ── 🚚 หน้าอู่รถ ── */
-.stage{position:relative;margin:0 0 14px;border-radius:16px;overflow:hidden;
-  border:1px solid var(--line);background:#101014;aspect-ratio:3/2}
-.stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
-.stage::after{content:"";position:absolute;inset:0;
-  background:radial-gradient(60% 50% at 50% 62%,rgba(240,168,74,.14),transparent 70%),
-             linear-gradient(180deg,rgba(13,13,15,.5),rgba(13,13,15,.15) 40%,rgba(13,13,15,.75))}
-.stage img.car{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
-  width:84%;max-width:330px;z-index:2;filter:drop-shadow(0 18px 22px rgba(0,0,0,.6))}
-.stage .tier{position:absolute;left:12px;top:11px;z-index:3;font-size:11px;letter-spacing:.3px;
-  background:rgba(13,13,15,.72);border:1px solid var(--line);padding:4px 9px;border-radius:8px;
-  backdrop-filter:blur(4px)}
+.stage{position:relative;margin:0 0 15px;border-radius:18px;overflow:hidden;
+  background:#101014;aspect-ratio:4/3}
+.stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1}
+/* แสงไฟอู่รับรถ + เงาขอบให้ภาพจมเข้ากับจอ */
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(58% 42% at 50% 64%,rgba(255,190,120,.16),transparent 72%),
+             linear-gradient(180deg,rgba(13,13,15,.42),transparent 34%,rgba(13,13,15,.5))}
+/* เงารถ — แบนราบติดพื้น ไม่ใช่ก้อนลอย */
+.stage .shadow{position:absolute;left:50%;top:76%;width:72%;height:7%;z-index:1;
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(ellipse,rgba(0,0,0,.72),rgba(0,0,0,0) 72%);filter:blur(5px)}
+.stage img.car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);
+  width:80%;max-width:310px;z-index:2;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
+.stage .tier{position:absolute;left:11px;top:10px;z-index:3;font-size:11px;letter-spacing:.3px;
+  background:rgba(13,13,15,.66);border:1px solid rgba(240,168,74,.3);padding:5px 10px;border-radius:9px;
+  backdrop-filter:blur(5px)}
 .stage .tier b{color:var(--gold2)}
-.stage .best{position:absolute;right:12px;top:11px;z-index:3;font-size:11px;
-  background:rgba(13,13,15,.72);border:1px solid var(--line);padding:4px 9px;border-radius:8px;
-  backdrop-filter:blur(4px);color:var(--dim)}
+.stage .best{position:absolute;right:11px;top:10px;z-index:3;font-size:11px;text-align:right;
+  background:rgba(13,13,15,.66);border:1px solid var(--line);padding:5px 10px;border-radius:9px;
+  backdrop-filter:blur(5px);color:var(--dim)}
 .stage .best b{color:var(--txt);font-size:12.5px}
 
 /* แถบสเตตัส 3 ตัว */
-.bars{display:grid;gap:9px;margin-bottom:14px}
+.bars{display:grid;gap:11px;margin-bottom:14px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:13px 14px}
 .bar .lb{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px}
 .bar .lb span{color:var(--dim)}
 .bar .lb b{font-weight:600}
-.trk{height:7px;border-radius:5px;background:#1d1d23;overflow:hidden;position:relative}
-.fil{height:100%;border-radius:5px;transition:width .5s cubic-bezier(.3,1,.5,1)}
-.f-hp{background:linear-gradient(90deg,#d62a2a,#ff7a3d)}
-.f-gr{background:linear-gradient(90deg,#3d7ad6,#4fc3f7)}
-.f-cd{background:linear-gradient(90deg,#f0a84a,#ffd089)}
-.f-cd.low{background:linear-gradient(90deg,#8a1414,#d62a2a)}
+.trk{height:11px;border-radius:7px;background:#17171d;overflow:hidden;position:relative;
+  border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.fil{height:100%;border-radius:7px;transition:width .5s cubic-bezier(.3,1,.5,1);
+  box-shadow:0 0 10px rgba(240,168,74,.22)}
+.f-hp{background:linear-gradient(90deg,#b81e1e,#d62a2a 45%,var(--gold))}
+.f-gr{background:linear-gradient(90deg,#2a5ea8,#3d7ad6 45%,#6fd0f7)}
+.f-cd{background:linear-gradient(90deg,#d6922a,var(--gold) 50%,#ffd089)}
+.f-cd.low{background:linear-gradient(90deg,#7a1010,#d62a2a)}
 .lost{color:var(--red2);font-size:10.5px;margin-left:5px;font-weight:400}
 
 /* ปุ่มคู่ */
@@ -437,6 +470,7 @@ function drawGarage(d){
     + '<img class="bg" src="/garage/art/bg/garage.jpg" alt="">'
     + '<div class="tier">ระดับ <b>' + d.truck.tier + '</b> · ' + d.truck.name + '</div>'
     + '<div class="best">สถิติดีสุด<br><b>' + best + '</b></div>'
+    + '<div class="shadow"></div>'
     + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + d.truck.name + '">'
     + '</div>';
 
@@ -759,9 +793,13 @@ function openRace(truck){
     + '<div class="gear">เกียร์ <b id="rg">1</b> / ' + GEARS + '</div>'
     + '<div class="clock" id="rclock">0.00</div>'
     + '<img class="puff smoke" id="rsmoke" src="/garage/art/fx/smoke.png" alt="">'
-    + '<img class="puff flame" id="rflame" src="/garage/art/fx/flame.png" alt="">'
+    + '<div class="glow" id="rglow"></div>'
+    + '<img class="puff flame lf" id="rflameL" src="/garage/art/fx/flame.png" alt="">'
+    + '<img class="puff flame rf" id="rflameR" src="/garage/art/fx/flame.png" alt="">'
     + '<img class="puff spark" id="rspark" src="/garage/art/fx/spark.png" alt="">'
-    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-back.png" alt="">'
+    + '<div class="carwrap" id="rwrap">'
+    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-rear.png" alt="">'
+    + '</div>'
     + '</div>'
     + '<div class="meter" id="rmeter">'
     + '<div class="zone" style="left:58%;width:24%"></div>'
@@ -823,9 +861,12 @@ function tapGear(){
   hit.style.color = score >= 0.5 ? "var(--gold2)" : score > 0 ? "var(--dim)" : "var(--red2)";
 
   sfx("rev.wav", 0.7);
-  fxOn("rflame", "on");
+  fxOn("rflameL", "on");
+  fxOn("rflameR", "on");
+  fxOn("rglow", "on");
+  fxOn("rwrap", "kick");                 /* กระชากขึ้นแล้วย่อ = ความลึกล้วน ไม่หมุน ไม่เลื่อนข้าง */
   if (score >= 1) fxOn("rspark", "on");
-  st.lanePush = 0.08;                    /* กระชากเส้นถนนให้รู้สึกว่าเร่ง */
+  st.lanePush = 0.085;                   /* กระชากเส้นถนนให้รู้สึกว่าเร่ง */
 
   if (st.gear >= GEARS) return finishRace();
   document.getElementById("rg").textContent = st.gear + 1;

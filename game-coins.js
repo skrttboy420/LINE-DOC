@@ -35,15 +35,15 @@ function round2(n) {
 /**
  * แปลงผลสรุปงานของวันหนึ่งเป็นรายการเหรียญ
  *
- * @param {object} gameDay ผลจาก `/api/bot?q=game-day`
+ * @param {object} workDay ผลจาก `/api/bot?q=work-day`
  * @returns {{ day: string, rows: Array, totals: Array }}
  *   rows   = บรรทัดเหรียญทั้งหมด (ลงตาราง game_earn ได้ตรงๆ)
  *   totals = สรุปรายคน เรียงมากไปน้อย
  */
-function coinsOfDay(gameDay) {
-  const day = String(gameDay && gameDay.day ? gameDay.day : "").trim();
-  const warehouse = Array.isArray(gameDay && gameDay.warehouse) ? gameDay.warehouse : [];
-  const runs = Array.isArray(gameDay && gameDay.driverRuns) ? gameDay.driverRuns : [];
+function coinsOfDay(workDay) {
+  const day = String(workDay && workDay.day ? workDay.day : "").trim();
+  const warehouse = Array.isArray(workDay && workDay.warehouse) ? workDay.warehouse : [];
+  const runs = Array.isArray(workDay && workDay.driverRuns) ? workDay.driverRuns : [];
   const rows = [];
 
   /* ① โกดัง — ยิงรับเข้า */

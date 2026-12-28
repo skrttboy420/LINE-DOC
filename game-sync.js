@@ -1,0 +1,174 @@
+/**
+ * 🏁 ตัวซิงก์เกมอู่รถ — ดึงงานจริงของวันหนึ่ง แปลงเป็นเหรียญ แล้วลงฐานของเกม
+ *
+ * ⛔ กฎเหล็กที่ภูมสั่ง — "อย่าเอาไปปนกับระบบ pacred นะ"
+ *    อ่านงานจริงผ่านท่อ `?q=game-day` ซึ่งอ่านอย่างเดียว
+ *    เขียนลงฐานของแอปนี้เท่านั้น
+ *
+ * 🪤 ซิงก์ซ้ำวันเดิมต้องไม่แจกเหรียญซ้ำ — กันไว้ 2 ชั้น
+ *    ① ตาราง game_earn มีคีย์ (login · day · kind · ref) ⇒ upsert ทับแถวเดิม
+ *    ② ตาราง game_sync จดว่าวันไหนซิงก์แล้ว ไว้ดูว่าค้างวันไหน
+ *    ชั้นแรกคือตัวจริง ชั้นสองไว้ดูสถานะ
+ *
+ * 🪤 เหรียญคงเหลือคิดใหม่จากผลรวมทุกครั้ง ไม่ใช่บวกเพิ่มทีละรอบ
+ *    ถ้าบวกเพิ่ม ซิงก์ซ้ำ = เหรียญงอก · ซิงก์ล้มกลางทาง = เหรียญเพี้ยนถาวร
+ */
+
+"use strict";
+
+const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
+
+const T_EARN = "game_earn";
+const T_PLAYER = "game_player";
+const T_SYNC = "game_sync";
+
+/** วันไทยเมื่อวาน (YYYY-MM-DD) — ตัวซิงก์ตอนดึกใช้ค่านี้ */
+function yesterdayTh(now) {
+  const ms = (now instanceof Date ? now : new Date()).getTime();
+  return new Date(ms + 7 * 3600000 - 86400000).toISOString().slice(0, 10);
+}
+
+/** ชั่วโมงไทยของตอนนี้ (0-23) */
+function thHour(now) {
+  const ms = (now instanceof Date ? now : new Date()).getTime();
+  return new Date(ms + 7 * 3600000).getUTCHours();
+}
+
+/**
+ * ถึงเวลาซิงก์หรือยัง — ตัดวันที่ 21:00 ตามสเปก
+ *
+ * 🪤 ตัด 21:00 ไม่ใช่เที่ยงคืน เพราะคนโกดังตื่นเช้า
+ *    ถ้าเกมทำให้คนนอนดึกจนเช้าไม่ไหว มันสวนทางกับเป้าหมายของเกมเอง
+ *    งานที่ปิดหลัง 21:00 ไปนับเป็นของวันถัดไป ไม่ทิ้งเปล่า
+ *
+ * @param {Date} now
+ * @param {string|null} lastDay วันที่ซิงก์ไปแล้วล่าสุด (YYYY-MM-DD)
+ * @returns {string|null} วันที่ควรซิงก์ หรือ null ถ้ายังไม่ถึงเวลา
+ */
+function dueDay(now, lastDay) {
+  const h = thHour(now);
+  if (h < 21) return null;                    /* ยังไม่ถึงเวลาตัด */
+  const today = new Date((now instanceof Date ? now : new Date()).getTime() + 7 * 3600000)
+    .toISOString().slice(0, 10);
+  if (String(lastDay || "") >= today) return null;  /* วันนี้ซิงก์ไปแล้ว */
+  return today;
+}
+
+function createGameSync(supabase, pacredGet) {
+  /**
+   * ซิงก์งานของวันหนึ่ง
+   * @param {string} day YYYY-MM-DD (วันไทย)
+   * @returns {Promise<object>} ผลสรุป หรือ { error }
+   */
+  async function syncDay(day) {
+    const d = String(day || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { error: "วันไม่ถูกรูปแบบ (ต้องเป็น YYYY-MM-DD)" };
+
+    /* ① ขอสรุปงานจากระบบจริง */
+    let workDay;
+    try {
+      const res = await pacredGet("work-day", { day: d });
+      workDay = res && res.workDay;
+      if (!workDay) return { error: "ระบบงานไม่ส่งข้อมูลกลับมา" };
+    } catch (e) {
+      /* 🔒 ระบบงานล่ม = เกมหยุดนับเฉยๆ ห้ามมีผลย้อนกลับไปกระทบงานจริง */
+      const why = (e && e.message) || "ต่อระบบงานไม่ได้";
+      await note(d, "ดึงงานไม่ได้: " + why);
+      return { error: why, day: d };
+    }
+
+    /* ② แปลงเป็นเหรียญ */
+    const { rows, totals } = coinsOfDay(workDay);
+    if (rows.length === 0) {
+      await note(d, "ไม่มีงานในวันนี้");
+      return { ok: true, day: d, players: 0, rows: 0 };
+    }
+
+    /* ③ ลงบรรทัดเหรียญ — upsert ทับคีย์เดิม ซิงก์ซ้ำจึงไม่แจกซ้ำ */
+    const up = await supabase.from(T_EARN).upsert(
+      rows.map((r) => ({
+        login: r.login, day: r.day, kind: r.kind,
+        amount: r.amount, detail: r.detail, ref: r.ref,
+      })),
+      { onConflict: "login,day,kind,ref" },
+    );
+    if (up.error) {
+      await note(d, "ลงเหรียญไม่สำเร็จ: " + up.error.message);
+      return { error: "ลงเหรียญไม่สำเร็จ", day: d };
+    }
+
+    /* ④ อัปเดตผู้เล่น — เหรียญคิดใหม่จากผลรวมทั้งหมด ไม่ใช่บวกเพิ่ม */
+    const logins = totals.map((t) => t.login);
+    const all = await supabase.from(T_EARN).select("login, amount").in("login", logins);
+    const sum = new Map();
+    for (const r of all.data || []) {
+      sum.set(r.login, round2((sum.get(r.login) || 0) + (Number(r.amount) || 0)));
+    }
+
+    const runs = Array.isArray(workDay.driverRuns) ? workDay.driverRuns : [];
+    const players = logins.map((login) => {
+      const row = { login, coins: sum.has(login) ? sum.get(login) : 0, updated_at: new Date().toISOString() };
+      const acc = accuracyOfDriver(runs, login);
+      if (acc !== null) row.accuracy = acc;
+      return row;
+    });
+
+    const pu = await supabase.from(T_PLAYER).upsert(players, { onConflict: "login" });
+    if (pu.error) {
+      await note(d, "อัปเดตผู้เล่นไม่สำเร็จ: " + pu.error.message);
+      return { error: "อัปเดตผู้เล่นไม่สำเร็จ", day: d };
+    }
+
+    await note(d, `${totals.length} คน · ${rows.length} บรรทัด`);
+    return { ok: true, day: d, players: totals.length, rows: rows.length, totals };
+  }
+
+  /** จดว่าซิงก์วันนี้ไปแล้ว (หรือล้มเพราะอะไร) — ล้มตรงนี้ไม่ทำให้ทั้งรอบล้ม */
+  async function note(day, text) {
+    try {
+      await supabase.from(T_SYNC).upsert(
+        { day, synced_at: new Date().toISOString(), note: String(text || "").slice(0, 300) },
+        { onConflict: "day" },
+      );
+    } catch { /* จดไม่ได้ก็ช่างมัน เหรียญลงไปแล้ว */ }
+  }
+
+  /** เหรียญของคนนี้ย้อนหลัง 7 วัน — หน้า "งานของฉัน" อ่านจากนี่ */
+  async function myWork(login, days) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+    const back = Math.min(Math.max(Number(days) || 7, 1), 30);
+    const since = new Date(Date.now() + 7 * 3600000 - back * 86400000).toISOString().slice(0, 10);
+
+    const q = await supabase.from(T_EARN)
+      .select("day, kind, amount, detail, ref")
+      .eq("login", who).gte("day", since)
+      .order("day", { ascending: false }).limit(500);
+    if (q.error) return { error: "อ่านงานไม่ได้" };
+
+    /* จัดเป็นวันๆ พร้อมยอดรวมของวัน */
+    const byDay = new Map();
+    for (const r of q.data || []) {
+      const list = byDay.get(r.day) || [];
+      list.push(r);
+      byDay.set(r.day, list);
+    }
+    const out = [...byDay.entries()]
+      .map(([day, lines]) => ({
+        day, lines,
+        total: round2(lines.reduce((s, x) => s + (Number(x.amount) || 0), 0)),
+      }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+
+    const p = await supabase.from(T_PLAYER).select("coins, accuracy").eq("login", who).maybeSingle();
+    return {
+      ok: true, login: who, days: out,
+      coins: p.data ? Number(p.data.coins) || 0 : 0,
+      accuracy: p.data && p.data.accuracy !== null ? Number(p.data.accuracy) : null,
+    };
+  }
+
+  return { syncDay, myWork, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+}
+
+module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

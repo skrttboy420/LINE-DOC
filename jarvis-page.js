@@ -139,7 +139,7 @@ function tooFast(who) {
  * @param {object} unknown  สมุดจดคำที่ฟังไม่ออก (ภูม 2026-12-21) — ไม่ส่งมาก็ไม่จด
  *                          (ไม่ส่งมา = หน้ายังใช้ได้ แค่ตั้งค่าไม่ได้)
  */
-function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks, cabChecks) {
+function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, chats, picks, cabChecks, game) {
   /* ติดตั้งลงมือถือได้เหมือนแอปคนขับ */
   mountAxisStart(app, { base: "/jarvis" });
   mountAxisSound(app, { base: "/jarvis" });
@@ -193,6 +193,29 @@ function mountJarvis(app, jarvis, session, staffReg, memory, unknown, files, cha
    * มาอ่านไทย ⇒ ฟังไม่รู้เรื่อง · ท่อนี้ดึงเสียงไทยจริงมาให้แทน
    * 🔒 ส่งออกแค่ข้อความที่ผู้ช่วยเพิ่งตอบ (ผ่านด่านสิทธิ์แล้ว) · ไม่เก็บอะไรไว้
    */
+  /* ── 🏁 เกมอู่รถ: งานของฉัน ────────────────────────────────────────
+   * ภูม 2026-12-28 — เกมแต่งรถที่เอาเหรียญมาจากงานจริง
+   *
+   * 🔑 หน้านี้ขาดไม่ได้ — วันที่สองพนักงานจะถามว่า "ทำไมกูได้แค่นี้"
+   *    ถ้าตอบไม่ได้ เกมจะถูกมองว่าเลขมั่ว แล้วไม่มีใครเชื่อตั้งแต่สัปดาห์แรก
+   *    ⇒ แจงรายบรรทัดว่าเหรียญมาจากงานไหน
+   *
+   * 🔒 เห็นแต่ของตัวเอง — ไม่ให้ส่องเหรียญคนอื่น
+   */
+  app.get("/jarvis/api/game/me", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!game) return res.json({ ok: false, off: true });
+    const me = personOf(staff);
+    /* 🔑 bot_staff.login = admin_login_id ของเว็บ Pacred — ตรงกับรหัสคนยิงที่ท่อสรุปงานคืนมา */
+    const who = String((me && me.login) || "").trim();
+    if (!who) return res.json({ ok: false, off: true });
+    try {
+      res.json(await game.myWork(who, 7));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "อ่านงานไม่ได้" });
+    }
+  });
   app.get("/jarvis/api/voice", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;

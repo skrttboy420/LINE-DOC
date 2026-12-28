@@ -19,6 +19,11 @@
  * 📱 ทะเบียนแอป — เรียงตามลำดับที่อยากให้เห็นในแถบ
  *
  * rail:false = ไม่ขึ้นแถบ sidebar (แอปคนขับเป็นจอเดี่ยวบนมือถือ ไม่มีแถบ)
+ *
+ * always:true = ทุกคนที่มีทะเบียนได้เลย ไม่ต้องติ๊ก
+ *   ใช้กับแอปที่เห็นแต่ของตัวเอง ไม่มีข้อมูลคนอื่นและไม่มีปุ่มที่กระทบงานจริง
+ *   🪤 ถ้าต้องติ๊กทีละคน แอปแบบนี้จะไม่มีใครได้ใช้ เพราะคนที่ผูกไลน์ไปแล้ว
+ *      ไม่มีชื่อแอปใหม่ในทะเบียนของตัวเอง (ภูมเองก็ไม่เห็นเมนูด้วยเหตุนี้)
  */
 const APP_LIST = [
   {
@@ -68,6 +73,7 @@ const APP_LIST = [
     desc: "ดูว่าวันนี้ทำงานไปเท่าไหร่ · แต่งรถด้วยผลงานตัวเอง (ติดตั้งลงมือถือได้)",
     href: "/garage",
     rail: true,
+    always: true,
   },
   {
     id: "manager",
@@ -80,6 +86,21 @@ const APP_LIST = [
 ];
 
 const APP_IDS = APP_LIST.map((a) => a.id);
+
+/** แอปที่ทุกคนที่มีทะเบียนได้เลย ไม่ต้องติ๊ก */
+const ALWAYS_IDS = APP_LIST.filter((a) => a.always).map((a) => a.id);
+
+/**
+ * 🔒 นี่คือทะเบียนจริงของคนจริงไหม
+ *
+ * 🪤 แอปที่ทุกคนได้ ข้ามด่าน "ติ๊กไว้ไหม" ⇒ ต้องมีด่านอื่นแทน
+ *    ไม่งั้นค่าที่ไม่ใช่ทะเบียน เช่น object เปล่า ก็เข้าได้
+ *    (ของเดิมไม่มีปัญหานี้ เพราะไม่ติ๊ก = ไม่ได้อยู่แล้ว)
+ */
+function isRealStaff(staff) {
+  if (!staff || typeof staff !== "object" || staff.active === false) return false;
+  return !!(String(staff.login || "").trim() || String(staff.line_user_id || "").trim());
+}
 
 /** แอปตาม id · null = ไม่มีแอปนี้ */
 function appById(id) {
@@ -108,14 +129,18 @@ function cleanApps(list) {
  */
 function canUse(staff, appId) {
   if (!staff || staff.active === false) return false;
-  if (!APP_IDS.includes(String(appId || ""))) return false;
-  return cleanApps(staff.apps).includes(String(appId));
+  const id = String(appId || "");
+  if (!APP_IDS.includes(id)) return false;
+  if (ALWAYS_IDS.includes(id)) return isRealStaff(staff);
+  return cleanApps(staff.apps).includes(id);
 }
 
 /** แอปที่คนนี้เข้าได้ (เรียงตามทะเบียน) */
 function appsOf(staff) {
   if (!staff || staff.active === false) return [];
-  return cleanApps(staff.apps).map(appById).filter(Boolean);
+  const mine = new Set(cleanApps(staff.apps));
+  if (isRealStaff(staff)) for (const id of ALWAYS_IDS) mine.add(id);
+  return APP_IDS.filter((id) => mine.has(id)).map(appById).filter(Boolean);
 }
 
 /** แอปที่ขึ้นแถบ sidebar ของคนนี้ — แอปคนขับไม่ขึ้น (rail:false) */
@@ -134,7 +159,8 @@ function defaultAppsFor(department, position) {
   const dep = String(department || "").trim().toUpperCase();
   const pos = String(position || "").trim();
 
-  /* 🚚 คนขับรถ — ได้แอปคนขับอย่างเดียว ไม่เห็นแผนของคนอื่น */
+  /* 🚚 คนขับรถ — ได้แอปคนขับอย่างเดียว ไม่เห็นแผนของคนอื่น
+     (อู่รถได้อยู่แล้วเพราะเป็นแอปที่ทุกคนได้ — คนขับหาเหรียญได้เยอะสุด) */
   if (/คนขับ|ขับรถ|driver/i.test(pos)) return ["driver"];
 
   /* 🧰 ทีมระบบ (ITDT) — ได้ครบ เพราะเป็นคนดูแล/แก้ปัญหาให้คนอื่น */
@@ -147,4 +173,4 @@ function defaultAppsFor(department, position) {
   return [];
 }
 
-module.exports = { APP_LIST, APP_IDS, appById, cleanApps, canUse, appsOf, railAppsOf, defaultAppsFor };
+module.exports = { APP_LIST, APP_IDS, ALWAYS_IDS, isRealStaff, appById, cleanApps, canUse, appsOf, railAppsOf, defaultAppsFor };

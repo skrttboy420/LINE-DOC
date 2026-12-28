@@ -170,6 +170,32 @@ function mountGarage(app, session, game) {
     }
   });
 
+  /* ── 🏁 วิ่ง ──────────────────────────────────────────────────
+   * 🔒 เส้นเดียวที่เขียนสถิติได้ — วิ่งให้ตัวเองเท่านั้น
+   *    จังหวะเกียร์ที่ส่งมาปลอมได้ แต่ตัวคิดบีบค่าไว้แล้ว (game-race)
+   */
+  app.post("/garage/api/run", express.json({ limit: "2kb" }), async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    const hits = req.body && Array.isArray(req.body.hits) ? req.body.hits : [];
+    try {
+      res.json(await game.run(who, hits));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "วิ่งไม่สำเร็จ" });
+    }
+  });
+
+  /* ── 🏆 กระดานอันดับ ───────────────────────────────────────── */
+  app.get("/garage/api/board", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.board(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดกระดานไม่ได้" });
+    }
+  });
+
   /* ── 🖼 รูปของอู่ — เสิร์ฟจากโฟลเดอร์ game-art ────────────────────
    * 🔒 ด่านชื่อไฟล์: รับเฉพาะตัวอักษร ตัวเลข ขีด และจุดเดียวท้ายชื่อ
    *    กันคนใส่ ../ แล้วดูดไฟล์อื่นในเครื่อง

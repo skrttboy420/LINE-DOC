@@ -63,6 +63,59 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-right:6px;
   background:#23232a;color:var(--dim);vertical-align:1px}
 
+/* ── 🏁 หน้าวิ่ง ── */
+/* 🪤 [hidden] ตั้ง display:none แต่คลาสที่ตั้ง display ทีหลังชนะ
+   ⇒ ฉากวิ่งจะคลุมทั้งจอตลอดเวลา กดอะไรไม่ได้เลยทั้งหน้า (มองไม่เห็นเพราะว่าง)
+   ต้องประกาศกฎนี้ทุกครั้งที่ตั้ง display ให้ของที่ซ่อนด้วย hidden */
+[hidden]{display:none !important}
+.rc{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:18px}
+.rc .road{position:relative;width:100%;max-width:420px;aspect-ratio:3/2;border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#141418,#0b0b0e);border:1px solid var(--line)}
+.rc .road::before{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;
+  background:repeating-linear-gradient(90deg,#1c1c22 0 42px,#242430 42px 84px)}
+.rc .car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:76%;max-width:300px;
+  filter:drop-shadow(0 16px 20px rgba(0,0,0,.65));transition:transform .18s}
+.rc .car.go{animation:shake .12s infinite}
+@keyframes shake{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,-52%)}}
+.rc .gear{position:absolute;left:12px;top:11px;z-index:3;font-size:12px;background:rgba(8,8,10,.75);
+  border:1px solid var(--line);border-radius:9px;padding:5px 11px}
+.rc .gear b{color:var(--gold2);font-size:15px}
+.rc .clock{position:absolute;right:12px;top:11px;z-index:3;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:rgba(8,8,10,.75);border:1px solid var(--line);border-radius:9px;padding:4px 11px}
+
+/* แถบจังหวะ — ตัวชี้วิ่งไปมา กดตอนอยู่ในโซนทอง */
+.meter{position:relative;width:100%;max-width:420px;height:46px;margin-top:16px;border-radius:12px;
+  background:#15151a;border:1px solid var(--line);overflow:hidden}
+.meter .zone{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,rgba(240,168,74,.3),rgba(240,168,74,.14));
+  border-left:1px solid rgba(240,168,74,.6);border-right:1px solid rgba(240,168,74,.6)}
+.meter .zone.mid{background:linear-gradient(180deg,rgba(240,168,74,.6),rgba(240,168,74,.3))}
+.meter .cur{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.75)}
+.rc .hit{height:17px;margin-top:9px;font-size:12.5px;color:var(--gold2);font-weight:600}
+.rc .big{width:100%;max-width:420px;margin-top:14px;border:0;border-radius:14px;padding:17px;
+  font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,var(--gold),#e08a2a);color:#1a1208;
+  box-shadow:0 6px 20px rgba(240,168,74,.3)}
+.rc .big.ghost{background:transparent;border:1px solid var(--line);color:var(--txt);box-shadow:none;font-weight:500}
+.rc .res{text-align:center;margin-top:4px}
+.rc .res .t{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.rc .res .t small{font-size:17px;color:var(--dim);font-weight:500;margin-left:5px}
+.rc .res .sub{color:var(--dim);font-size:13px;margin-top:7px;line-height:1.7}
+.rc .res .sub b{color:var(--gold2)}
+.rc .pb{display:inline-block;margin-top:11px;background:rgba(240,168,74,.16);color:var(--gold2);
+  border:1px solid rgba(240,168,74,.45);border-radius:20px;padding:6px 15px;font-size:13px;font-weight:600}
+
+/* ── 🏆 กระดานอันดับ ── */
+.lb{display:flex;gap:11px;align-items:center;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.lb.me{border-color:rgba(240,168,74,.5);background:linear-gradient(90deg,rgba(240,168,74,.09),transparent)}
+.lb .no{flex:0 0 30px;text-align:center;font-size:15px;font-weight:700;color:var(--dim)}
+.lb.top1 .no{color:#ffd089}.lb.top2 .no{color:#d8d8e0}.lb.top3 .no{color:#d9a066}
+.lb .nm{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .nm small{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:2px}
+.lb .tm{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.lb .tm small{font-size:11px;color:var(--dim);font-weight:400;margin-left:2px}
+
 /* ── 🔧 หน้าแต่งรถ ── */
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:#17171c;border:1px solid var(--line);
   border-radius:12px;padding:4px;margin-bottom:14px}
@@ -188,6 +241,12 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <div id="shelf"><div class="msg">กำลังโหลด…</div></div>
 </div>
 
+<!-- 🏆 สถิติ -->
+<div class="wrap" id="pg-board" hidden>
+  <h2>กระดานอันดับ · เวลาที่ดีที่สุด</h2>
+  <div id="boardbox"><div class="msg">กำลังโหลด…</div></div>
+</div>
+
 <!-- 📋 งานของฉัน -->
 <div class="wrap" id="pg-work">
   <h2 id="head">งานของฉัน · ย้อนหลัง 7 วัน</h2>
@@ -198,7 +257,7 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <button class="tab" data-pg="garage"><em>🚚</em>อู่รถ</button>
   <button class="tab on" data-pg="work"><em>📋</em>งานของฉัน</button>
   <button class="tab" data-pg="tune"><em>🔧</em>แต่งรถ</button>
-  <button class="tab soon" data-soon="1"><em>🏆</em>สถิติ</button>
+  <button class="tab" data-pg="board"><em>🏆</em>สถิติ</button>
 </nav>
 
 <script>
@@ -323,7 +382,7 @@ function drawGarage(d){
   var canRun = d.runsLeft > 0;
   h += '<div class="acts">'
     + '<button class="btn b-tune" onclick="go(\'tune\')"><em>🔧</em>แต่งรถ</button>'
-    + '<button class="btn b-go" data-soon="1"' + (canRun ? "" : " disabled") + '><em>🏁</em>วิ่ง</button>'
+    + '<button class="btn b-go" id="btn-go"' + (canRun ? "" : " disabled") + '><em>🏁</em>วิ่ง</button>'
     + '</div>';
 
   h += '<div class="hint">' + (canRun
@@ -338,6 +397,8 @@ function drawGarage(d){
   }
 
   document.getElementById("gbody").innerHTML = h;
+  var go = document.getElementById("btn-go");
+  if (go && !go.disabled) go.addEventListener("click", function(){ openRace(d.truck); });
   wireSoon();
 }
 
@@ -507,9 +568,170 @@ document.querySelectorAll("#seg button").forEach(function(b){
   });
 });
 
+
+/* ───────────── 🏁 วิ่ง ─────────────
+   กติกา: 4 เกียร์ · ตัวชี้วิ่งไปมา กดตอนอยู่ในโซนทอง
+   ยิ่งใกล้กลางโซน คะแนนจังหวะยิ่งสูง (0–1 ต่อเกียร์)
+
+   🪤 จับเวลาด้วย requestAnimationFrame ไม่ใช่ setInterval
+      แท็บที่ถูกพับไว้ interval จะเพี้ยน ⇒ ตัวชี้กระโดด กดไม่ทัน */
+var GEARS = 4;
+var raceState = null;
+
+function openRace(truck){
+  var el = document.getElementById("race");
+  el.hidden = false;
+  raceState = { gear: 0, hits: [], pos: 0, dir: 1, speed: 1.35, running: false, truck: truck, raf: 0 };
+  el.innerHTML =
+    '<div class="road">'
+    + '<div class="gear">เกียร์ <b id="rg">1</b> / ' + GEARS + '</div>'
+    + '<div class="clock" id="rclock">0.00</div>'
+    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '.png" alt="">'
+    + '</div>'
+    + '<div class="meter" id="rmeter">'
+    + '<div class="zone" style="left:58%;width:24%"></div>'
+    + '<div class="zone mid" style="left:66%;width:8%"></div>'
+    + '<div class="cur" id="rcur" style="left:0%"></div>'
+    + '</div>'
+    + '<div class="hit" id="rhit">&nbsp;</div>'
+    + '<button class="big" id="rbtn">เริ่มวิ่ง</button>'
+    + '<button class="big ghost" id="rclose">กลับเข้าอู่</button>';
+
+  document.getElementById("rbtn").addEventListener("click", tapGear);
+  document.getElementById("rclose").addEventListener("click", closeRace);
+}
+
+function closeRace(){
+  if (raceState && raceState.raf) cancelAnimationFrame(raceState.raf);
+  raceState = null;
+  document.getElementById("race").hidden = true;
+  loadedGarage = false;
+  loadGarage();
+}
+
+function tapGear(){
+  var st = raceState;
+  if (!st) return;
+
+  /* กดครั้งแรก = ออกตัว */
+  if (!st.running){
+    st.running = true;
+    st.t0 = performance.now();
+    document.getElementById("rcar").classList.add("go");
+    document.getElementById("rbtn").textContent = "เปลี่ยนเกียร์";
+    tick();
+    return;
+  }
+
+  /* กดเปลี่ยนเกียร์ — ให้คะแนนตามระยะห่างจากกลางโซน (70%) */
+  var d = Math.abs(st.pos - 70);
+  var score = d <= 4 ? 1 : d <= 12 ? 1 - (d - 4) / 8 * 0.6 : d <= 25 ? 0.25 : 0;
+  st.hits.push(Math.round(score * 100) / 100);
+  st.gear += 1;
+
+  var hit = document.getElementById("rhit");
+  hit.textContent = score >= 1 ? "เป๊ะ!" : score >= 0.5 ? "ดี" : score > 0 ? "พอได้" : "พลาด";
+  hit.style.color = score >= 0.5 ? "var(--gold2)" : score > 0 ? "var(--dim)" : "var(--red2)";
+
+  if (st.gear >= GEARS) return finishRace();
+  document.getElementById("rg").textContent = st.gear + 1;
+  st.speed += 0.35;   /* เกียร์สูงขึ้น ตัวชี้เร็วขึ้น */
+}
+
+function tick(){
+  var st = raceState;
+  if (!st || !st.running) return;
+  st.pos += st.dir * st.speed;
+  if (st.pos >= 100) { st.pos = 100; st.dir = -1; }
+  if (st.pos <= 0) { st.pos = 0; st.dir = 1; }
+  document.getElementById("rcur").style.left = st.pos + "%";
+  document.getElementById("rclock").textContent = ((performance.now() - st.t0) / 1000).toFixed(2);
+  st.raf = requestAnimationFrame(tick);
+}
+
+function finishRace(){
+  var st = raceState;
+  st.running = false;
+  cancelAnimationFrame(st.raf);
+  var el = document.getElementById("race");
+  el.innerHTML = '<div class="res"><div class="sub">กำลังจับเวลา…</div></div>';
+
+  fetch("/garage/api/run", {
+    method: "POST", credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ hits: st.hits }),
+  })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error) {
+        el.innerHTML = '<div class="res"><div class="sub">' + ((d && d.error) || "วิ่งไม่สำเร็จ") + '</div></div>'
+          + '<button class="big" id="rclose2">กลับเข้าอู่</button>';
+        return document.getElementById("rclose2").addEventListener("click", closeRace);
+      }
+      var sec = (d.timeMs / 1000).toFixed(2);
+      el.innerHTML = '<div class="res">'
+        + '<div class="t">' + sec + '<small>วินาที</small></div>'
+        + (d.best ? '<div class="pb">🏆 สถิติใหม่ของตัวเอง</div>' : '')
+        + '<div class="sub">จังหวะเกียร์ <b>' + d.timing + '</b> / 10'
+        + ' · แรงม้า <b>' + d.hp + '</b><br>'
+        + 'สภาพรถเหลือ <b>' + d.condition + '%</b>'
+        + ' · วันนี้วิ่งได้อีก <b>' + d.left + '</b> รอบ'
+        + (d.warn ? '<br><span style="color:#ffb4b4">' + d.warn + '</span>' : '')
+        + '</div></div>'
+        + (d.left > 0 ? '<button class="big" id="ragain">วิ่งอีกรอบ</button>' : '')
+        + '<button class="big ghost" id="rclose2">กลับเข้าอู่</button>';
+      document.getElementById("rclose2").addEventListener("click", closeRace);
+      var again = document.getElementById("ragain");
+      if (again) again.addEventListener("click", function(){ openRace(st.truck); });
+    })
+    .catch(function(){
+      el.innerHTML = '<div class="res"><div class="sub">ต่อเน็ตไม่ได้</div></div>'
+        + '<button class="big" id="rclose2">กลับเข้าอู่</button>';
+      document.getElementById("rclose2").addEventListener("click", closeRace);
+    });
+}
+
+/* ───────────── 🏆 กระดานอันดับ ───────────── */
+function loadBoard(){
+  fetch("/garage/api/board", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d && d.off) return fail("boardbox", "ยังไม่พร้อมใช้งาน", d.why || "");
+      if (!d || d.error) return fail("boardbox", "เปิดกระดานไม่ได้", (d && d.error) || "");
+      drawBoard(d);
+    })
+    .catch(function(){ fail("boardbox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function drawBoard(d){
+  if (!d.rows.length){
+    return fail("boardbox", "ยังไม่มีใครวิ่ง", "เป็นคนแรกที่ขึ้นกระดานสิ");
+  }
+  var meOnBoard = d.me && d.rows.some(function(r){ return r.login === d.me.login; });
+  var h = d.rows.map(function(r){ return lbRow(r, d.me && r.login === d.me.login); }).join("");
+
+  /* อันดับตัวเองอยู่นอก 20 อันดับแรก = โชว์แยกข้างล่าง */
+  if (d.me && !meOnBoard) h += '<div style="height:9px"></div>' + lbRow(d.me, true);
+
+  h += '<div class="hint">มีคนขึ้นกระดานแล้ว <b>' + d.total + '</b> คน'
+    + (d.me ? '' : '<br>วิ่งสักรอบแล้วชื่อจะขึ้นที่นี่') + '</div>';
+  document.getElementById("boardbox").innerHTML = h;
+}
+
+function lbRow(r, isMe){
+  var top = r.rank <= 3 ? " top" + r.rank : "";
+  var medal = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : r.rank;
+  return '<div class="lb' + (isMe ? " me" : "") + top + '">'
+    + '<div class="no">' + medal + '</div>'
+    + '<div class="nm">' + r.nickname + (isMe ? " · คุณ" : "")
+    + '<small>รถระดับ ' + r.tier + '</small></div>'
+    + '<div class="tm">' + (r.timeMs / 1000).toFixed(2) + '<small>วิ</small></div>'
+    + '</div>';
+}
+
 /* ───────────── สลับหน้า ───────────── */
 function go(pg){
-  ["garage", "tune", "work"].forEach(function(p){
+  ["garage", "tune", "board", "work"].forEach(function(p){
     document.getElementById("pg-" + p).hidden = p !== pg;
   });
   document.querySelectorAll(".tab[data-pg]").forEach(function(b){
@@ -517,6 +739,7 @@ function go(pg){
   });
   if (pg === "garage") loadGarage();
   else if (pg === "tune") loadShelf();
+  else if (pg === "board") loadBoard();
   else loadWork();
   window.scrollTo(0, 0);
 }
@@ -542,5 +765,6 @@ wireSoon();
 /* เปิดมาที่หน้าอู่รถก่อน — เป็นหน้าแรกของแอปตามสเปก */
 go("garage");
 </script>
+<div class="rc" id="race" hidden></div>
 </body>
 </html>

@@ -19,6 +19,7 @@
 const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
 const { statsOf, runsLeft } = require("./game-truck");
 const shop = require("./game-shop");
+const race = require("./game-race");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -308,7 +309,70 @@ function createGameSync(supabase, pacredGet) {
     return { error: "ไม่รู้ว่าจะซื้ออะไร" };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /**
+   * 🏁 วิ่งหนึ่งรอบ
+   *
+   * 🪤 ลงผลก่อน แล้วค่อยอัปเดตสถิติ — เหมือนตอนซื้อของ
+   *    ถ้าลงผลไม่ได้แต่สถิติขึ้นไปแล้ว จะมีคนที่สถิติดีแต่ไม่มีรอบวิ่งรองรับ
+   */
+  async function run(login, hits) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const day = shop.today();
+    const done = await supabase.from(T_RUN).select("id").eq("login", who).eq("day", day).limit(50);
+    if (done.error) return { error: "อ่านรอบที่วิ่งไปแล้วไม่ได้" };
+
+    const gate = race.canRace((done.data || []).length);
+    if (!gate.ok) return { error: gate.error };
+
+    const w = await walletOf(who);
+    if (w.error) return w;
+
+    const p = await supabase.from(T_PLAYER)
+      .select("truck_tier, condition, accuracy, best_time_ms").eq("login", who).maybeSingle();
+    if (p.error) return { error: "อ่านรถไม่ได้" };
+    const row = p.data || {};
+
+    const r = race.raceOnce(
+      { truck_tier: row.truck_tier, condition: row.condition },
+      w.items, row.accuracy, hits,
+    );
+
+    /* ① ลงผลรอบนี้ */
+    const ins = await supabase.from(T_RUN)
+      .insert({ login: who, day, time_ms: r.timeMs, power: r.power });
+    if (ins.error) return { error: "บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้ง" };
+
+    /* ② สถิติ + สภาพรถ */
+    const best = race.isBest(r.timeMs, row.best_time_ms);
+    const patch = { login: who, condition: r.conditionAfter, updated_at: new Date().toISOString() };
+    if (best) patch.best_time_ms = r.timeMs;
+    const up = await supabase.from(T_PLAYER).upsert(patch, { onConflict: "login" });
+    /* 🪤 ผลรอบลงแล้ว อัปเดตสถิติพลาด = บอกไปตรงๆ ไม่เงียบ
+       (รอบนับไปแล้วจริง จะถือว่าล้มทั้งหมดก็ไม่ถูก) */
+    if (up.error) return { ok: true, timeMs: r.timeMs, best: false, warn: "บันทึกสถิติไม่สำเร็จ" };
+
+    return {
+      ok: true, timeMs: r.timeMs, best, timing: r.timing,
+      hp: r.hp, grip: r.grip, condition: r.conditionAfter,
+      bestMs: best ? r.timeMs : Number(row.best_time_ms) || null,
+      left: gate.left - 1,
+    };
+  }
+
+  /** 🏆 กระดานอันดับ — เร็วสุดขึ้นก่อน */
+  async function board(login) {
+    const who = String(login || "").trim();
+    const { data, error } = await supabase.from(T_PLAYER)
+      .select("login, nickname, best_time_ms, truck_tier").limit(500);
+    if (error) return { error: "อ่านกระดานไม่ได้" };
+    const rows = race.rankOf(data || []);
+    const me = rows.find((r) => r.login === who) || null;
+    return { ok: true, rows: rows.slice(0, 20), me, total: rows.length };
+  }
+
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

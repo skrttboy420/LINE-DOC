@@ -35,7 +35,7 @@ function readPage() {
 }
 
 /** ชนิดรูปที่ยอมให้เปิด */
-const ART_KINDS = ["truck", "bg", "parts", "ui"];
+const ART_KINDS = ["truck", "bg", "parts", "ui", "fx", "snd", "char"];
 
 /**
  * 🔒 ด่านชื่อไฟล์รูป — คืน path ที่ปลอดภัย หรือ null ถ้าไม่ผ่าน
@@ -48,7 +48,7 @@ function artPathOf(kind, file) {
   const k = String(kind || "");
   const f = String(file || "");
   if (!ART_KINDS.includes(k)) return null;
-  if (!/^[a-zA-Z0-9-]+\.(png|jpg|webp)$/.test(f)) return null;
+  if (!/^[a-zA-Z0-9-]+\.(png|jpg|webp|wav|mp3)$/.test(f)) return null;
   return k + "/" + f;
 }
 
@@ -193,6 +193,27 @@ function mountGarage(app, session, game) {
       res.json(await game.board(who));
     } catch (e) {
       res.json({ error: (e && e.message) || "เปิดกระดานไม่ได้" });
+    }
+  });
+
+  /* ── 🏅 ภารกิจ ─────────────────────────────────────────────── */
+  app.get("/garage/api/quests", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.quests(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดภารกิจไม่ได้" });
+    }
+  });
+
+  app.post("/garage/api/claim", express.json({ limit: "2kb" }), async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.claim(who, (req.body && req.body.key) || ""));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "รับรางวัลไม่สำเร็จ" });
     }
   });
 

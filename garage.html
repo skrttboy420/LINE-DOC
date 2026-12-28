@@ -70,14 +70,56 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 [hidden]{display:none !important}
 .rc{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;
   align-items:center;justify-content:center;padding:18px}
-.rc .road{position:relative;width:100%;max-width:420px;aspect-ratio:3/2;border-radius:16px;overflow:hidden;
-  background:linear-gradient(180deg,#141418,#0b0b0e);border:1px solid var(--line)}
-.rc .road::before{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;
-  background:repeating-linear-gradient(90deg,#1c1c22 0 42px,#242430 42px 84px)}
-.rc .car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:76%;max-width:300px;
-  filter:drop-shadow(0 16px 20px rgba(0,0,0,.65));transition:transform .18s}
-.rc .car.go{animation:shake .12s infinite}
-@keyframes shake{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,-52%)}}
+/* 🏁 ฉากวิ่ง — ชั้นซ้อนกันให้รู้สึกว่าพุ่งไปข้างหน้า
+   ① สนามจริงอยู่หลังสุด ซูมช้าๆ ② ถนนเลื่อนลง ③ เส้นความเร็ว ④ รถ ⑤ ควัน */
+.rc .road{position:relative;width:100%;max-width:420px;aspect-ratio:4/5;border-radius:16px;overflow:hidden;
+  background:#07070a;border:1px solid var(--line)}
+
+/* ① สนามจริง */
+.rc .bgz{position:absolute;inset:-6%;background:url(/garage/art/bg/track.jpg) center top/cover no-repeat;
+  transform:scale(1);transition:transform .4s linear;opacity:1}
+.rc .bgz.go{animation:zoomin 2.4s linear infinite}
+@keyframes zoomin{0%{transform:scale(1)}100%{transform:scale(1.16)}}
+
+/* ② ถนนเลื่อน — เส้นกลางถนนวิ่งเข้าหาเรา (ตัวที่ทำให้รู้สึกว่ากำลังวิ่ง) */
+.rc .lane{position:absolute;left:0;right:0;bottom:0;height:62%;overflow:hidden;z-index:2;
+  background:linear-gradient(180deg,rgba(7,7,10,0),rgba(7,7,10,.55) 40%,rgba(7,7,10,.9))}
+.rc .lane i{position:absolute;left:50%;background:#fff;border-radius:4px;
+  box-shadow:0 0 16px rgba(255,255,255,.5)}
+/* เส้นขอบถนน 2 ข้าง — ช่วยให้เห็นว่ากำลังพุ่งไปข้างหน้า */
+.rc .lane u{position:absolute;background:#e8b06a;border-radius:3px;opacity:.75;
+  box-shadow:0 0 12px rgba(232,176,106,.45)}
+
+/* ③ เส้นความเร็วริมจอ */
+.rc .zip{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
+.rc .zip.go{opacity:1}
+.rc .zip i{position:absolute;width:2px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.55),transparent);
+  animation:zip .5s linear infinite}
+@keyframes zip{0%{transform:translateY(-40%);opacity:0}20%{opacity:.8}100%{transform:translateY(160%);opacity:0}}
+
+/* ④ รถ */
+.rc .car{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);width:58%;max-width:215px;z-index:4;
+  filter:drop-shadow(0 14px 18px rgba(0,0,0,.8))}
+.rc .car.go{animation:shake .1s infinite}
+@keyframes shake{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+
+/* ⑤ ควัน + ไฟท่อ — พื้นดำของรูปหายเองด้วย screen */
+.rc .puff{position:absolute;z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:0}
+.rc .smoke{left:50%;bottom:0;width:72%;z-index:3;transform:translateX(-50%)}
+.rc .smoke.on{animation:puff .7s ease-out}
+@keyframes puff{0%{opacity:.8;transform:translateX(-50%) scale(.45)}100%{opacity:0;transform:translateX(-50%) scale(1.6) translateY(30px)}}
+.rc .flame{left:44%;bottom:1%;width:26%;z-index:5;transform:translateX(-50%) rotate(90deg)}
+.rc .flame.on{animation:flame .35s ease-out}
+@keyframes flame{0%{opacity:1;transform:translateX(-50%) rotate(90deg) scale(.5)}100%{opacity:0;transform:translateX(-50%) rotate(90deg) scale(1.15)}}
+.rc .spark{left:50%;top:40%;width:72%;transform:translate(-50%,-50%)}
+.rc .spark.on{animation:spark .45s ease-out}
+@keyframes spark{0%{opacity:.95;transform:translate(-50%,-50%) scale(.5)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.4)}}
+
+/* ไฟแดงตอนออกตัว */
+.rc .light{position:absolute;left:50%;top:9%;transform:translateX(-50%);z-index:5;display:flex;gap:9px}
+.rc .light b{width:17px;height:17px;border-radius:50%;background:#2a2a33;box-shadow:inset 0 0 6px rgba(0,0,0,.6)}
+.rc .light b.r{background:#e03c3c;box-shadow:0 0 14px rgba(224,60,60,.85)}
+.rc .light b.g{background:#3ddc6b;box-shadow:0 0 16px rgba(61,220,107,.9)}
 .rc .gear{position:absolute;left:12px;top:11px;z-index:3;font-size:12px;background:rgba(8,8,10,.75);
   border:1px solid var(--line);border-radius:9px;padding:5px 11px}
 .rc .gear b{color:var(--gold2);font-size:15px}
@@ -104,6 +146,31 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .rc .res .sub b{color:var(--gold2)}
 .rc .pb{display:inline-block;margin-top:11px;background:rgba(240,168,74,.16);color:var(--gold2);
   border:1px solid rgba(240,168,74,.45);border-radius:20px;padding:6px 15px;font-size:13px;font-weight:600}
+
+/* ── 🏅 ภารกิจ ── */
+.qs{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:10px}
+.qs.ready{border-color:rgba(240,168,74,.55);background:linear-gradient(135deg,rgba(240,168,74,.11),transparent)}
+.qs.got{opacity:.55}
+.qs .hd{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.qs .ic{flex:0 0 36px;height:36px;border-radius:10px;background:#1d1d24;display:grid;place-items:center;font-size:18px}
+.qs.ready .ic{background:rgba(240,168,74,.2)}
+.qs .tt{flex:1;min-width:0}
+.qs .tt b{display:block;font-size:13.5px;font-weight:600;margin-bottom:3px}
+.qs .tt small{color:var(--dim);font-size:11.5px;line-height:1.5;display:block}
+.qs .num{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:12px}
+.qs .num .l{color:var(--dim)}
+.qs .num .l b{color:var(--txt);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.qs .num .r{color:var(--gold2);font-weight:600}
+.qs .trk2{height:9px;border-radius:6px;background:#1d1d23;overflow:hidden}
+.qs .fil2{height:100%;border-radius:6px;background:linear-gradient(90deg,#d62a2a,var(--gold));
+  transition:width .6s cubic-bezier(.3,1,.5,1)}
+.qs.ready .fil2{background:linear-gradient(90deg,var(--gold),#ffd089)}
+.qs .gift{margin-top:11px;display:flex;align-items:center;gap:9px}
+.qs .gift span{flex:1;font-size:12px;color:var(--dim)}
+.qs .gift span b{color:var(--gold2)}
+.qs .gift button{border:0;border-radius:10px;padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;
+  background:var(--gold);color:#1a1208;cursor:pointer;white-space:nowrap}
+.qs .gift button:disabled{background:#26262e;color:#6b6b76;cursor:default;font-weight:500}
 
 /* ── 🏆 กระดานอันดับ ── */
 .lb{display:flex;gap:11px;align-items:center;background:var(--card);border:1px solid var(--line);
@@ -243,7 +310,10 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 
 <!-- 🏆 สถิติ -->
 <div class="wrap" id="pg-board" hidden>
-  <h2>กระดานอันดับ · เวลาที่ดีที่สุด</h2>
+  <h2 id="qhead">ภารกิจสัปดาห์นี้</h2>
+  <div id="questbox"><div class="msg">กำลังโหลด…</div></div>
+
+  <h2 style="margin-top:22px">กระดานอันดับ · เวลาที่ดีที่สุด</h2>
   <div id="boardbox"><div class="msg">กำลังโหลด…</div></div>
 </div>
 
@@ -575,6 +645,104 @@ document.querySelectorAll("#seg button").forEach(function(b){
 
    🪤 จับเวลาด้วย requestAnimationFrame ไม่ใช่ setInterval
       แท็บที่ถูกพับไว้ interval จะเพี้ยน ⇒ ตัวชี้กระโดด กดไม่ทัน */
+
+/* ───── 🔊 เสียง ─────
+   🪤 เบราว์เซอร์ห้ามเล่นเสียงก่อนคนแตะจอ ⇒ สร้างตอนกดปุ่มเท่านั้น
+      และเก็บไว้ใช้ซ้ำ ไม่สร้างใหม่ทุกครั้ง (กดเกียร์รัวๆ จะค้าง) */
+var SND = {};
+function sfx(name, vol){
+  try {
+    var a = SND[name];
+    if (!a) { a = SND[name] = new Audio("/garage/art/snd/" + name); a.preload = "auto"; }
+    a.volume = vol === undefined ? 0.8 : vol;
+    a.currentTime = 0;
+    var p = a.play();
+    if (p && p.catch) p.catch(function(){});   /* เล่นไม่ได้ก็ไม่เป็นไร เกมต้องเดินต่อ */
+  } catch (e) {}
+}
+function sfxStop(name){
+  var a = SND[name];
+  if (a) { try { a.pause(); a.currentTime = 0; } catch (e) {} }
+}
+
+/* ───── เส้นกลางถนน ─────
+   วาดเส้นเป็นช่วงๆ แล้วเลื่อนเข้าหาเรา ยิ่งใกล้ยิ่งใหญ่/เร็ว (มุมมองคนขับ) */
+var LANES = 7;
+function buildLane(){
+  var box = document.getElementById("rlane");
+  if (!box) return;
+  var h = "";
+  for (var i = 0; i < LANES; i++) h += '<i></i>';
+  for (var k = 0; k < LANES; k++) h += '<u></u><u></u>';
+  box.innerHTML = h;
+  var zip = document.getElementById("rzip");
+  var z = "";
+  for (var j = 0; j < 8; j++){
+    var x = j < 4 ? (3 + j * 4) : (97 - (j - 4) * 4);
+    z += '<i style="left:' + x + '%;height:' + (18 + (j % 3) * 10) + '%;animation-delay:' + (j * 0.06) + 's"></i>';
+  }
+  zip.innerHTML = z;
+}
+
+/* เลื่อนเส้นถนน — p = 0 (ไกล) → 1 (ใกล้เรา) */
+function drawLane(off){
+  var box = document.getElementById("rlane");
+  if (!box) return;
+  var mid = box.querySelectorAll("i"), side = box.querySelectorAll("u");
+
+  /* เส้นกลางถนน */
+  for (var i = 0; i < mid.length; i++){
+    var p = ((i / LANES) + off) % 1;
+    var e = Math.pow(p, 2.3);            /* ใกล้เรา = ขยับเร็วขึ้นมาก (มุมมองลึก) */
+    var w = 5 + e * 16;
+    mid[i].style.bottom = (4 + e * 78) + "%";
+    mid[i].style.height = (3 + e * 26) + "px";
+    mid[i].style.width = w + "px";
+    mid[i].style.marginLeft = (-w / 2) + "px";
+    mid[i].style.opacity = (0.3 + p * 0.65).toFixed(2);
+  }
+
+  /* ขอบถนน 2 ข้าง — ยิ่งใกล้ยิ่งถ่างออกจากกลางจอ */
+  for (var j = 0; j < side.length; j++){
+    var idx = Math.floor(j / 2), left = j % 2 === 0;
+    var q = ((idx / LANES) + off) % 1;
+    var d = Math.pow(q, 2.3);
+    var sw = 4 + d * 13;
+    side[j].style.bottom = (4 + d * 78) + "%";
+    side[j].style.height = (3 + d * 22) + "px";
+    side[j].style.width = sw + "px";
+    side[j].style.left = (left ? 50 - 6 - d * 46 : 50 + 6 + d * 46) + "%";
+    side[j].style.marginLeft = (-sw / 2) + "px";
+    side[j].style.opacity = (0.2 + q * 0.6).toFixed(2);
+  }
+}
+
+/* ───── ไฟออกตัว 3-2-1 ───── */
+function countdown(done){
+  var L = document.getElementById("rlight");
+  if (!L) return done();
+  var b = L.children, i = 0;
+  (function step(){
+    if (i < 3){
+      b[i].className = "r";
+      sfx("beep.wav", 0.5);
+      i += 1;
+      return setTimeout(step, 620);
+    }
+    for (var k = 0; k < 3; k++) b[k].className = "g";
+    setTimeout(function(){ L.style.display = "none"; }, 420);
+    done();
+  })();
+}
+
+function fxOn(id, cls){
+  var e = document.getElementById(id);
+  if (!e) return;
+  e.classList.remove(cls);
+  void e.offsetWidth;        /* บังคับให้เบราว์เซอร์เริ่ม animation ใหม่ */
+  e.classList.add(cls);
+}
+
 var GEARS = 4;
 var raceState = null;
 
@@ -584,9 +752,16 @@ function openRace(truck){
   raceState = { gear: 0, hits: [], pos: 0, dir: 1, speed: 1.35, running: false, truck: truck, raf: 0 };
   el.innerHTML =
     '<div class="road">'
+    + '<div class="bgz" id="rbg"></div>'
+    + '<div class="lane" id="rlane"></div>'
+    + '<div class="zip" id="rzip"></div>'
+    + '<div class="light" id="rlight"><b></b><b></b><b></b></div>'
     + '<div class="gear">เกียร์ <b id="rg">1</b> / ' + GEARS + '</div>'
     + '<div class="clock" id="rclock">0.00</div>'
-    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '.png" alt="">'
+    + '<img class="puff smoke" id="rsmoke" src="/garage/art/fx/smoke.png" alt="">'
+    + '<img class="puff flame" id="rflame" src="/garage/art/fx/flame.png" alt="">'
+    + '<img class="puff spark" id="rspark" src="/garage/art/fx/spark.png" alt="">'
+    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-back.png" alt="">'
     + '</div>'
     + '<div class="meter" id="rmeter">'
     + '<div class="zone" style="left:58%;width:24%"></div>'
@@ -597,11 +772,14 @@ function openRace(truck){
     + '<button class="big" id="rbtn">เริ่มวิ่ง</button>'
     + '<button class="big ghost" id="rclose">กลับเข้าอู่</button>';
 
+  buildLane();
+  drawLane(0);
   document.getElementById("rbtn").addEventListener("click", tapGear);
   document.getElementById("rclose").addEventListener("click", closeRace);
 }
 
 function closeRace(){
+  sfxStop("start.wav");
   if (raceState && raceState.raf) cancelAnimationFrame(raceState.raf);
   raceState = null;
   document.getElementById("race").hidden = true;
@@ -615,11 +793,22 @@ function tapGear(){
 
   /* กดครั้งแรก = ออกตัว */
   if (!st.running){
-    st.running = true;
-    st.t0 = performance.now();
-    document.getElementById("rcar").classList.add("go");
-    document.getElementById("rbtn").textContent = "เปลี่ยนเกียร์";
-    tick();
+    if (st.starting) return;             /* กดซ้ำระหว่างนับถอยหลัง = ไม่ทำอะไร */
+    st.starting = true;
+    var btn = document.getElementById("rbtn");
+    btn.textContent = "เตรียมตัว…";
+    countdown(function(){
+      if (!raceState) return;            /* ปิดหน้าไปแล้วระหว่างนับ */
+      st.running = true;
+      st.t0 = performance.now();
+      document.getElementById("rcar").classList.add("go");
+      document.getElementById("rbg").classList.add("go");
+      document.getElementById("rzip").classList.add("go");
+      btn.textContent = "เปลี่ยนเกียร์";
+      sfx("start.wav", 0.75);
+      fxOn("rsmoke", "on");
+      tick();
+    });
     return;
   }
 
@@ -633,6 +822,11 @@ function tapGear(){
   hit.textContent = score >= 1 ? "เป๊ะ!" : score >= 0.5 ? "ดี" : score > 0 ? "พอได้" : "พลาด";
   hit.style.color = score >= 0.5 ? "var(--gold2)" : score > 0 ? "var(--dim)" : "var(--red2)";
 
+  sfx("rev.wav", 0.7);
+  fxOn("rflame", "on");
+  if (score >= 1) fxOn("rspark", "on");
+  st.lanePush = 0.08;                    /* กระชากเส้นถนนให้รู้สึกว่าเร่ง */
+
   if (st.gear >= GEARS) return finishRace();
   document.getElementById("rg").textContent = st.gear + 1;
   st.speed += 0.35;   /* เกียร์สูงขึ้น ตัวชี้เร็วขึ้น */
@@ -641,6 +835,12 @@ function tapGear(){
 function tick(){
   var st = raceState;
   if (!st || !st.running) return;
+
+  /* ฉาก: เลื่อนเส้นถนน เร็วขึ้นตามเกียร์ */
+  st.lane = (st.lane || 0) + 0.011 + st.gear * 0.004 + (st.lanePush || 0);
+  if (st.lanePush) st.lanePush = Math.max(0, st.lanePush - 0.004);
+  drawLane(st.lane % 1);
+
   st.pos += st.dir * st.speed;
   if (st.pos >= 100) { st.pos = 100; st.dir = -1; }
   if (st.pos <= 0) { st.pos = 0; st.dir = 1; }
@@ -653,6 +853,7 @@ function finishRace(){
   var st = raceState;
   st.running = false;
   cancelAnimationFrame(st.raf);
+  sfxStop("start.wav");
   var el = document.getElementById("race");
   el.innerHTML = '<div class="res"><div class="sub">กำลังจับเวลา…</div></div>';
 
@@ -669,6 +870,7 @@ function finishRace(){
         return document.getElementById("rclose2").addEventListener("click", closeRace);
       }
       var sec = (d.timeMs / 1000).toFixed(2);
+      if (d.best) sfx("coin.mp3", 0.85);
       el.innerHTML = '<div class="res">'
         + '<div class="t">' + sec + '<small>วินาที</small></div>'
         + (d.best ? '<div class="pb">🏆 สถิติใหม่ของตัวเอง</div>' : '')
@@ -689,6 +891,70 @@ function finishRace(){
         + '<button class="big" id="rclose2">กลับเข้าอู่</button>';
       document.getElementById("rclose2").addEventListener("click", closeRace);
     });
+}
+
+
+/* ───────────── 🏅 ภารกิจ ───────────── */
+var QICON = { boxes: "📦", photos: "📸", runs: "✅", pit: "🤝" };
+
+function loadQuests(){
+  fetch("/garage/api/quests", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d && d.off) return fail("questbox", "ยังไม่พร้อมใช้งาน", d.why || "");
+      if (!d || d.error) return fail("questbox", "เปิดภารกิจไม่ได้", (d && d.error) || "");
+      drawQuests(d);
+    })
+    .catch(function(){ fail("questbox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function drawQuests(d){
+  if (d.from) document.getElementById("qhead").textContent =
+    "ภารกิจสัปดาห์นี้ · " + thDay(d.from) + " – " + thDay(d.to);
+
+  document.getElementById("questbox").innerHTML = d.quests.map(function(q){
+    var cls = q.taken ? " got" : q.canClaim ? " ready" : "";
+    /* 🔑 ภูมสั่ง: ต้องเห็นชัดว่าทำได้เท่าไหร่ และเหลืออีกเท่าไหร่ */
+    var right = q.taken ? "รับแล้ว" : q.done ? "ครบแล้ว!" : "เหลืออีก " + q.left + " " + q.unit;
+    return '<div class="qs' + cls + '">'
+      + '<div class="hd"><div class="ic">' + (QICON[q.key] || "🏅") + '</div>'
+      + '<div class="tt"><b>' + q.name + '</b><small>' + q.how + '</small></div></div>'
+      + '<div class="num"><span class="l">ทำได้ <b>' + q.now + '</b> / ' + q.goal + ' ' + q.unit + '</span>'
+      + '<span class="r">' + right + '</span></div>'
+      + '<div class="trk2"><div class="fil2" style="width:' + q.percent + '%"></div></div>'
+      + '<div class="gift"><span>รางวัล <b>' + q.rewardName + '</b></span>'
+      + '<button data-claim="' + q.key + '"' + (q.canClaim ? "" : " disabled") + '>'
+      + (q.taken ? "ได้แล้ว" : q.canClaim ? "🎁 กดรับ" : "ยังไม่ครบ") + '</button></div>'
+      + '</div>';
+  }).join("");
+
+  document.querySelectorAll("[data-claim]").forEach(function(b){
+    b.addEventListener("click", function(){
+      if (b.disabled || busy) return;
+      busy = true;
+      b.disabled = true; b.textContent = "…";
+      fetch("/garage/api/claim", {
+        method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: b.dataset.claim }),
+      })
+        .then(function(r){ return r.json(); })
+        .then(function(x){
+          busy = false;
+          if (!x || x.error) { b.disabled = false; b.textContent = "🎁 กดรับ"; return toast((x && x.error) || "รับไม่สำเร็จ", false); }
+          sfx("coin.mp3", 0.9);
+          toast("ได้ " + x.got + " แล้ว!", true);
+          shelfData = null; loadedGarage = false;   /* ของเปลี่ยน รถแรงขึ้น */
+          loadQuests();
+        })
+        .catch(function(){ busy = false; b.disabled = false; b.textContent = "🎁 กดรับ"; toast("ต่อเน็ตไม่ได้", false); });
+    });
+  });
+}
+
+function thDay(iso){
+  var p = String(iso || "").split("-");
+  return p.length === 3 ? Number(p[2]) + "/" + Number(p[1]) : iso;
 }
 
 /* ───────────── 🏆 กระดานอันดับ ───────────── */
@@ -739,7 +1005,7 @@ function go(pg){
   });
   if (pg === "garage") loadGarage();
   else if (pg === "tune") loadShelf();
-  else if (pg === "board") loadBoard();
+  else if (pg === "board") { loadQuests(); loadBoard(); }
   else loadWork();
   window.scrollTo(0, 0);
 }

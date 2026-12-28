@@ -32,9 +32,33 @@ ok("🔴 ชื่อที่ถอดรหัสแล้วกลายเ�
   assert.equal(artPathOf("truck", decodeURIComponent("%2e%2e%2f.env")), null);
 });
 
-ok("🔴 นามสกุลที่ไม่ใช่รูป = ไม่ผ่าน", () => {
-  for (const bad of ["index.js", "x.env", "a.sql", "b.html", "c.json", "d.png.js"])
+ok("🔴 นามสกุลที่ไม่ได้เปิดไว้ = ไม่ผ่าน", () => {
+  for (const bad of ["index.js", "x.env", "a.sql", "b.html", "c.json", "d.png.js", "e.exe", "f.sh"])
     assert.equal(artPathOf("truck", bad), null, "หลุด: " + bad);
+});
+
+ok("เสียงกับเอฟเฟกต์เปิดให้โหลดได้", () => {
+  assert.equal(artPathOf("snd", "start.wav"), "snd/start.wav");
+  assert.equal(artPathOf("snd", "coin.mp3"), "snd/coin.mp3");
+  assert.equal(artPathOf("fx", "flame.png"), "fx/flame.png");
+});
+
+ok("🔊 ไฟล์เสียงที่หน้าวิ่งเรียกใช้ มีครบ", () => {
+  const dir = path.join(__dirname, "game-art", "snd");
+  for (const f of ["start.wav", "rev.wav", "beep.wav", "coin.mp3"])
+    assert.ok(fs.existsSync(path.join(dir, f)), "ไม่มีเสียง: " + f);
+  /* 🪤 เสียงใหญ่เกิน = คนเปิดด้วยเน็ตมือถือจะรอนาน หรือเสียงมาไม่ทันจังหวะ */
+  for (const f of fs.readdirSync(dir)) {
+    const kb = fs.statSync(path.join(dir, f)).size / 1024;
+    assert.ok(kb <= 200, f + " ใหญ่ " + kb.toFixed(0) + " KB");
+  }
+});
+
+ok("🎆 เอฟเฟกต์ที่หน้าวิ่งเรียกใช้ มีครบ", () => {
+  const dir = path.join(__dirname, "game-art", "fx");
+  for (const f of ["flame.png", "smoke.png", "spark.png"])
+    assert.ok(fs.existsSync(path.join(dir, f)), "ไม่มีเอฟเฟกต์: " + f);
+  assert.ok(fs.existsSync(path.join(__dirname, "game-art", "bg", "track.jpg")), "ไม่มีฉากสนาม");
 });
 
 ok("🔴 ชนิดที่ไม่ได้ลงทะเบียน = ไม่ผ่าน", () => {
@@ -48,7 +72,7 @@ ok("ค่าว่าง/เพี้ยน = ไม่ผ่าน ไม่�
 });
 
 ok("ชนิดที่ลงทะเบียนไว้ครบและไม่มีอันแปลกปลอม", () => {
-  assert.deepEqual(ART_KINDS, ["truck", "bg", "parts", "ui"]);
+  assert.deepEqual(ART_KINDS, ["truck", "bg", "parts", "ui", "fx", "snd", "char"]);
 });
 
 ok("🚚 รูปรถครบ 4 ระดับ ทั้งมุมหน้าและมุมท้าย + ฉากอู่", () => {

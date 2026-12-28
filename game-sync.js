@@ -20,6 +20,7 @@ const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
 const { statsOf, runsLeft } = require("./game-truck");
 const shop = require("./game-shop");
 const race = require("./game-race");
+const quest = require("./game-quest");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -372,7 +373,52 @@ function createGameSync(supabase, pacredGet) {
     return { ok: true, rows: rows.slice(0, 20), me, total: rows.length };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /** 🏅 ภารกิจสัปดาห์นี้ — ทำได้เท่าไหร่ เหลืออีกเท่าไหร่ */
+  async function quests(login) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const days = quest.weekDays(shop.today(), 7);
+    const earn = await supabase.from(T_EARN)
+      .select("kind, amount, detail").eq("login", who).in("day", days).limit(5000);
+    if (earn.error) return { error: "อ่านผลงานไม่ได้" };
+
+    const it = await supabase.from(T_ITEM).select("item_key").eq("login", who).limit(100);
+    if (it.error) return { error: "อ่านของไม่ได้" };
+    const items = (it.data || []).map((x) => x.item_key);
+
+    /* 🪤 รางวัลที่รับแล้วดูจาก "ของที่มี" เป็นหลัก ไม่ใช่รายการแยกต่างหาก
+       ⇒ ลบรายการทิ้งก็รับซ้ำไม่ได้ เพราะของยังอยู่ */
+    const list = quest.progressOf(earn.data || [], items, items);
+    return { ok: true, from: days[0], to: days[days.length - 1], quests: list };
+  }
+
+  /**
+   * 🎁 กดรับรางวัล
+   *
+   * 🔑 ลำดับเดียวกับการซื้อ — ลงของก่อน คีย์ไม่ซ้ำกันรับซ้ำเอง
+   *    รางวัลไม่ใช่เหรียญ จึงไม่มีขั้นหักเงิน
+   */
+  async function claim(login, key) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const q = await quests(who);
+    if (q.error) return q;
+
+    const gate = quest.canClaim(key, q.quests);
+    if (!gate.ok) return { error: gate.error };
+
+    const ins = await supabase.from(T_ITEM)
+      .insert({ login: who, item_key: gate.quest.reward, equipped: true });
+    if (ins.error) {
+      const dup = String(ins.error.code || "") === "23505" || /duplicate/i.test(ins.error.message || "");
+      return { error: dup ? "รับรางวัลนี้ไปแล้ว" : "รับรางวัลไม่สำเร็จ" };
+    }
+    return { ok: true, got: gate.quest.rewardName, key: gate.quest.reward };
+  }
+
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

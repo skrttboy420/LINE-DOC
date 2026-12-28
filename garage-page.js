@@ -196,6 +196,28 @@ function mountGarage(app, session, game) {
     }
   });
 
+  /* ── 🏅 ป้ายสะสม ───────────────────────────────────────────── */
+  app.get("/garage/api/badges", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.badges(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดป้ายไม่ได้" });
+    }
+  });
+
+  /* ── 🤝 แข่งทีม ────────────────────────────────────────────── */
+  app.get("/garage/api/team", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.teamMatch(req.query && req.query.days));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดผลแข่งไม่ได้" });
+    }
+  });
+
   /* ── 🏅 ภารกิจ ─────────────────────────────────────────────── */
   app.get("/garage/api/quests", async (req, res) => {
     const who = await whoOf(req, res);

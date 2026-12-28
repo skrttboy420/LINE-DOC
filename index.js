@@ -909,6 +909,8 @@ setInterval(function () {
   // 🔔 ตัวเฝ้าของ A.X.I.S. — เตือนเองก่อนคนถาม (ภูม 2026-12-18)
   //    เกาะรอบเดียวกัน แต่ข้างในเตือนห่างกันครึ่งชั่วโมง + เฉพาะเวลาทำงาน
   runAxisWatch().catch(e => console.error("[axis-watch]", (e && e.message) || e));
+  // 🔔 เด้งเหรียญของเกมโกดัง — เกาะรอบเดียวกัน ข้างในทำจริงทุก 15 นาที เฉพาะเวลาทำงาน
+  runCoinPing().catch(e => console.error("[garage/ping]", (e && e.message) || e));
   // 📅 เตือนงานพรุ่งนี้ — เกาะรอบเดียวกัน ข้างในส่งแค่วันละครั้งตอนเย็น
   runPlanWatch().catch(e => console.error("[plan-watch]", (e && e.message) || e));
   // 🔔 เตือนที่คนตั้งเอง — ส่งเฉพาะคนสั่ง (ภูม 2026-12-21)
@@ -2565,6 +2567,47 @@ mountJarvis(
 
 mountPlan(app, appSession, axisPlans);
 /* 🏁 อู่รถ — ดูว่าวันนี้ทำงานไปเท่าไหร่ (ภูม 2026-12-28) */
+/**
+ * 🔔 ส่งแจ้งเตือนเหรียญหาคนคนเดียว
+ *
+ * ⛔ ใช้แจ้งเตือนมือถือ (web push) ไม่ใช่ LINE
+ *    LINE มีโควตาเดือนละ 300 และตอนนี้เต็มแล้ว ถ้าใช้จะไปเบียดแจ้งเตือนงานจริง
+ *
+ * @returns {boolean} ส่งถึงจริงไหม (false = ยังไม่เปิดแจ้งเตือน / ไม่มีทะเบียน)
+ */
+let linkedCache = { at: 0, rows: [] };
+async function sendCoinPing(login, payload) {
+  try {
+    /* แคช 10 นาที — รอบเช็คเรียกบ่อย ไม่ต้องอ่านทะเบียนใหม่ทุกครั้ง */
+    if (Date.now() - linkedCache.at > 600000) {
+      linkedCache = { at: Date.now(), rows: (await staffRegistry.listLinked()) || [] };
+    }
+    const me = linkedCache.rows.find((s) => s && s.login === login && s.active !== false);
+    const uid = me && me.line_user_id;
+    if (!uid) return false;
+
+    const subs = await staffRegistry.pushSubs(uid);
+    if (!subs.length) return false;
+
+    const r = await require("./jarvis-push").sendToSubs(subs, payload);
+    if (r.dead && r.dead.length) await staffRegistry.removePushSub(uid, r.dead);
+    return r.sent > 0;
+  } catch (e) {
+    console.error("[garage/ping]", (e && e.message) || e);
+    return false;
+  }
+}
+
+/* 🔔 รอบเด้งเหรียญ — เกาะรอบเช็คเดิม (ทุก 5 นาที) แต่ทำจริงทุก 3 รอบ = 15 นาที
+   🪤 ถี่กว่านี้ = ซิงก์ฐานบ่อยเกินจำเป็น · ห่างกว่านี้ = คนยิงเสร็จแล้วลืมไปแล้ว */
+let coinTick = 0;
+async function runCoinPing() {
+  coinTick += 1;
+  if (coinTick % 3 !== 0) return;
+  const r = await gameSync.pingCoins(sendCoinPing);
+  if (r && r.sent) console.log("[garage] เด้งเหรียญ " + r.sent + " คน (เจอ " + r.found + ")");
+}
+
 mountGarage(app, appSession, gameSync);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน

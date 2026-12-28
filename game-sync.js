@@ -21,6 +21,9 @@ const { statsOf, runsLeft } = require("./game-truck");
 const shop = require("./game-shop");
 const race = require("./game-race");
 const quest = require("./game-quest");
+const ping = require("./game-ping");
+const badge = require("./game-badge");
+const team = require("./game-team");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -418,7 +421,100 @@ function createGameSync(supabase, pacredGet) {
     return { ok: true, got: gate.quest.rewardName, key: gate.quest.reward };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /** ยอดเหรียญของวันหนึ่ง แยกตามคน */
+  async function coinsByDay(day) {
+    const { data, error } = await supabase.from(T_EARN)
+      .select("login, amount").eq("day", day).limit(5000);
+    if (error) return null;
+    const out = {};
+    for (const r of data || []) {
+      /* 🪤 นับเฉพาะผลงาน บรรทัดติดลบคือการซื้อของ ไม่ใช่สิ่งที่ควรเด้งบอก */
+      const v = Number(r.amount) || 0;
+      if (v <= 0) continue;
+      out[r.login] = round2((out[r.login] || 0) + v);
+    }
+    return out;
+  }
+
+  /**
+   * 🔔 ซิงก์งานของวันนี้ แล้วเด้งบอกคนที่ได้เหรียญเพิ่ม
+   *
+   * เรียกจากรอบเช็คทุก ๆ ช่วง — ตัวมันเองรู้ว่าควรเด้งไหม (ดู game-ping)
+   *
+   * @param {function} send  ส่งแจ้งเตือน (login, payload) → Promise
+   */
+  const lastPing = {};
+  async function pingCoins(send, now) {
+    const t = now === undefined ? Date.now() : now;
+    if (!ping.inWindow(t)) return { skip: "นอกเวลา" };
+
+    const day = shop.today();
+    const before = await coinsByDay(day);
+    if (!before) return { error: "อ่านเหรียญไม่ได้" };
+
+    const synced = await syncDay(day);
+    if (synced && synced.error) return { error: synced.error };
+
+    const after = await coinsByDay(day);
+    if (!after) return { error: "อ่านเหรียญรอบสองไม่ได้" };
+
+    const rows = ping.whoToPing(before, after, lastPing, t);
+    let sent = 0;
+    for (const r of rows) {
+      try {
+        const okSend = await send(r.login, ping.pingText(r));
+        /* 🪤 จดเวลาเฉพาะตอนส่งสำเร็จ — ไม่งั้นคนที่ยังไม่เปิดแจ้งเตือน
+           จะโดนกันไว้ 45 นาทีทั้งที่ไม่เคยได้รับอะไรเลย */
+        if (okSend) { lastPing[r.login] = t; sent += 1; }
+      } catch (e) {
+        console.error("[garage] เด้งเหรียญไม่ได้ →", r.login, (e && e.message) || e);
+      }
+    }
+    return { ok: true, day, found: rows.length, sent };
+  }
+
+  /** 🏅 ป้ายสะสมของคนคนหนึ่ง */
+  async function badges(login) {
+    const id = String(login || "").trim();
+    if (!id) return { error: "ไม่รู้ว่าใคร" };
+
+    const [er, pl, rn] = await Promise.all([
+      supabase.from(T_EARN).select("kind, amount, detail").eq("login", id).limit(5000),
+      supabase.from(T_PLAYER).select("truck_tier, best_time_ms").eq("login", id).maybeSingle(),
+      supabase.from(T_RUN).select("id", { count: "exact", head: true }).eq("login", id),
+    ]);
+    if (er.error) return { error: "อ่านผลงานไม่ได้" };
+
+    const p = pl.data || {};
+    const tier = Number(p.truck_tier) || 1;
+
+    /* เพดานแต่งรถ — ต้องอ่านของที่ซื้อไว้ด้วย */
+    const it = await supabase.from(T_ITEM).select("item_key, qty").eq("login", id).limit(200);
+    const st = truck.statsOf({ truck_tier: tier }, it.data || []);
+
+    const list = badge.badgesOf({
+      earns: er.data || [],
+      races: Number(rn.count) || 0,
+      best: Number(p.best_time_ms) || 0,
+      tier,
+      capped: !!st.capped,
+    });
+    return { ok: true, list, score: badge.badgeScore(list) };
+  }
+
+  /** 🤝 ผลแข่งทีมของ 7 วันล่าสุด */
+  async function teamMatch(days) {
+    const n = Math.max(1, Math.min(30, Number(days) || 7));
+    const from = quest.weekDays(shop.today(), n)[0];
+    const { data, error } = await supabase.from(T_EARN)
+      .select("login, kind, amount").gte("day", from).limit(10000);
+    if (error) return { error: "อ่านผลแข่งไม่ได้" };
+
+    const m = team.matchOf(data || []);
+    return { ok: true, since: from, days: n, teams: m.teams, winner: m.winner, tie: m.tie, text: team.matchText(m) };
+  }
+
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

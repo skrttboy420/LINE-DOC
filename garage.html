@@ -256,19 +256,44 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   background:radial-gradient(ellipse,rgba(0,0,0,.72),rgba(0,0,0,0) 72%);filter:blur(5px)}
 .stage img.car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);
   width:80%;max-width:310px;z-index:2;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
+/* 🤝 การ์ดแข่งทีม */
+.vs{display:flex;gap:9px;align-items:stretch}
+.vs .tm{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 11px;text-align:center}
+.vs .tm.win{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 4px 14px rgba(240,168,74,.14)}
+.vs .tm .ic{font-size:26px;line-height:1}
+.vs .tm .nm{font-size:13px;font-weight:700;margin-top:3px}
+.vs .tm .av{font-size:22px;font-weight:800;color:var(--gold);margin-top:5px;line-height:1.1}
+.vs .tm .sub{font-size:11px;color:var(--dim);margin-top:2px}
+.vs .mid{display:flex;align-items:center;font-size:13px;font-weight:800;color:var(--dim);padding:0 1px}
+.vsmsg{margin-top:9px;text-align:center;font-size:13px;font-weight:700;color:var(--gold)}
+.vstop{margin-top:7px;font-size:11px;color:var(--dim);line-height:1.6}
+
+/* 🏅 ป้ายสะสม — ช่องสี่เหลี่ยมเรียงกัน ได้แล้วสว่าง ยังไม่ได้จาง */
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.bdg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px 8px;
+  text-align:center;opacity:.42;position:relative;overflow:hidden}
+.bdg.got{opacity:1;border-color:var(--gold);box-shadow:0 0 0 1px rgba(240,168,74,.3) inset}
+.bdg .i{font-size:23px;line-height:1.1;filter:grayscale(1)}
+.bdg.got .i{filter:none}
+.bdg .n{font-size:11px;font-weight:700;margin-top:4px;line-height:1.25}
+.bdg .p{font-size:10px;color:var(--dim);margin-top:3px}
+.bdg.got .p{color:var(--gold)}
+.bdg .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--gold);opacity:.6}
+.bscore{font-size:12px;color:var(--dim);font-weight:600;margin:-4px 0 9px}
+
 /* 🧑‍🔧 ช่างประจำอู่ — ยืนข้างรถ ชุดเปลี่ยนตามระดับรถ
    🪤 ต้องอยู่หลังรถ (z-index ต่ำกว่า) ไม่งั้นบังตัวรถ */
-.stage .crew{position:absolute;right:7%;bottom:9%;height:46%;z-index:2;
+.stage .crew{position:absolute;right:3.5%;bottom:8%;height:52%;z-index:4;
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.6))}
 .stage .crew::after{content:"";position:absolute;left:50%;bottom:-3%;width:88%;height:7%;
   transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.5);filter:blur(4px)}
 .stage img.car{z-index:3}
 
-.stage .tier{position:absolute;left:11px;top:10px;z-index:3;font-size:11px;letter-spacing:.3px;
+.stage .tier{position:absolute;left:11px;top:10px;z-index:6;font-size:11px;letter-spacing:.3px;
   background:rgba(13,13,15,.66);border:1px solid rgba(240,168,74,.3);padding:5px 10px;border-radius:9px;
   backdrop-filter:blur(5px)}
 .stage .tier b{color:var(--gold2)}
-.stage .best{position:absolute;right:11px;top:10px;z-index:3;font-size:11px;text-align:right;
+.stage .best{position:absolute;right:11px;top:10px;z-index:6;font-size:11px;text-align:right;
   background:rgba(13,13,15,.66);border:1px solid var(--line);padding:5px 10px;border-radius:9px;
   backdrop-filter:blur(5px);color:var(--dim)}
 .stage .best b{color:var(--txt);font-size:12.5px}
@@ -354,7 +379,13 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 
 <!-- 🏆 สถิติ -->
 <div class="wrap" id="pg-board" hidden>
-  <h2 id="qhead">ภารกิจสัปดาห์นี้</h2>
+  <h2>🤝 โกดัง ปะทะ ขนส่ง · 7 วันล่าสุด</h2>
+  <div id="teambox"><div class="msg">กำลังโหลด…</div></div>
+
+  <h2 style="margin-top:22px" id="bhead">🏅 ป้ายสะสม</h2>
+  <div id="badgebox"><div class="msg">กำลังโหลด…</div></div>
+
+  <h2 style="margin-top:22px" id="qhead">ภารกิจสัปดาห์นี้</h2>
   <div id="questbox"><div class="msg">กำลังโหลด…</div></div>
 
   <h2 style="margin-top:22px">กระดานอันดับ · เวลาที่ดีที่สุด</h2>
@@ -394,6 +425,20 @@ function dayText(iso){
   var diff = Math.round((today - d) / 86400000);
   var name = diff === 0 ? "วันนี้" : diff === 1 ? "เมื่อวาน" : TH[d.getDay()];
   return { big: name, small: Number(p[2]) + "/" + Number(p[1]) };
+}
+
+/* 🔒 หนีตัวอักษรพิเศษก่อนวางลงหน้า
+   ชื่อเล่น/ชื่อพนักงานมาจากฐาน ถ้ามีเครื่องหมาย < > " ปนมาจะทำหน้าเพี้ยน */
+function esc(v){
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/* เลขอ่านง่าย — เลขเต็มไม่มีทศนิยม มีเศษขึ้นสองตำแหน่ง */
+function num(n){
+  var v = Math.round((Number(n) || 0) * 100) / 100;
+  return v.toLocaleString("th-TH", { maximumFractionDigits: 2 });
 }
 
 function money(n){
@@ -457,7 +502,8 @@ function loadGarage(){
     .then(function(d){
       if (d && d.off) return fail("gbody", "ยังไม่พร้อมใช้งาน", d.why || "");
       if (!d || d.error) return fail("gbody", "เปิดไม่ได้", (d && d.error) || "ลองใหม่อีกครั้ง");
-      drawGarage(d);
+      try { drawGarage(d); }
+      catch (e) { fail("gbody", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
     })
     .catch(function(){ loadedGarage = false; fail("gbody", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
 }
@@ -957,7 +1003,8 @@ function loadQuests(){
     .then(function(d){
       if (d && d.off) return fail("questbox", "ยังไม่พร้อมใช้งาน", d.why || "");
       if (!d || d.error) return fail("questbox", "เปิดภารกิจไม่ได้", (d && d.error) || "");
-      drawQuests(d);
+      try { drawQuests(d); }
+      catch (e) { fail("questbox", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
     })
     .catch(function(){ fail("questbox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
 }
@@ -1012,13 +1059,107 @@ function thDay(iso){
 }
 
 /* ───────────── 🏆 กระดานอันดับ ───────────── */
+/* ── 🤝 แข่งทีม ─────────────────────────────────────────── */
+function loadTeam(){
+  fetch("/garage/api/team", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error) return fail("teambox", "เปิดผลแข่งไม่ได้", (d && d.error) || "");
+      try { drawTeam(d); }
+      catch (e) { fail("teambox", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
+    })
+    .catch(function(){ fail("teambox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function drawTeam(d){
+  var ts = d.teams || [];
+  if (!ts.length) return fail("teambox", "ยังไม่มีผลแข่ง", "");
+
+  var h = '<div class="vs">';
+  ts.forEach(function(t, i){
+    if (i) h += '<div class="mid">VS</div>';
+    h += '<div class="tm' + (d.winner === t.key ? ' win' : '') + '">'
+      +   '<div class="ic">' + t.icon + '</div>'
+      +   '<div class="nm">' + esc(t.name) + '</div>'
+      +   '<div class="av">' + num(t.avg) + '</div>'
+      +   '<div class="sub">เฉลี่ยต่อคน · ' + t.people + ' คน</div>'
+      + '</div>';
+  });
+  h += '</div><div class="vsmsg">' + esc(d.text || "") + '</div>';
+
+  /* คนทำดีที่สุดของแต่ละทีม — ให้คนที่ไม่ได้ที่ 1 รวมก็ยังเห็นชื่อตัวเอง */
+  var tops = ts.filter(function(t){ return t.top && t.top.length; });
+  if (tops.length){
+    h += '<div class="vstop">';
+    tops.forEach(function(t){
+      h += t.icon + ' ' + t.top.map(function(p){ return esc(p.login) + ' ' + num(p.coins); }).join(" · ") + '<br>';
+    });
+    h += '</div>';
+  }
+  h += '<div class="hint">เหรียญเข้าทีมตามชนิดงาน · วัดด้วยเฉลี่ยต่อคน ทีมคนน้อยจึงไม่เสียเปรียบ</div>';
+  document.getElementById("teambox").innerHTML = h;
+}
+
+/* ── 🏅 ป้ายสะสม ────────────────────────────────────────── */
+function loadBadges(){
+  fetch("/garage/api/badges", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error) return fail("badgebox", "เปิดป้ายไม่ได้", (d && d.error) || "");
+      try { drawBadges(d); }
+      catch (e) { fail("badgebox", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
+    })
+    .catch(function(){ fail("badgebox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function drawBadges(d){
+  var list = d.list || [];
+  if (!list.length) return fail("badgebox", "ยังไม่มีป้าย", "");
+
+  var sc = d.score || { got: 0, all: list.length };
+  document.getElementById("bhead").textContent = "🏅 ป้ายสะสม " + sc.got + "/" + sc.all;
+
+  /* ได้แล้วขึ้นก่อน · ที่เหลือเรียงตามใกล้ได้ที่สุด — คนเห็นว่าอีกนิดเดียว */
+  var sorted = list.slice().sort(function(a, b){
+    if (a.done !== b.done) return a.done ? -1 : 1;
+    return b.percent - a.percent;
+  });
+
+  var h = '<div class="bscore" id="bhow">แตะที่ป้ายเพื่อดูวิธีได้</div><div class="bgrid">';
+  sorted.forEach(function(b){
+    h += '<div class="bdg' + (b.done ? ' got' : '') + '" data-how="' + esc(b.how)
+      + '" data-nm="' + esc(b.name) + '" data-left="' + (b.done ? "" : esc(b.left)) + '">'
+      +   '<div class="i">' + b.icon + '</div>'
+      +   '<div class="n">' + esc(b.name) + '</div>'
+      +   '<div class="p">' + (b.done ? "ได้แล้ว" : b.percent + "%") + '</div>'
+      +   (b.done ? '' : '<div class="bar" style="width:' + b.percent + '%"></div>')
+      + '</div>';
+  });
+  h += '</div>';
+  var box = document.getElementById("badgebox");
+  box.innerHTML = h;
+
+  /* แตะป้าย = บอกวิธีได้ + เหลืออีกเท่าไหร่ (ตัวเดียวคุมทั้งตาราง) */
+  box.onclick = function(ev){
+    var el = ev.target.closest ? ev.target.closest(".bdg") : null;
+    if (!el) return;
+    var line = document.getElementById("bhow");
+    if (!line) return;
+    var left = el.getAttribute("data-left");
+    line.textContent = el.getAttribute("data-nm") + " — " + el.getAttribute("data-how")
+      + (left ? " · เหลืออีก " + left : " ✅");
+    line.style.color = left ? "" : "var(--gold)";
+  };
+}
+
 function loadBoard(){
   fetch("/garage/api/board", { credentials: "same-origin" })
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (d && d.off) return fail("boardbox", "ยังไม่พร้อมใช้งาน", d.why || "");
       if (!d || d.error) return fail("boardbox", "เปิดกระดานไม่ได้", (d && d.error) || "");
-      drawBoard(d);
+      try { drawBoard(d); }
+      catch (e) { fail("boardbox", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
     })
     .catch(function(){ fail("boardbox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
 }
@@ -1043,7 +1184,7 @@ function lbRow(r, isMe){
   var medal = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : r.rank;
   return '<div class="lb' + (isMe ? " me" : "") + top + '">'
     + '<div class="no">' + medal + '</div>'
-    + '<div class="nm">' + r.nickname + (isMe ? " · คุณ" : "")
+    + '<div class="nm">' + esc(r.nickname) + (isMe ? " · คุณ" : "")
     + '<small>รถระดับ ' + r.tier + '</small></div>'
     + '<div class="tm">' + (r.timeMs / 1000).toFixed(2) + '<small>วิ</small></div>'
     + '</div>';
@@ -1059,7 +1200,7 @@ function go(pg){
   });
   if (pg === "garage") loadGarage();
   else if (pg === "tune") loadShelf();
-  else if (pg === "board") { loadQuests(); loadBoard(); }
+  else if (pg === "board") { loadTeam(); loadBadges(); loadQuests(); loadBoard(); }
   else loadWork();
   window.scrollTo(0, 0);
 }

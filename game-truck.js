@@ -28,7 +28,6 @@ const PARTS = [
   { key: "exhaust", name: "ท่อไอเสีย",    price: 450, hp: 15, grip: 0 },
   { key: "bumper",  name: "กันชนหน้า",    price: 250, hp: 0,  grip: 5 },
   { key: "shock",   name: "โช้คอัพ",      price: 600, hp: 10, grip: 6 },
-  { key: "paint",   name: "สี / สติกเกอร์", price: 100, hp: 0, grip: 0 },
 ];
 
 /** ของที่ซื้อด้วยเหรียญไม่ได้ — แลกด้วยความเนี้ยบ ไม่ติดเพดาน */

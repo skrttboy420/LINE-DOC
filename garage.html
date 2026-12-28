@@ -256,6 +256,20 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   background:radial-gradient(ellipse,rgba(0,0,0,.72),rgba(0,0,0,0) 72%);filter:blur(5px)}
 .stage img.car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);
   width:80%;max-width:310px;z-index:2;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
+/* 🎨 ช่องเลือกสี — ดูสีจริงก่อนซื้อ ไม่ต้องอ่านชื่อสีเอา */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px 8px 10px;text-align:center;
+  position:relative;cursor:pointer}
+.pc.using{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.pc.no{opacity:.45;cursor:default}
+.pc .car{width:100%;display:block;margin-bottom:5px}
+.pc .nm{font-size:12px;font-weight:700}
+.pc .pr{font-size:11px;color:var(--dim);margin-top:2px}
+.pc.using .pr{color:var(--gold);font-weight:700}
+.pc .lk{font-size:10px;color:var(--dim);margin-top:3px;line-height:1.35}
+.pc .dot{position:absolute;left:8px;top:8px;width:11px;height:11px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.3)}
+
 /* 🤝 การ์ดแข่งทีม */
 .vs{display:flex;gap:9px;align-items:stretch}
 .vs .tm{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 11px;text-align:center}
@@ -372,6 +386,7 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <div class="seg" id="seg">
     <button class="on" data-t="parts">อะไหล่</button>
     <button data-t="trucks">เปลี่ยนรถ</button>
+    <button data-t="paints">สีรถ</button>
     <button data-t="earned">ของพิเศษ</button>
   </div>
   <div id="shelf"><div class="msg">กำลังโหลด…</div></div>
@@ -530,7 +545,8 @@ function drawGarage(d){
     + '<div class="best">สถิติดีสุด<br><b>' + best + '</b></div>'
     + '<div class="shadow"></div>'
     + '<img class="crew" src="/garage/art/char/' + (CREW[d.truck.tier - 1] || CREW[0]) + '.png" alt="">'
-    + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + d.truck.name + '">'
+    + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + esc(d.truck.name) + '"'
+    +   (d.paintHue ? ' style="filter:' + hueCss(d.paintHue) + '"' : '') + '>'
     + '</div>';
 
   /* 3 แถบสเตตัส — แรงม้าเทียบรถแรงสุดที่แต่งเต็ม (470) */
@@ -561,6 +577,7 @@ function drawGarage(d){
 
   document.getElementById("gbody").innerHTML = h;
   var go = document.getElementById("btn-go");
+  myHue = Number(d.paintHue) || 0;
   if (go && !go.disabled) go.addEventListener("click", function(){ openRace(d.truck); });
   wireSoon();
 }
@@ -580,6 +597,11 @@ function setTop(coins, acc){
     : lastAcc + '<small>%</small>';
 }
 
+
+/* 🎨 สีรถที่เลือกไว้ — เก็บไว้ใช้ทั้งหน้าอู่และฉากวิ่ง
+   0 = สีเดิมของรูป (แดง-ทอง) */
+var myHue = 0;
+function hueCss(h){ return (Number(h) || 0) ? "hue-rotate(" + Number(h) + "deg)" : ""; }
 
 /* ───────────── 🔧 แต่งรถ ───────────── */
 var shelfData = null;
@@ -624,7 +646,7 @@ function drawShelf(){
         cls: p.own ? "has" : (p.can ? "" : "no"),
         icon: ICON[p.key] || "⚙️",
         name: p.name,
-        sub: (sub.join(" · ") || "เปลี่ยนสีรถ") + "<br>" + (p.own ? "ติดตั้งแล้ว" : "ราคา <b>" + p.price + "</b> เหรียญ"),
+        sub: (sub.join(" · ") || "ของแต่ง") + "<br>" + (p.own ? "ติดตั้งแล้ว" : "ราคา <b>" + p.price + "</b> เหรียญ"),
         act: p.own ? '<span class="tag">ติดแล้ว</span>'
              : '<button class="buy" data-buy="part" data-key="' + p.key + '"' + (p.can ? "" : " disabled") + '>ซื้อ</button>',
         why: p.own ? "" : p.why,
@@ -646,6 +668,25 @@ function drawShelf(){
         why: t.using ? "" : t.why,
       });
     }).join("");
+  }
+
+  if (tab === "paints"){
+    /* 🪤 โหลดคนละท่อกับร้านอะไหล่ — สีอาศัยป้ายสะสมตัดสินการปลดล็อก
+       ถ้ายัดรวมท่อเดิม ทุกครั้งที่เปิดร้านจะต้องอ่านผลงานทั้งหมดโดยไม่จำเป็น */
+    if (!paintData){ loadPaints(); return; }
+    var art = (d.trucks.filter(function(t){ return t.using; })[0] || {}).art || "tier1";
+    h += '<div class="hint" style="margin:0 2px 12px">สีไม่มีผลต่อความเร็ว · ซื้อแล้วสลับไปมาได้ฟรี</div>';
+    h += '<div class="pgrid">' + paintData.list.map(function(p){
+      var cls = p.using ? " using" : (p.can ? "" : " no");
+      return '<div class="pc' + cls + '" data-paint="' + p.key + '"' + (p.can ? "" : " data-off=\"1\"") + '>'
+        + '<span class="dot" style="background:' + p.swatch + '"></span>'
+        + '<img class="car" src="/garage/art/truck/' + art + '.png" alt=""'
+        +   ' style="filter:hue-rotate(' + p.hue + 'deg)">'
+        + '<div class="nm">' + esc(p.name) + '</div>'
+        + '<div class="pr">' + (p.using ? "ใช้อยู่" : p.mine ? "มีแล้ว · เปลี่ยนฟรี" : p.price + " เหรียญ") + '</div>'
+        + (p.why && !p.using ? '<div class="lk">' + esc(p.why) + '</div>' : '')
+        + '</div>';
+    }).join("") + '</div>';
   }
 
   if (tab === "earned"){
@@ -731,6 +772,47 @@ document.querySelectorAll("#seg button").forEach(function(b){
   });
 });
 
+
+/* ───────────── 🎨 สีรถ ───────────── */
+var paintData = null;
+
+function loadPaints(){
+  fetch("/garage/api/paints", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error) return fail("shelf", "เปิดสีไม่ได้", (d && d.error) || "");
+      paintData = d;
+      try { drawShelf(); }
+      catch (e) { fail("shelf", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
+    })
+    .catch(function(){ fail("shelf", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+/* กดช่องสี = ซื้อ (ถ้ายังไม่มี) แล้วเปลี่ยนเลย */
+document.getElementById("shelf").addEventListener("click", function(ev){
+  var el = ev.target.closest ? ev.target.closest(".pc") : null;
+  if (!el || el.dataset.off || busy) return;
+  var key = el.dataset.paint;
+  if (!key) return;
+
+  busy = true;
+  fetch("/garage/api/buy", {
+    method: "POST", credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ what: "paint", key: key }),
+  })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      busy = false;
+      if (!d || d.error) return toast((d && d.error) || "เปลี่ยนสีไม่ได้", true);
+      toast(d.paid ? "ซื้อ " + d.bought + " แล้ว" : "เปลี่ยนเป็น " + d.bought + " แล้ว");
+      /* ล้างของที่จำไว้ทั้งคู่ — เหรียญเปลี่ยน และรถในอู่ต้องเปลี่ยนสีตาม */
+      paintData = null; shelfData = null; loadedGarage = false;
+      loadShelf(true);
+      loadPaints();
+    })
+    .catch(function(){ busy = false; toast("ต่อเน็ตไม่ได้", true); });
+});
 
 /* ───────────── 🏁 วิ่ง ─────────────
    กติกา: 4 เกียร์ · ตัวชี้วิ่งไปมา กดตอนอยู่ในโซนทอง
@@ -857,7 +939,8 @@ function openRace(truck){
     + '<img class="puff flame rf" id="rflameR" src="/garage/art/fx/flame.png" alt="">'
     + '<img class="puff spark" id="rspark" src="/garage/art/fx/spark.png" alt="">'
     + '<div class="carwrap" id="rwrap">'
-    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-rear.png" alt="">'
+    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-rear.png" alt=""'
+    +   (myHue ? ' style="filter:' + hueCss(myHue) + '"' : '') + '>'
     + '</div>'
     + '</div>'
     + '<div class="meter" id="rmeter">'

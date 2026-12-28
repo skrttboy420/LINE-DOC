@@ -24,6 +24,7 @@ const quest = require("./game-quest");
 const ping = require("./game-ping");
 const badge = require("./game-badge");
 const team = require("./game-team");
+const paint = require("./game-paint");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -208,6 +209,10 @@ function createGameSync(supabase, pacredGet) {
       bestMs: row.best_time_ms === null || row.best_time_ms === undefined ? null : Number(row.best_time_ms),
       items,
       truck: { tier: st.truck.tier, name: st.truck.name, art: st.truck.art },
+      /* 🎨 สีที่เลือกไว้ — จอหมุนสีรูปเอาเอง ไม่มีรูปแยกสี */
+      paint: row.paint || paint.FREE,
+      paintHue: paint.hueOf(row.paint),
+      paintName: paint.nameOf(row.paint),
       hp: st.hp, hpReal: st.hpReal, hpLost: st.hpLost,
       grip: st.grip, condition: st.condition,
       capLeft: st.capLeft, needRepair: st.needRepair,
@@ -310,7 +315,64 @@ function createGameSync(supabase, pacredGet) {
       return { ok: true, bought: "ซ่อมรถ", paid: c.pay };
     }
 
+    /* ── 🎨 สีรถ ── */
+    if (what === "paint") {
+      const got = await badgeKeysOf(who);
+      const owned = (w.items || []).filter((x) => String(x).indexOf("paint:") === 0)
+        .map((x) => String(x).slice(6));
+
+      const c = paint.canUse(key, owned, w.coins, got);
+      if (!c.ok) return { error: c.error };
+
+      const p = paint.BY_KEY.get(String(key));
+
+      /* ซื้อใหม่: ลงของก่อน แล้วค่อยหักเหรียญ (เหมือนอะไหล่)
+         🪤 เก็บเป็นของในคลัง ไม่ใช่แค่เปลี่ยนสีที่ตัวคน
+            ไม่งั้นเปลี่ยนไปสีอื่นแล้วกลับมา ต้องจ่ายซ้ำ */
+      if (c.buy) {
+        const ins = await supabase.from(T_ITEM)
+          .insert({ login: who, item_key: "paint:" + p.key, equipped: false });
+        if (ins.error) {
+          const dup = String(ins.error.code || "") === "23505" || /duplicate/i.test(ins.error.message || "");
+          if (!dup) return { error: "ซื้อสีไม่สำเร็จ" };
+        }
+        const pay = await supabase.from(T_EARN)
+          .upsert(paint.buyRow(who, p, shop.today()), { onConflict: "login,day,kind,ref" });
+        if (pay.error) return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
+      }
+
+      const up = await supabase.from(T_PLAYER)
+        .upsert({ login: who, paint: p.key, updated_at: new Date().toISOString() }, { onConflict: "login" });
+      if (up.error) return { error: "เปลี่ยนสีไม่สำเร็จ" };
+      return { ok: true, bought: p.name, paid: c.pay };
+    }
+
     return { error: "ไม่รู้ว่าจะซื้ออะไร" };
+  }
+
+  /** คีย์ป้ายที่คนนี้ได้แล้ว — ใช้ตัดสินสีที่ต้องปลดล็อก */
+  async function badgeKeysOf(who) {
+    try {
+      const b = await badges(who);
+      return (b && b.list || []).filter((x) => x.done).map((x) => x.key);
+    } catch (e) { return []; }
+  }
+
+  /** 🎨 ชั้นวางสี */
+  async function paints(login) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const w = await walletOf(who);
+    if (w.error) return w;
+
+    const p = await supabase.from(T_PLAYER).select("paint").eq("login", who).maybeSingle();
+    const now = (p.data && p.data.paint) || paint.FREE;
+    const owned = (w.items || []).filter((x) => String(x).indexOf("paint:") === 0)
+      .map((x) => String(x).slice(6));
+
+    return { ok: true, coins: w.coins, now,
+      list: paint.shelfOf(now, owned, w.coins, await badgeKeysOf(who)) };
   }
 
   /**
@@ -514,7 +576,7 @@ function createGameSync(supabase, pacredGet) {
     return { ok: true, since: from, days: n, teams: m.teams, winner: m.winner, tie: m.tie, text: team.matchText(m) };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

@@ -196,6 +196,17 @@ function mountGarage(app, session, game) {
     }
   });
 
+  /* ── 🎨 สีรถ ───────────────────────────────────────────────── */
+  app.get("/garage/api/paints", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.paints(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดสีไม่ได้" });
+    }
+  });
+
   /* ── 🏅 ป้ายสะสม ───────────────────────────────────────────── */
   app.get("/garage/api/badges", async (req, res) => {
     const who = await whoOf(req, res);

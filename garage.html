@@ -256,6 +256,14 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   background:radial-gradient(ellipse,rgba(0,0,0,.72),rgba(0,0,0,0) 72%);filter:blur(5px)}
 .stage img.car{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);
   width:80%;max-width:310px;z-index:2;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
+/* 🧑‍🔧 ช่างประจำอู่ — ยืนข้างรถ ชุดเปลี่ยนตามระดับรถ
+   🪤 ต้องอยู่หลังรถ (z-index ต่ำกว่า) ไม่งั้นบังตัวรถ */
+.stage .crew{position:absolute;right:7%;bottom:9%;height:46%;z-index:2;
+  filter:drop-shadow(0 5px 7px rgba(0,0,0,.6))}
+.stage .crew::after{content:"";position:absolute;left:50%;bottom:-3%;width:88%;height:7%;
+  transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.5);filter:blur(4px)}
+.stage img.car{z-index:3}
+
 .stage .tier{position:absolute;left:11px;top:10px;z-index:3;font-size:11px;letter-spacing:.3px;
   background:rgba(13,13,15,.66);border:1px solid rgba(240,168,74,.3);padding:5px 10px;border-radius:9px;
   backdrop-filter:blur(5px)}
@@ -313,6 +321,9 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 </style>
 </head>
 <body>
+<!-- 🪤 เครื่องหมายนี้ขาดไม่ได้ — injectRail โยน error แล้วหน้าพังทั้งหน้า (500)
+     บน Render เจอ "หาเครื่องหมาย __APP_RAIL__ ไม่เจอ" ⇒ หน้าขาว Internal Server Error -->
+<!--__APP_RAIL__-->
 
 <div class="top">
   <div class="brand">
@@ -372,6 +383,7 @@ var KIND = {
   no_return:"ไม่มีของตีกลับ", pit:"จัดของขึ้นรถ",
   repair:"ซ่อมรถ", buy:"ซื้อของ", ticket:"ซื้อตั๋ววิ่ง"
 };
+var CREW = ["hoodie", "shirt", "jacket", "vest"];
 var TH = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสฯ","ศุกร์","เสาร์"];
 
 function dayText(iso){
@@ -471,6 +483,7 @@ function drawGarage(d){
     + '<div class="tier">ระดับ <b>' + d.truck.tier + '</b> · ' + d.truck.name + '</div>'
     + '<div class="best">สถิติดีสุด<br><b>' + best + '</b></div>'
     + '<div class="shadow"></div>'
+    + '<img class="crew" src="/garage/art/char/' + (CREW[d.truck.tier - 1] || CREW[0]) + '.png" alt="">'
     + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + d.truck.name + '">'
     + '</div>';
 

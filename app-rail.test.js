@@ -329,3 +329,43 @@ live()
     console.log(fail === 0 ? "\n✅ ผ่านครบ " + pass + " ข้อ" : "\n❌ ไม่ผ่าน " + fail + " ข้อ (ผ่าน " + pass + ")");
     process.exitCode = fail === 0 ? 0 : 1;
   });
+
+/* ══ 🚨 ยามไฟล์จริง — บั๊กที่ทำหน้าพังทั้งหน้าบนเว็บจริง 2026-12-28 ══
+   garage.html ลืมใส่ <!--__APP_RAIL__--> ⇒ injectRail โยน error
+   ⇒ หน้าขาว Internal Server Error ทุกครั้งที่เปิด
+   เทสเดิมจับไม่ได้เพราะทดสอบด้วย html จำลองที่ใส่เครื่องหมายไว้แล้วเสมอ
+   ⇒ ต้องตรวจ "ไฟล์จริงทุกหน้าที่เรียก injectRail" */
+(function () {
+  const fs = require("node:fs");
+  const path = require("node:path");
+
+  /* หาเองจากโค้ด ไม่ใช่รายชื่อที่พิมพ์มือ — หน้าใหม่จะถูกจับทันทีโดยไม่ต้องแก้เทส */
+  const pages = new Set();
+  for (const f of fs.readdirSync(__dirname)) {
+    if (!f.endsWith("-page.js")) continue;
+    const src = fs.readFileSync(path.join(__dirname, f), "utf8");
+    /* 🪤 ห้ามใช้ [^)]* — injectRail(readPage(), …) มีวงเล็บซ้อน จะตัดก่อนถึงชื่อไฟล์
+       ⇒ มองไปข้างหน้าแบบจำกัดความยาวแทน */
+    for (const m of src.matchAll(/injectRail\([\s\S]{0,160}?"([a-z0-9-]+\.html)"/g)) pages.add(m[1]);
+  }
+
+  it("🚨 ทุกหน้าที่ใช้แถบสลับแอป ต้องมีเครื่องหมาย __APP_RAIL__ ในไฟล์จริง", () => {
+    assert.ok(pages.size >= 5, "หาไฟล์หน้าเว็บไม่เจอ (เจอ " + pages.size + ")");
+    for (const p of pages) {
+      const full = path.join(__dirname, p);
+      assert.ok(fs.existsSync(full), "ไม่มีไฟล์: " + p);
+      const html = fs.readFileSync(full, "utf8");
+      assert.ok(html.includes("<!--__APP_RAIL__-->"),
+        p + " ลืมใส่ <!--__APP_RAIL__--> ⇒ เปิดหน้านี้แล้วพังทั้งหน้า (500)");
+    }
+  });
+
+  it("เครื่องหมายต้องอยู่ในส่วนเนื้อหา ไม่ใช่ในคอมเมนต์อธิบาย", () => {
+    for (const p of pages) {
+      const html = fs.readFileSync(path.join(__dirname, p), "utf8");
+      const at = html.indexOf("<!--__APP_RAIL__-->");
+      const bodyAt = html.search(/<body[^>]*>/);
+      assert.ok(bodyAt >= 0 && at > bodyAt, p + ": เครื่องหมายต้องอยู่หลัง <body>");
+    }
+  });
+})();

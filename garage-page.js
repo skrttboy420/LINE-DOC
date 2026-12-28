@@ -16,6 +16,7 @@
 "use strict";
 
 const fs = require("node:fs");
+const express = require("express");
 const path = require("node:path");
 const { mountPwa, injectPwa } = require("./pwa");
 const { inAppBrowser, welcomePage } = require("./app-session");
@@ -61,6 +62,17 @@ function personOf(staff) {
  * @param game    ผลของ createGameSync — ไม่ส่งมา = หน้ายังเปิดได้ แต่บอกว่ายังไม่พร้อม
  */
 function mountGarage(app, session, game) {
+  /** ผ่านด่าน + คืนรหัสล็อกอิน · ตอบ res เองแล้วคืน "" ถ้าไม่ผ่าน */
+  async function whoOf(req, res) {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return "";
+    if (!game) { res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานอู่รถ" }); return ""; }
+    const me = personOf(staff);
+    const who = String((me && me.login) || "").trim();
+    if (!who) { res.json({ ok: false, off: true, why: "ไม่รู้ว่าเป็นใคร" }); return ""; }
+    return who;
+  }
+
   mountPwa(app, {
     base: "/garage",
     name: "อู่รถ Pacred",
@@ -128,6 +140,33 @@ function mountGarage(app, session, game) {
       res.json(r);
     } catch (e) {
       res.json({ error: (e && e.message) || "อ่านข้อมูลรถไม่ได้" });
+    }
+  });
+
+  /* ── 🔧 ร้าน — ของที่ซื้อได้ ──────────────────────────────────── */
+  app.get("/garage/api/shop", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.shelf(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดร้านไม่ได้" });
+    }
+  });
+
+  /* ── 💰 ซื้อ / เปลี่ยนรถ / ซ่อม ──────────────────────────────────
+   * 🔒 เป็นทางเดียวที่เขียนเหรียญได้ — ด่านสิทธิ์เดียวกับหน้าอื่น
+   *    และซื้อให้ตัวเองเท่านั้น ไม่มีช่องบอกว่าซื้อให้ใคร
+   */
+  app.post("/garage/api/buy", express.json({ limit: "2kb" }), async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    const what = String((req.body && req.body.what) || "");
+    const key = (req.body && req.body.key) !== undefined ? req.body.key : null;
+    try {
+      res.json(await game.buy(who, what, key));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "ซื้อไม่สำเร็จ" });
     }
   });
 

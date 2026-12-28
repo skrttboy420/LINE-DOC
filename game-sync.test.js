@@ -193,5 +193,170 @@ await ok("ค้างมาหลายวัน (เครื่องดั�
   assert.equal(dueDay(new Date("2026-12-28T14:00:00Z"), "2026-12-20"), "2026-12-28");
 });
 
+
+/* ══ 🔧 การซื้อ — ส่วนที่แตะเหรียญ ══════════════════════════ */
+
+/** ฐานปลอมที่รู้จัก insert + คีย์ไม่ซ้ำ (เลียนแบบของจริง) */
+function shopDb(seed) {
+  const store = {
+    game_earn: (seed && seed.earn) || [],
+    game_item: (seed && seed.items) || [],
+    game_player: (seed && seed.player) || [],
+    game_sync: [],
+  };
+  const fail = (seed && seed.fail) || {};
+  const api = (table) => ({
+    insert(row) {
+      if (fail.insert === table) return Promise.resolve({ error: { message: "ฐานล่ม" } });
+      /* คีย์ไม่ซ้ำของ game_item = login + item_key */
+      if (table === "game_item" &&
+          store.game_item.some((x) => x.login === row.login && x.item_key === row.item_key)) {
+        return Promise.resolve({ error: { code: "23505", message: "duplicate key" } });
+      }
+      store[table].push(Object.assign({}, row));
+      return Promise.resolve({ error: null });
+    },
+    upsert(rows, cfg) {
+      if (fail.upsert === table) return Promise.resolve({ error: { message: "ฐานล่ม" } });
+      const list = Array.isArray(rows) ? rows : [rows];
+      const key = (cfg && cfg.onConflict ? cfg.onConflict : "").split(",").map((x) => x.trim());
+      for (const r of list) {
+        const i = store[table].findIndex((x) => key.every((k) => String(x[k]) === String(r[k])));
+        if (i >= 0) store[table][i] = Object.assign({}, store[table][i], r);
+        else store[table].push(Object.assign({}, r));
+      }
+      return Promise.resolve({ error: null });
+    },
+    delete() {
+      const f = {};
+      const chain = {
+        eq(k, v) { f[k] = v; 
+          if (Object.keys(f).length >= 2) {
+            store[table] = store[table].filter((x) => !Object.entries(f).every(([a, b]) => String(x[a]) === String(b)));
+          }
+          return chain; },
+        then: (fn) => Promise.resolve({ error: null }).then(fn),
+      };
+      return chain;
+    },
+    select() {
+      const rows = store[table];
+      const chain = {
+        eq: () => chain, in: () => chain, gte: () => chain, order: () => chain,
+        limit: () => Promise.resolve({ data: rows, error: null }),
+        maybeSingle: () => Promise.resolve({ data: rows[0] || null, error: null }),
+        then: (fn) => Promise.resolve({ data: rows, error: null }).then(fn),
+      };
+      return chain;
+    },
+  });
+  return { from: api, _s: store };
+}
+
+const coinsIn = (db) => Math.round(db._s.game_earn.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
+const rich = () => shopDb({ earn: [{ login: "u", day: "2026-12-01", kind: "scan", ref: "scan", amount: 5000 }] });
+
+await ok("ซื้ออะไหล่ — ได้ของ + เหรียญลดตามราคา", async () => {
+  const db = rich();
+  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  assert.equal(r.ok, true);
+  assert.equal(db._s.game_item.length, 1);
+  assert.equal(coinsIn(db), 5000 - 300);
+});
+
+await ok("🔴 กดรัวๆ = ได้ของชิ้นเดียว หักเหรียญครั้งเดียว", async () => {
+  const db = rich();
+  const g = createGameSync(db, getOk);
+  const rs = await Promise.all([1,2,3,4,5].map(() => g.buy("u", "part", "wheel")));
+  assert.equal(db._s.game_item.filter((x) => x.item_key === "wheel").length, 1, "ได้ของหลายชิ้น");
+  assert.equal(coinsIn(db), 5000 - 300, "หักเหรียญหลายรอบ");
+  assert.equal(rs.filter((r) => r.ok).length >= 1, true);
+});
+
+await ok("🔴 เหรียญไม่พอ = ไม่ได้ของ ไม่หักเงิน", async () => {
+  const db = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 10 }] });
+  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  assert.ok(r.error);
+  assert.equal(db._s.game_item.length, 0);
+  assert.equal(coinsIn(db), 10);
+});
+
+await ok("🔴 หักเหรียญไม่สำเร็จ = คืนของ ห้ามได้ของฟรี", async () => {
+  const db = rich();
+  db._s.__fail = true;
+  const g = createGameSync(shopDb({ earn: db._s.game_earn, fail: { upsert: "game_earn" } }), getOk);
+  const db2 = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 5000 }], fail: { upsert: "game_earn" } });
+  const r = await createGameSync(db2, getOk).buy("u", "part", "wheel");
+  assert.ok(r.error, "ควรบอกว่าพลาด");
+  assert.equal(db2._s.game_item.length, 0, "ของยังอยู่ทั้งที่จ่ายไม่สำเร็จ");
+});
+
+await ok("🔴 ลงของไม่สำเร็จ = ไม่หักเหรียญ", async () => {
+  const db = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 5000 }], fail: { insert: "game_item" } });
+  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  assert.ok(r.error);
+  assert.equal(coinsIn(db), 5000, "หักเหรียญทั้งที่ของลงไม่สำเร็จ");
+});
+
+await ok("เปลี่ยนรถ — หักเงิน + เปลี่ยนคันจริง", async () => {
+  const db = rich();
+  const r = await createGameSync(db, getOk).buy("u", "truck", 3);
+  assert.equal(r.ok, true);
+  assert.equal(coinsIn(db), 5000 - 4000);
+  assert.equal(db._s.game_player[0].truck_tier, 3);
+});
+
+await ok("🔑 สลับกลับรถถูกกว่า = ไม่เสียเงินซ้ำ", async () => {
+  const db = shopDb({
+    earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 100 }],
+    player: [{ login: "u", truck_tier: 3, condition: 100 }],
+  });
+  const r = await createGameSync(db, getOk).buy("u", "truck", 1);
+  assert.equal(r.ok, true);
+  assert.equal(coinsIn(db), 100, "เสียเงินตอนกลับไปใช้คันเดิม");
+  assert.equal(db._s.game_player[0].truck_tier, 1);
+});
+
+await ok("ซ่อมรถ — หักเงิน + สภาพกลับไป 100", async () => {
+  const db = shopDb({
+    earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 500 }],
+    player: [{ login: "u", truck_tier: 1, condition: 55 }],
+  });
+  const r = await createGameSync(db, getOk).buy("u", "repair");
+  assert.equal(r.ok, true);
+  assert.equal(coinsIn(db), 300);
+  assert.equal(db._s.game_player[0].condition, 100);
+});
+
+await ok("🔴 รถเต็มอยู่แล้ว = ซ่อมไม่ได้ ไม่เสียเงินทิ้ง", async () => {
+  const db = shopDb({
+    earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 500 }],
+    player: [{ login: "u", truck_tier: 1, condition: 100 }],
+  });
+  const r = await createGameSync(db, getOk).buy("u", "repair");
+  assert.ok(r.error);
+  assert.equal(coinsIn(db), 500);
+});
+
+await ok("ซื้ออะไรไม่รู้ / ไม่รู้ว่าใคร = ปฏิเสธ ไม่แตะฐาน", async () => {
+  const db = rich();
+  const g = createGameSync(db, getOk);
+  assert.ok((await g.buy("u", "อะไรก็ไม่รู้", "x")).error);
+  assert.ok((await g.buy("", "part", "wheel")).error);
+  assert.equal(coinsIn(db), 5000);
+});
+
+await ok("ร้านบอกเหรียญที่มีจริง + ของที่มีแล้ว", async () => {
+  const db = shopDb({
+    earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 800 }],
+    items: [{ login: "u", item_key: "wheel" }],
+    player: [{ login: "u", truck_tier: 2, condition: 90 }],
+  });
+  const sh = await createGameSync(db, getOk).shelf("u");
+  assert.equal(sh.coins, 800);
+  assert.equal(sh.parts.find((p) => p.key === "wheel").own, true);
+  assert.equal(sh.trucks.find((t) => t.tier === 2).using, true);
+});
+
 console.log(`\n✅ game-sync: ${n} ข้อผ่าน`);
 })().catch((e) => { console.error("❌", e.message); process.exit(1); });

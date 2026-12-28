@@ -63,6 +63,40 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-right:6px;
   background:#23232a;color:var(--dim);vertical-align:1px}
 
+/* ── 🔧 หน้าแต่งรถ ── */
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:#17171c;border:1px solid var(--line);
+  border-radius:12px;padding:4px;margin-bottom:14px}
+.seg button{border:0;background:transparent;color:var(--dim);font-family:inherit;font-size:13px;
+  padding:9px 4px;border-radius:9px;cursor:pointer;font-weight:500}
+.seg button.on{background:var(--gold);color:#1a1208;font-weight:600}
+
+.card{display:flex;gap:11px;align-items:center;background:var(--card);border:1px solid var(--line);
+  border-radius:13px;padding:11px 12px;margin-bottom:9px}
+.card.has{border-color:rgba(240,168,74,.4);background:linear-gradient(90deg,rgba(240,168,74,.07),transparent)}
+.card.no{opacity:.5}
+.card .pic{width:52px;height:40px;flex:0 0 52px;display:flex;align-items:center;justify-content:center;
+  background:#17171c;border-radius:9px;overflow:hidden}
+.card .pic img{width:100%;height:100%;object-fit:contain}
+.card .pic span{font-size:20px}
+.card .info{flex:1;min-width:0}
+.card .nm{font-size:13.5px;font-weight:600;margin-bottom:3px}
+.card .sub{font-size:11.5px;color:var(--dim);line-height:1.5}
+.card .sub b{color:var(--gold2);font-weight:600}
+.card .sub .g{color:#4fc3f7}
+.card .act{flex:0 0 auto}
+.buy{border:0;border-radius:10px;padding:8px 13px;font-family:inherit;font-size:12.5px;font-weight:600;
+  cursor:pointer;background:var(--gold);color:#1a1208;white-space:nowrap}
+.buy:disabled{background:#26262e;color:#6b6b76;cursor:default}
+.buy.using{background:transparent;border:1px solid rgba(240,168,74,.45);color:var(--gold2)}
+.tag{font-size:11px;color:var(--gold2);white-space:nowrap;padding:0 4px}
+.tag.dim{color:var(--dim)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:50;
+  background:#1f1f26;border:1px solid var(--line);border-radius:12px;padding:11px 17px;font-size:13px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:88vw;text-align:center;line-height:1.5}
+.toast.good{border-color:rgba(240,168,74,.5)}
+.toast.bad{border-color:rgba(214,42,42,.5);color:#ffb4b4}
+
 /* ── 🚚 หน้าอู่รถ ── */
 .stage{position:relative;margin:0 0 14px;border-radius:16px;overflow:hidden;
   border:1px solid var(--line);background:#101014;aspect-ratio:3/2}
@@ -144,6 +178,16 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <div id="gbody"><div class="msg">กำลังโหลด…</div></div>
 </div>
 
+<!-- 🔧 แต่งรถ -->
+<div class="wrap" id="pg-tune" hidden>
+  <div class="seg" id="seg">
+    <button class="on" data-t="parts">อะไหล่</button>
+    <button data-t="trucks">เปลี่ยนรถ</button>
+    <button data-t="earned">ของพิเศษ</button>
+  </div>
+  <div id="shelf"><div class="msg">กำลังโหลด…</div></div>
+</div>
+
 <!-- 📋 งานของฉัน -->
 <div class="wrap" id="pg-work">
   <h2 id="head">งานของฉัน · ย้อนหลัง 7 วัน</h2>
@@ -153,7 +197,7 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 <nav class="tabs">
   <button class="tab" data-pg="garage"><em>🚚</em>อู่รถ</button>
   <button class="tab on" data-pg="work"><em>📋</em>งานของฉัน</button>
-  <button class="tab soon" data-soon="1"><em>🔧</em>แต่งรถ</button>
+  <button class="tab" data-pg="tune"><em>🔧</em>แต่งรถ</button>
   <button class="tab soon" data-soon="1"><em>🏆</em>สถิติ</button>
 </nav>
 
@@ -278,7 +322,7 @@ function drawGarage(d){
   /* ปุ่ม */
   var canRun = d.runsLeft > 0;
   h += '<div class="acts">'
-    + '<button class="btn b-tune" data-soon="1"><em>🔧</em>แต่งรถ</button>'
+    + '<button class="btn b-tune" onclick="go(\'tune\')"><em>🔧</em>แต่งรถ</button>'
     + '<button class="btn b-go" data-soon="1"' + (canRun ? "" : " disabled") + '><em>🏁</em>วิ่ง</button>'
     + '</div>';
 
@@ -302,22 +346,178 @@ function bar(label, val, p, cls){
     + '<div class="trk"><div class="fil ' + cls + '" style="width:' + p + '%"></div></div></div>';
 }
 
+var lastAcc;   /* ค่าความเนี้ยบล่าสุดที่รู้ — หน้าร้านไม่ได้ส่งมา จึงต้องจำไว้ */
 function setTop(coins, acc){
   document.getElementById("coins").innerHTML =
     (Number(coins)||0).toLocaleString("th-TH",{maximumFractionDigits:2}) + '<small>เหรียญ</small>';
-  document.getElementById("acc").innerHTML = acc === null || acc === undefined
+  if (acc !== null && acc !== undefined) lastAcc = acc;
+  document.getElementById("acc").innerHTML = lastAcc === null || lastAcc === undefined
     ? '<span style="color:#8b8b95;font-size:15px">ยังไม่มีข้อมูล</span>'
-    : acc + '<small>%</small>';
+    : lastAcc + '<small>%</small>';
 }
+
+
+/* ───────────── 🔧 แต่งรถ ───────────── */
+var shelfData = null;
+var tab = "parts";
+var busy = false;
+
+function loadShelf(force){
+  if (shelfData && !force) return drawShelf();
+  fetch("/garage/api/shop", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d && d.off) return fail("shelf", "ยังไม่พร้อมใช้งาน", d.why || "");
+      if (!d || d.error) return fail("shelf", "เปิดร้านไม่ได้", (d && d.error) || "ลองใหม่อีกครั้ง");
+      shelfData = d;
+      setTop(d.coins, null);
+      drawShelf();
+    })
+    .catch(function(){ fail("shelf", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function drawShelf(){
+  var d = shelfData;
+  if (!d) return;
+  var h = "";
+
+  if (tab === "parts"){
+    /* ซ่อมรถขึ้นก่อน ถ้ารถทรุด — เป็นของที่ควรจ่ายก่อนซื้อเพิ่ม */
+    if (d.condition < 100){
+      var canFix = d.coins >= 200;
+      h += '<div class="card' + (canFix ? "" : " no") + '">'
+        + '<div class="pic"><span>🔧</span></div>'
+        + '<div class="info"><div class="nm">ซ่อมรถ</div>'
+        + '<div class="sub">สภาพตอนนี้ <b>' + d.condition + '%</b> · ซ่อมแล้วกลับไป 100%<br>ครั้งละ <b>200</b> เหรียญ</div></div>'
+        + '<div class="act"><button class="buy" data-buy="repair"' + (canFix ? "" : " disabled") + '>ซ่อม</button></div>'
+        + '</div>';
+    }
+    h += d.parts.map(function(p){
+      var sub = [];
+      if (p.hp) sub.push("แรงม้า <b>+" + p.hp + "</b>");
+      if (p.grip) sub.push('เกาะถนน <span class="g">+' + p.grip + "</span>");
+      return card({
+        cls: p.own ? "has" : (p.can ? "" : "no"),
+        icon: ICON[p.key] || "⚙️",
+        name: p.name,
+        sub: (sub.join(" · ") || "เปลี่ยนสีรถ") + "<br>" + (p.own ? "ติดตั้งแล้ว" : "ราคา <b>" + p.price + "</b> เหรียญ"),
+        act: p.own ? '<span class="tag">ติดแล้ว</span>'
+             : '<button class="buy" data-buy="part" data-key="' + p.key + '"' + (p.can ? "" : " disabled") + '>ซื้อ</button>',
+        why: p.own ? "" : p.why,
+      });
+    }).join("");
+  }
+
+  if (tab === "trucks"){
+    h += d.trucks.map(function(t){
+      return card({
+        cls: t.using ? "has" : (t.can ? "" : "no"),
+        img: "/garage/art/truck/" + t.art + ".png",
+        name: "ระดับ " + t.tier + " · " + t.name,
+        sub: "แรงม้าพื้นฐาน <b>" + t.hp + "</b><br>"
+           + (t.using ? "กำลังใช้อยู่" : t.pay === 0 ? "เคยซื้อแล้ว เปลี่ยนได้ฟรี" : "ราคา <b>" + t.price + "</b> เหรียญ"),
+        act: t.using ? '<span class="tag">ใช้อยู่</span>'
+             : '<button class="buy" data-buy="truck" data-key="' + t.tier + '"' + (t.can ? "" : " disabled") + '>'
+               + (t.pay === 0 ? "เปลี่ยน" : "ซื้อ") + '</button>',
+        why: t.using ? "" : t.why,
+      });
+    }).join("");
+  }
+
+  if (tab === "earned"){
+    h += '<div class="hint" style="margin:0 2px 13px">ของพวกนี้ซื้อด้วยเหรียญไม่ได้<br>ได้มาจากการทำงานให้เนี้ยบอย่างเดียว</div>';
+    h += d.earned.map(function(e){
+      return card({
+        cls: e.own ? "has" : "no",
+        icon: ICON[e.key] || "✨",
+        name: e.name,
+        sub: (e.hp ? "แรงม้า <b>+" + e.hp + "</b><br>" : "") + e.how,
+        act: e.own ? '<span class="tag">ได้แล้ว</span>' : '<span class="tag dim">ยังไม่ได้</span>',
+      });
+    }).join("");
+  }
+
+  document.getElementById("shelf").innerHTML = h;
+  wireBuy();
+}
+
+var ICON = { wheel:"🛞", exhaust:"💨", bumper:"🛡️", shock:"🪛", paint:"🎨",
+             turbo:"🌀", engine:"⚙️", nitro:"🔥", gearbox:"🎛️" };
+
+function card(o){
+  return '<div class="card ' + (o.cls || "") + '">'
+    + '<div class="pic">' + (o.img ? '<img src="' + o.img + '" alt="">' : '<span>' + o.icon + '</span>') + '</div>'
+    + '<div class="info"><div class="nm">' + o.name + '</div><div class="sub">' + o.sub
+    + (o.why ? '<br><span style="color:#8b8b95">' + o.why + '</span>' : "") + '</div></div>'
+    + '<div class="act">' + o.act + '</div></div>';
+}
+
+/* ── กดซื้อ ──
+   🪤 กันกดรัว ตัวแปร busy + ปิดปุ่มทันที ฐานกันอีกชั้นอยู่แล้ว
+      แต่กันที่หน้าจอด้วยเพื่อไม่ให้คนเห็นปุ่มกระพริบแล้วสับสน */
+function wireBuy(){
+  document.querySelectorAll("[data-buy]").forEach(function(b){
+    b.addEventListener("click", function(){
+      if (busy || b.disabled) return;
+      busy = true;
+      var old = b.textContent;
+      b.disabled = true; b.textContent = "…";
+      fetch("/garage/api/buy", {
+        method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ what: b.dataset.buy, key: b.dataset.key || null }),
+      })
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          busy = false;
+          if (!d || d.error) {
+            b.disabled = false; b.textContent = old;
+            return toast(d && d.error ? d.error : "ซื้อไม่สำเร็จ", false);
+          }
+          toast(d.bought + " −" + d.paid + " เหรียญ", true);
+          /* ของเปลี่ยน รถเปลี่ยน ⇒ โหลดใหม่ทั้งคู่ */
+          loadedGarage = false;
+          loadShelf(true);
+        })
+        .catch(function(){
+          busy = false; b.disabled = false; b.textContent = old;
+          toast("ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง", false);
+        });
+    });
+  });
+}
+
+var toastT = null;
+function toast(msg, good){
+  var el = document.getElementById("toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
+  el.className = "toast " + (good ? "good" : "bad");
+  el.textContent = msg;
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ el.className = "toast"; el.style.display = "none"; }, 2600);
+  el.style.display = "block";
+}
+
+document.querySelectorAll("#seg button").forEach(function(b){
+  b.addEventListener("click", function(){
+    tab = b.dataset.t;
+    document.querySelectorAll("#seg button").forEach(function(x){ x.classList.toggle("on", x === b); });
+    drawShelf();
+    window.scrollTo(0, 0);
+  });
+});
 
 /* ───────────── สลับหน้า ───────────── */
 function go(pg){
-  document.getElementById("pg-garage").hidden = pg !== "garage";
-  document.getElementById("pg-work").hidden = pg !== "work";
+  ["garage", "tune", "work"].forEach(function(p){
+    document.getElementById("pg-" + p).hidden = p !== pg;
+  });
   document.querySelectorAll(".tab[data-pg]").forEach(function(b){
     b.classList.toggle("on", b.dataset.pg === pg);
   });
-  if (pg === "garage") loadGarage(); else loadWork();
+  if (pg === "garage") loadGarage();
+  else if (pg === "tune") loadShelf();
+  else loadWork();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab[data-pg]").forEach(function(b){

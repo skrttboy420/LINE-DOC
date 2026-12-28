@@ -18,6 +18,7 @@
 
 const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
 const { statsOf, runsLeft } = require("./game-truck");
+const shop = require("./game-shop");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -211,7 +212,103 @@ function createGameSync(supabase, pacredGet) {
     };
   }
 
-  return { syncDay, myWork, myTruck, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /** อ่านสถานะกระเป๋า + ของที่มี — ใช้ร่วมกันทั้งร้านและการซื้อ */
+  async function walletOf(who) {
+    const earn = await supabase.from(T_EARN).select("amount").eq("login", who).limit(5000);
+    if (earn.error) return { error: "อ่านเหรียญไม่ได้" };
+    const coins = round2((earn.data || []).reduce((s, r) => s + (Number(r.amount) || 0), 0));
+
+    const it = await supabase.from(T_ITEM).select("item_key").eq("login", who).limit(100);
+    if (it.error) return { error: "อ่านของไม่ได้" };
+
+    const p = await supabase.from(T_PLAYER).select("truck_tier, condition").eq("login", who).maybeSingle();
+    return {
+      coins,
+      items: (it.data || []).map((x) => x.item_key),
+      tier: p.data ? Number(p.data.truck_tier) || 1 : 1,
+      condition: p.data && p.data.condition !== null && p.data.condition !== undefined
+        ? Number(p.data.condition) : 100,
+    };
+  }
+
+  /** ของในร้าน พร้อมสถานะว่าซื้อได้ไหม */
+  async function shelf(login) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+    const w = await walletOf(who);
+    if (w.error) return w;
+    return Object.assign({ ok: true, coins: w.coins, condition: w.condition }, shop.shelfOf(w.coins, w.items, w.tier));
+  }
+
+  /**
+   * 🔧 ซื้อของ / เปลี่ยนรถ / ซ่อม
+   *
+   * 🔑 ลำดับสำคัญ — **ลงของก่อน แล้วค่อยหักเหรียญ**
+   *    game_item มีคีย์ไม่ซ้ำ (login + item_key) ⇒ กดรัวๆ ครั้งที่สองล้มเอง
+   *    ถ้าหักเหรียญก่อนแล้วลงของล้ม = เหรียญหายฟรี ซึ่งแก้ยากกว่ามาก
+   */
+  async function buy(login, what, key) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+    const w = await walletOf(who);
+    if (w.error) return w;
+
+    /* ── อะไหล่ ── */
+    if (what === "part") {
+      const c = shop.canBuyPart(key, w.coins, w.items);
+      if (!c.ok) return { error: c.error };
+
+      /* ① ลงของก่อน — ซ้ำ = ล้มตรงนี้ ยังไม่เสียเงิน */
+      const ins = await supabase.from(T_ITEM)
+        .insert({ login: who, item_key: c.part.key, equipped: true });
+      if (ins.error) {
+        const dup = String(ins.error.code || "") === "23505" || /duplicate/i.test(ins.error.message || "");
+        return { error: dup ? "มีของชิ้นนี้อยู่แล้ว" : "ซื้อไม่สำเร็จ" };
+      }
+
+      /* ② หักเหรียญ */
+      const pay = await supabase.from(T_EARN).upsert(shop.buyPartRow(who, c.part), { onConflict: "login,day,kind,ref" });
+      if (pay.error) {
+        /* หักไม่ได้ = คืนของ ไม่ให้ได้ของฟรี */
+        await supabase.from(T_ITEM).delete().eq("login", who).eq("item_key", c.part.key);
+        return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
+      }
+      return { ok: true, bought: c.part.name, paid: c.part.price };
+    }
+
+    /* ── เปลี่ยนรถ ── */
+    if (what === "truck") {
+      const c = shop.canBuyTruck(key, w.coins, w.tier);
+      if (!c.ok) return { error: c.error };
+
+      if (c.pay > 0) {
+        const pay = await supabase.from(T_EARN).upsert(shop.buyTruckRow(who, c.truck), { onConflict: "login,day,kind,ref" });
+        if (pay.error) return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
+      }
+      const up = await supabase.from(T_PLAYER)
+        .upsert({ login: who, truck_tier: c.truck.tier, updated_at: new Date().toISOString() }, { onConflict: "login" });
+      if (up.error) return { error: "เปลี่ยนรถไม่สำเร็จ" };
+      return { ok: true, bought: c.truck.name, paid: c.pay };
+    }
+
+    /* ── ซ่อม ── */
+    if (what === "repair") {
+      const c = shop.canRepair(w.coins, w.condition);
+      if (!c.ok) return { error: c.error };
+
+      const pay = await supabase.from(T_EARN).upsert(shop.repairRow(who), { onConflict: "login,day,kind,ref" });
+      if (pay.error) return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
+
+      const up = await supabase.from(T_PLAYER)
+        .upsert({ login: who, condition: 100, updated_at: new Date().toISOString() }, { onConflict: "login" });
+      if (up.error) return { error: "ซ่อมไม่สำเร็จ" };
+      return { ok: true, bought: "ซ่อมรถ", paid: c.pay };
+    }
+
+    return { error: "ไม่รู้ว่าจะซื้ออะไร" };
+  }
+
+  return { syncDay, myWork, myTruck, shelf, buy, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

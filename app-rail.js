@@ -29,6 +29,8 @@ const ICONS = {
   jarvis: '<circle cx="12" cy="12" r="4.2"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/>',
   /* 🧑‍💼 คนในกรอบ */
   manager: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0M9.5 10h5M9.5 13.5h5M9.5 17h3"/>',
+  /* 🏁 ธงตาหมากรุกบนเสา — อู่รถ */
+  garage: '<path d="M6 21V4M6 4.5h12l-2.2 3.5L18 11.5H6z"/><path d="M6 4.5h3v3.5H6zM12 4.5h3v3.5h-3zM9 8h3v3.5H9zM15 8h3v3.5h-3z" fill="currentColor" stroke="none" opacity=".55"/>',
   /* 📅 ปฏิทิน — กรอบ + เส้นหัว + จุดวันนัด */
   plan: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5zM4 9.5h16M8.5 3.5v3M15.5 3.5v3M8 13.5h2M14 13.5h2M8 16.5h2M14 16.5h2"/>',
 };

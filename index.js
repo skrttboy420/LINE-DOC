@@ -108,6 +108,7 @@ const { createChats } = require("./axis-chat");
 const { createReminders } = require("./axis-remind");
 const { createPicks } = require("./axis-pick");
 const { createGameSync } = require("./game-sync");
+const { mountGarage } = require("./garage-page");
 const { createCabChecks } = require("./axis-cabinet");
 const remindWatch = require("./remind-watch");
 const { createBrain } = require("./axis-brain");
@@ -2563,6 +2564,8 @@ mountJarvis(
 );
 
 mountPlan(app, appSession, axisPlans);
+/* 🏁 อู่รถ — ดูว่าวันนี้ทำงานไปเท่าไหร่ (ภูม 2026-12-28) */
+mountGarage(app, appSession, gameSync);
 
 // 🚚 หน้าวางแผนจัดส่ง (ภูม 2026-11-22) — ต้องต่อหลัง /webhook เหตุผลเดียวกับข้างบน
 mountDelivery(app, delivery, appSession);

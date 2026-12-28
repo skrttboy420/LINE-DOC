@@ -70,16 +70,16 @@ function coinsOfDay(workDay) {
       rows.push({
         login: driver, day, kind: "stop",
         amount: round2(stops * RATE.perStop),
-        detail: `รอบ #${runId} ส่ง ${stops} จุด`,
+        detail: `รอบ #${runId} · ส่ง ${stops} จุด`,
         ref,
       });
       if (r.allPhotos) {
         rows.push({ login: driver, day, kind: "photo", amount: RATE.photosAll,
-          detail: `รอบ #${runId} แนบรูปครบทุกจุด`, ref });
+          detail: `รอบ #${runId} · รูปครบทุกจุด`, ref });
       }
       if (r.allDone) {
         rows.push({ login: driver, day, kind: "run_done", amount: RATE.runDone,
-          detail: `รอบ #${runId} ปิดงานครบ`, ref });
+          detail: `รอบ #${runId} · ปิดงานครบ`, ref });
       }
     }
 
@@ -99,7 +99,7 @@ function coinsOfDay(workDay) {
         left = round2(left - amount);
         rows.push({
           login, day, kind: "pit", amount,
-          detail: `รอบ #${runId} จัดของให้ ${share} ใบ จาก ${total}`,
+          detail: `รอบ #${runId} · ${share} จาก ${total} ใบ`,
           ref,
         });
       });

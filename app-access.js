@@ -62,6 +62,14 @@ const APP_LIST = [
     rail: true,
   },
   {
+    id: "garage",
+    label: "อู่รถ",
+    emoji: "🏁",
+    desc: "ดูว่าวันนี้ทำงานไปเท่าไหร่ · แต่งรถด้วยผลงานตัวเอง (ติดตั้งลงมือถือได้)",
+    href: "/garage",
+    rail: true,
+  },
+  {
     id: "manager",
     label: "ศูนย์จัดการ",
     emoji: "🧭",

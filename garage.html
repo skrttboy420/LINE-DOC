@@ -63,6 +63,51 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-right:6px;
   background:#23232a;color:var(--dim);vertical-align:1px}
 
+/* ── 🚚 หน้าอู่รถ ── */
+.stage{position:relative;margin:0 0 14px;border-radius:16px;overflow:hidden;
+  border:1px solid var(--line);background:#101014;aspect-ratio:3/2}
+.stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.stage::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(60% 50% at 50% 62%,rgba(240,168,74,.14),transparent 70%),
+             linear-gradient(180deg,rgba(13,13,15,.5),rgba(13,13,15,.15) 40%,rgba(13,13,15,.75))}
+.stage img.car{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
+  width:84%;max-width:330px;z-index:2;filter:drop-shadow(0 18px 22px rgba(0,0,0,.6))}
+.stage .tier{position:absolute;left:12px;top:11px;z-index:3;font-size:11px;letter-spacing:.3px;
+  background:rgba(13,13,15,.72);border:1px solid var(--line);padding:4px 9px;border-radius:8px;
+  backdrop-filter:blur(4px)}
+.stage .tier b{color:var(--gold2)}
+.stage .best{position:absolute;right:12px;top:11px;z-index:3;font-size:11px;
+  background:rgba(13,13,15,.72);border:1px solid var(--line);padding:4px 9px;border-radius:8px;
+  backdrop-filter:blur(4px);color:var(--dim)}
+.stage .best b{color:var(--txt);font-size:12.5px}
+
+/* แถบสเตตัส 3 ตัว */
+.bars{display:grid;gap:9px;margin-bottom:14px}
+.bar .lb{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px}
+.bar .lb span{color:var(--dim)}
+.bar .lb b{font-weight:600}
+.trk{height:7px;border-radius:5px;background:#1d1d23;overflow:hidden;position:relative}
+.fil{height:100%;border-radius:5px;transition:width .5s cubic-bezier(.3,1,.5,1)}
+.f-hp{background:linear-gradient(90deg,#d62a2a,#ff7a3d)}
+.f-gr{background:linear-gradient(90deg,#3d7ad6,#4fc3f7)}
+.f-cd{background:linear-gradient(90deg,#f0a84a,#ffd089)}
+.f-cd.low{background:linear-gradient(90deg,#8a1414,#d62a2a)}
+.lost{color:var(--red2);font-size:10.5px;margin-left:5px;font-weight:400}
+
+/* ปุ่มคู่ */
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.btn{border:0;border-radius:13px;padding:14px 10px;font-family:inherit;font-size:14.5px;font-weight:600;
+  cursor:pointer;color:#1a1208;position:relative;overflow:hidden}
+.btn em{font-style:normal;margin-right:5px}
+.b-go{background:linear-gradient(135deg,var(--gold),#e08a2a);
+  box-shadow:0 5px 16px rgba(240,168,74,.26)}
+.b-tune{background:#1f1f26;color:var(--txt);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.hint{text-align:center;color:var(--dim);font-size:11.5px;margin:9px 2px 2px;line-height:1.6}
+.hint b{color:var(--gold2);font-weight:600}
+.warn{background:rgba(214,42,42,.1);border:1px solid rgba(214,42,42,.3);color:#ffb4b4;
+  border-radius:11px;padding:10px 13px;font-size:12.5px;margin-bottom:12px;line-height:1.55}
+
 /* ── สถานะ ── */
 .msg{text-align:center;color:var(--dim);padding:40px 20px;font-size:14px;line-height:1.7}
 .msg b{color:var(--txt);display:block;margin-bottom:6px;font-size:15px}
@@ -94,14 +139,20 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <div class="stat red"><div class="k">ความเนี้ยบล่าสุด</div><div class="v" id="acc">—</div></div>
 </div>
 
-<div class="wrap">
+<!-- 🚚 อู่รถ -->
+<div class="wrap" id="pg-garage" hidden>
+  <div id="gbody"><div class="msg">กำลังโหลด…</div></div>
+</div>
+
+<!-- 📋 งานของฉัน -->
+<div class="wrap" id="pg-work">
   <h2 id="head">งานของฉัน · ย้อนหลัง 7 วัน</h2>
   <div id="list"><div class="msg">กำลังโหลด…</div></div>
 </div>
 
 <nav class="tabs">
-  <button class="tab soon" data-soon="1"><em>🚚</em>อู่รถ</button>
-  <button class="tab on"><em>📋</em>งานของฉัน</button>
+  <button class="tab" data-pg="garage"><em>🚚</em>อู่รถ</button>
+  <button class="tab on" data-pg="work"><em>📋</em>งานของฉัน</button>
   <button class="tab soon" data-soon="1"><em>🔧</em>แต่งรถ</button>
   <button class="tab soon" data-soon="1"><em>🏆</em>สถิติ</button>
 </nav>
@@ -133,14 +184,8 @@ function money(n){
 }
 
 function render(d){
-  var who = document.getElementById("who");
-  if (d.name) who.textContent = d.name;
-
-  document.getElementById("coins").innerHTML =
-    (Number(d.coins)||0).toLocaleString("th-TH",{maximumFractionDigits:2}) + '<small>เหรียญ</small>';
-  document.getElementById("acc").innerHTML = d.accuracy === null || d.accuracy === undefined
-    ? '<span style="color:#8b8b95;font-size:15px">ยังไม่มีข้อมูล</span>'
-    : d.accuracy + '<small>%</small>';
+  if (d.name) document.getElementById("who").textContent = d.name;
+  setTop(d.coins, d.accuracy);
 
   var box = document.getElementById("list");
   if (!d.days || !d.days.length){
@@ -167,34 +212,135 @@ function render(d){
   box.innerHTML = html;
 }
 
-fetch("/garage/api/me", { credentials: "same-origin" })
-  .then(function(r){ return r.json(); })
-  .then(function(d){
-    if (d && d.off){
-      document.getElementById("list").innerHTML =
-        '<div class="msg"><b>ยังไม่พร้อมใช้งาน</b>' + (d.why || "") + '</div>';
-      return;
-    }
-    if (!d || d.error){
-      document.getElementById("list").innerHTML =
-        '<div class="msg"><b>เปิดไม่ได้</b>' + ((d && d.error) || "ลองใหม่อีกครั้ง") + '</div>';
-      return;
-    }
-    render(d);
-  })
-  .catch(function(){
-    document.getElementById("list").innerHTML =
-      '<div class="msg"><b>ต่อเน็ตไม่ได้</b>ลองใหม่อีกครั้ง</div>';
+/* ───────────── 📋 งานของฉัน ───────────── */
+var loadedWork = false;
+function loadWork(){
+  if (loadedWork) return; loadedWork = true;
+  fetch("/garage/api/me", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d && d.off) return fail("list", "ยังไม่พร้อมใช้งาน", d.why || "");
+      if (!d || d.error) return fail("list", "เปิดไม่ได้", (d && d.error) || "ลองใหม่อีกครั้ง");
+      render(d);
+    })
+    .catch(function(){ loadedWork = false; fail("list", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function fail(id, title, why){
+  document.getElementById(id).innerHTML = '<div class="msg"><b>' + title + '</b>' + (why || "") + '</div>';
+}
+
+/* ───────────── 🚚 อู่รถ ───────────── */
+var loadedGarage = false;
+function loadGarage(){
+  if (loadedGarage) return; loadedGarage = true;
+  fetch("/garage/api/truck", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d && d.off) return fail("gbody", "ยังไม่พร้อมใช้งาน", d.why || "");
+      if (!d || d.error) return fail("gbody", "เปิดไม่ได้", (d && d.error) || "ลองใหม่อีกครั้ง");
+      drawGarage(d);
+    })
+    .catch(function(){ loadedGarage = false; fail("gbody", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
+}
+
+function pct(v, max){ return Math.max(0, Math.min(100, Math.round((Number(v)||0) / max * 100))); }
+
+function drawGarage(d){
+  if (d.name) document.getElementById("who").textContent = d.name;
+  setTop(d.coins, d.accuracy);
+
+  var best = d.bestMs ? (d.bestMs/1000).toFixed(2) + ' <small style="font-size:10px">วิ</small>' : "—";
+  var h = "";
+
+  /* เตือนก่อน ถ้ารถทรุดจนเสียแรง */
+  if (d.needRepair){
+    h += '<div class="warn">🔧 <b>รถทรุดแล้ว</b> สภาพเหลือ ' + d.condition + '% '
+      + 'แรงม้าหายไป ' + d.hpLost + ' — ซ่อมได้ที่หน้าแต่งรถ</div>';
+  }
+
+  /* เวทีรถ */
+  h += '<div class="stage">'
+    + '<img class="bg" src="/garage/art/bg/garage.jpg" alt="">'
+    + '<div class="tier">ระดับ <b>' + d.truck.tier + '</b> · ' + d.truck.name + '</div>'
+    + '<div class="best">สถิติดีสุด<br><b>' + best + '</b></div>'
+    + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + d.truck.name + '">'
+    + '</div>';
+
+  /* 3 แถบสเตตัส — แรงม้าเทียบรถแรงสุดที่แต่งเต็ม (470) */
+  var lost = d.hpLost > 0 ? '<em class="lost">−' + d.hpLost + ' เพราะรถทรุด</em>' : "";
+  h += '<div class="bars">'
+    + bar("แรงม้า", d.hpReal + lost, pct(d.hpReal, 470), "f-hp")
+    + bar("เกาะถนน", d.grip, pct(d.grip, 100), "f-gr")
+    + bar("สภาพรถ", d.condition + "%", d.condition, "f-cd" + (d.condition < 70 ? " low" : ""))
+    + '</div>';
+
+  /* ปุ่ม */
+  var canRun = d.runsLeft > 0;
+  h += '<div class="acts">'
+    + '<button class="btn b-tune" data-soon="1"><em>🔧</em>แต่งรถ</button>'
+    + '<button class="btn b-go" data-soon="1"' + (canRun ? "" : " disabled") + '><em>🏁</em>วิ่ง</button>'
+    + '</div>';
+
+  h += '<div class="hint">' + (canRun
+      ? 'วันนี้วิ่งได้อีก <b>' + d.runsLeft + '</b> รอบ'
+      : 'วันนี้วิ่งครบแล้ว · พรุ่งนี้เริ่มใหม่')
+    + (d.capLeft > 0 ? '<br>ซื้อของเพิ่มแรงม้าได้อีก <b>' + d.capLeft + '</b> ก่อนตันเพดาน' : '<br>ของที่ซื้อได้ตันเพดานแล้ว — เหลือทางเดียวคือทำงานให้เนี้ยบ')
+    + '</div>';
+
+  if (d.fresh){
+    h += '<div class="hint" style="margin-top:14px">ยินดีต้อนรับเข้าอู่ 🏁<br>'
+      + 'ทำงานให้ได้เหรียญ แล้วมาแต่งรถคันนี้กัน</div>';
+  }
+
+  document.getElementById("gbody").innerHTML = h;
+  wireSoon();
+}
+
+function bar(label, val, p, cls){
+  return '<div class="bar"><div class="lb"><span>' + label + '</span><b>' + val + '</b></div>'
+    + '<div class="trk"><div class="fil ' + cls + '" style="width:' + p + '%"></div></div></div>';
+}
+
+function setTop(coins, acc){
+  document.getElementById("coins").innerHTML =
+    (Number(coins)||0).toLocaleString("th-TH",{maximumFractionDigits:2}) + '<small>เหรียญ</small>';
+  document.getElementById("acc").innerHTML = acc === null || acc === undefined
+    ? '<span style="color:#8b8b95;font-size:15px">ยังไม่มีข้อมูล</span>'
+    : acc + '<small>%</small>';
+}
+
+/* ───────────── สลับหน้า ───────────── */
+function go(pg){
+  document.getElementById("pg-garage").hidden = pg !== "garage";
+  document.getElementById("pg-work").hidden = pg !== "work";
+  document.querySelectorAll(".tab[data-pg]").forEach(function(b){
+    b.classList.toggle("on", b.dataset.pg === pg);
   });
+  if (pg === "garage") loadGarage(); else loadWork();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".tab[data-pg]").forEach(function(b){
+  b.addEventListener("click", function(){ go(b.dataset.pg); });
+});
 
 /* ปุ่มที่ยังไม่เปิด — บอกตรงๆ ดีกว่ากดแล้วไม่มีอะไรเกิดขึ้น */
-document.querySelectorAll(".tab[data-soon]").forEach(function(b){
-  b.addEventListener("click", function(){
-    var old = b.innerHTML;
-    b.innerHTML = '<em>⏳</em>เร็วๆ นี้';
-    setTimeout(function(){ b.innerHTML = old; }, 1200);
+function wireSoon(){
+  document.querySelectorAll("[data-soon]").forEach(function(b){
+    if (b.dataset.wired) return;
+    b.dataset.wired = "1";
+    b.addEventListener("click", function(){
+      if (b.disabled) return;
+      var old = b.innerHTML;
+      b.innerHTML = b.classList.contains("tab") ? '<em>⏳</em>เร็วๆ นี้' : '<em>⏳</em>เร็วๆ นี้';
+      setTimeout(function(){ b.innerHTML = old; }, 1200);
+    });
   });
-});
+}
+wireSoon();
+
+/* เปิดมาที่หน้าอู่รถก่อน — เป็นหน้าแรกของแอปตามสเปก */
+go("garage");
 </script>
 </body>
 </html>

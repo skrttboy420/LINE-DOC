@@ -33,6 +33,24 @@ function readPage() {
   return pageCache;
 }
 
+/** ชนิดรูปที่ยอมให้เปิด */
+const ART_KINDS = ["truck", "bg", "parts", "ui"];
+
+/**
+ * 🔒 ด่านชื่อไฟล์รูป — คืน path ที่ปลอดภัย หรือ null ถ้าไม่ผ่าน
+ *
+ * 🪤 ห้ามเอา req.params ไปต่อ path ตรงๆ — คนใส่ ../ แล้วดูดไฟล์อื่นในเครื่องได้
+ *    (.env · package.json · โค้ดทั้งโปรเจกต์)
+ *    ⇒ รับเฉพาะตัวอักษร ตัวเลข ขีด และนามสกุลที่รู้จัก ไม่มีอย่างอื่นเลย
+ */
+function artPathOf(kind, file) {
+  const k = String(kind || "");
+  const f = String(file || "");
+  if (!ART_KINDS.includes(k)) return null;
+  if (!/^[a-zA-Z0-9-]+\.(png|jpg|webp)$/.test(f)) return null;
+  return k + "/" + f;
+}
+
 function personOf(staff) {
   return (staff && staff.staff) || null;
 }
@@ -94,6 +112,37 @@ function mountGarage(app, session, game) {
       res.json({ error: (e && e.message) || "อ่านงานไม่ได้" });
     }
   });
+  /* ── 🚚 รถของฉัน ───────────────────────────────────────────────── */
+  app.get("/garage/api/truck", async (req, res) => {
+    const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
+    if (!staff) return;
+    if (!game) return res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานอู่รถ" });
+
+    const me = personOf(staff);
+    const who = String((me && me.login) || "").trim();
+    if (!who) return res.json({ ok: false, off: true, why: "ไม่รู้ว่าเป็นใคร" });
+
+    try {
+      const r = await game.myTruck(who);
+      r.name = (me && (me.nickname || me.name)) || who;
+      res.json(r);
+    } catch (e) {
+      res.json({ error: (e && e.message) || "อ่านข้อมูลรถไม่ได้" });
+    }
+  });
+
+  /* ── 🖼 รูปของอู่ — เสิร์ฟจากโฟลเดอร์ game-art ────────────────────
+   * 🔒 ด่านชื่อไฟล์: รับเฉพาะตัวอักษร ตัวเลข ขีด และจุดเดียวท้ายชื่อ
+   *    กันคนใส่ ../ แล้วดูดไฟล์อื่นในเครื่อง
+   */
+  app.get("/garage/art/:kind/:file", (req, res) => {
+    const rel = artPathOf(req.params.kind, req.params.file);
+    if (!rel) return res.status(404).end();
+    const p = path.join(__dirname, "game-art", rel);
+    if (!fs.existsSync(p)) return res.status(404).end();
+    res.set("Cache-Control", "public, max-age=604800");   /* รูปไม่เปลี่ยนบ่อย — ให้เครื่องจำไว้ 7 วัน */
+    res.sendFile(p);
+  });
 }
 
-module.exports = { mountGarage, APP_ID };
+module.exports = { mountGarage, artPathOf, ART_KINDS, APP_ID };

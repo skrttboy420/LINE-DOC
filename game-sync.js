@@ -17,10 +17,13 @@
 "use strict";
 
 const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
+const { statsOf, runsLeft } = require("./game-truck");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
 const T_SYNC = "game_sync";
+const T_ITEM = "game_item";
+const T_RUN = "game_run";
 
 /** วันไทยเมื่อวาน (YYYY-MM-DD) — ตัวซิงก์ตอนดึกใช้ค่านี้ */
 function yesterdayTh(now) {
@@ -168,7 +171,47 @@ function createGameSync(supabase, pacredGet) {
     };
   }
 
-  return { syncDay, myWork, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /**
+   * 🚚 รถของคนนี้ — ไว้วาดหน้าอู่รถ
+   * คนที่ยังไม่เคยเล่น = ได้รถเริ่มต้นคันฟรี ไม่ใช่หน้าว่าง
+   */
+  async function myTruck(login) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const p = await supabase.from(T_PLAYER)
+      .select("coins, truck_tier, paint, condition, accuracy, best_time_ms")
+      .eq("login", who).maybeSingle();
+    if (p.error) return { error: "อ่านข้อมูลรถไม่ได้" };
+
+    const row = p.data || { coins: 0, truck_tier: 1, condition: 100, accuracy: null };
+
+    const it = await supabase.from(T_ITEM).select("item_key").eq("login", who).eq("equipped", true).limit(100);
+    const items = (it.data || []).map((x) => x.item_key);
+
+    /* รอบที่วิ่งไปแล้ววันนี้ (วันไทย) */
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const r = await supabase.from(T_RUN).select("id").eq("login", who).eq("day", today).limit(50);
+    const used = (r.data || []).length;
+
+    const st = statsOf(row, items);
+    return {
+      ok: true, login: who,
+      coins: Number(row.coins) || 0,
+      accuracy: row.accuracy === null || row.accuracy === undefined ? null : Number(row.accuracy),
+      bestMs: row.best_time_ms === null || row.best_time_ms === undefined ? null : Number(row.best_time_ms),
+      items,
+      truck: { tier: st.truck.tier, name: st.truck.name, art: st.truck.art },
+      hp: st.hp, hpReal: st.hpReal, hpLost: st.hpLost,
+      grip: st.grip, condition: st.condition,
+      capLeft: st.capLeft, needRepair: st.needRepair,
+      runsLeft: runsLeft(used),
+      /* ยังไม่เคยเล่น = ยังไม่มีแถวในฐาน (จอขึ้นข้อความต้อนรับได้) */
+      fresh: !p.data,
+    };
+  }
+
+  return { syncDay, myWork, myTruck, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

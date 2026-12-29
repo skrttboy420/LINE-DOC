@@ -911,6 +911,8 @@ setInterval(function () {
   runAxisWatch().catch(e => console.error("[axis-watch]", (e && e.message) || e));
   // 🔔 เด้งเหรียญของเกมโกดัง — เกาะรอบเดียวกัน ข้างในทำจริงทุก 15 นาที เฉพาะเวลาทำงาน
   runCoinPing().catch(e => console.error("[garage/ping]", (e && e.message) || e));
+  // 🏆 ปิดรอบแข่งของอู่รถ — เกาะรอบเดียวกัน ข้างในทำวันละครั้ง
+  runCloseSeason().catch(e => console.error("[garage/season]", (e && e.message) || e));
   // 📅 เตือนงานพรุ่งนี้ — เกาะรอบเดียวกัน ข้างในส่งแค่วันละครั้งตอนเย็น
   runPlanWatch().catch(e => console.error("[plan-watch]", (e && e.message) || e));
   // 🔔 เตือนที่คนตั้งเอง — ส่งเฉพาะคนสั่ง (ภูม 2026-12-21)
@@ -2606,6 +2608,18 @@ async function runCoinPing() {
   if (coinTick % 3 !== 0) return;
   const r = await gameSync.pingCoins(sendCoinPing);
   if (r && r.sent) console.log("[garage] เด้งเหรียญ " + r.sent + " คน (เจอ " + r.found + ")");
+}
+
+/* 🏆 ปิดรอบแข่งแล้วจ่ายรางวัล — เช็ควันละครั้งก็พอ
+   🪤 ตัวมันกันจ่ายซ้ำด้วยกุญแจที่ผูกกับชื่อรอบ เรียกบ่อยแค่ไหนก็จ่ายครั้งเดียว
+      แต่ไม่ต้องถามฐานทุก 5 นาทีให้เปลือง ⇒ จำว่าเช็ควันไหนไปแล้ว */
+let seasonCheckedOn = "";
+async function runCloseSeason() {
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  if (seasonCheckedOn === today) return;
+  seasonCheckedOn = today;
+  const r = await gameSync.closeSeason(today);
+  if (r && r.paid) console.log("[garage] ปิดรอบ " + r.season + " จ่ายรางวัล " + r.paid + " คน");
 }
 
 mountGarage(app, appSession, gameSync);

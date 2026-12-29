@@ -196,6 +196,17 @@ function mountGarage(app, session, game) {
     }
   });
 
+  /* ── 🏆 รอบแข่งสัปดาห์นี้ ──────────────────────────────────── */
+  app.get("/garage/api/season", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.seasonBoard(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดกระดานรอบไม่ได้" });
+    }
+  });
+
   /* ── 🎨 สีรถ ───────────────────────────────────────────────── */
   app.get("/garage/api/paints", async (req, res) => {
     const who = await whoOf(req, res);

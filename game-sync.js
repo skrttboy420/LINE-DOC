@@ -25,6 +25,7 @@ const ping = require("./game-ping");
 const badge = require("./game-badge");
 const team = require("./game-team");
 const paint = require("./game-paint");
+const season = require("./game-season");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -358,6 +359,78 @@ function createGameSync(supabase, pacredGet) {
     } catch (e) { return []; }
   }
 
+  /**
+   * 🏆 กระดานของรอบแข่งที่กำลังเดินอยู่
+   *
+   * 🪤 ไม่มีตารางรอบแยก — อ่านจากผลวิ่งที่มีอยู่โดยกรองตามช่วงวัน
+   *    (มี index (day, time_ms) อยู่แล้ว) เพิ่มตารางใหม่ = มีที่ให้ข้อมูลไม่ตรงกันอีกที่
+   */
+  async function seasonBoard(login) {
+    const now = season.seasonOf(shop.today());
+    if (!now) return { error: "อ่านรอบไม่ได้" };
+
+    const { data, error } = await supabase.from(T_RUN)
+      .select("login, time_ms").gte("day", now.from).lte("day", now.to).limit(5000);
+    if (error) return { error: "อ่านผลวิ่งไม่ได้" };
+
+    const rows = season.rankOf(data || []);
+    const who = String(login || "").trim();
+    const mine = rows.find((r) => r.login === who) || null;
+
+    /* ใส่ชื่อเล่นให้เฉพาะคนที่ขึ้นกระดาน ไม่ต้องอ่านทั้งทะเบียน */
+    const top = rows.slice(0, 20);
+    const names = await nameMap([...new Set(top.concat(mine ? [mine] : []).map((r) => r.login))]);
+    const fill = (r) => r && Object.assign({}, r, {
+      nickname: names.get(r.login) || r.login,
+      prize: season.prizeOf(r.rank),
+    });
+
+    return {
+      ok: true,
+      season: { key: now.key, from: now.from, to: now.to, daysLeft: now.daysLeft, text: season.seasonText(now) },
+      prize: season.PRIZE,
+      rows: top.map(fill),
+      me: mine ? fill(mine) : null,
+      total: rows.length,
+    };
+  }
+
+  /** ชื่อเล่นของคนกลุ่มหนึ่ง — คนที่ยังไม่มีแถวก็ไม่พัง */
+  async function nameMap(logins) {
+    const out = new Map();
+    const ids = (logins || []).filter(Boolean);
+    if (!ids.length) return out;
+    const { data } = await supabase.from(T_PLAYER).select("login, nickname").in("login", ids);
+    for (const r of data || []) if (r && r.nickname) out.set(r.login, r.nickname);
+    return out;
+  }
+
+  /**
+   * 🥇 ปิดรอบที่แล้วแล้วจ่ายรางวัล
+   *
+   * เรียกได้บ่อยเท่าไหร่ก็ได้ — กุญแจกันซ้ำผูกกับชื่อรอบ
+   * 🪤 จ่ายเฉพาะตอนข้ามสัปดาห์จริง ไม่ใช่ตอนกลางรอบ
+   */
+  async function closeSeason(todayStr) {
+    const day = String(todayStr || shop.today());
+    const prev = season.prevSeason(day);
+    if (!prev) return { error: "อ่านรอบไม่ได้" };
+
+    const { data, error } = await supabase.from(T_RUN)
+      .select("login, time_ms").gte("day", prev.from).lte("day", prev.to).limit(5000);
+    if (error) return { error: "อ่านผลวิ่งไม่ได้" };
+
+    const win = season.winnersOf(season.rankOf(data || []));
+    if (!win.length) return { ok: true, season: prev.key, paid: 0, note: "ไม่มีใครวิ่งในรอบนั้น" };
+
+    const rows = win.map((w) => season.prizeRow(w, prev, day));
+    const up = await supabase.from(T_EARN).upsert(rows, { onConflict: "login,day,kind,ref" });
+    if (up.error) return { error: "จ่ายรางวัลไม่สำเร็จ" };
+
+    return { ok: true, season: prev.key, paid: rows.length,
+      winners: win.map((w) => ({ rank: w.rank, login: w.login, timeMs: w.timeMs, coins: season.prizeOf(w.rank) })) };
+  }
+
   /** 🎨 ชั้นวางสี */
   async function paints(login) {
     const who = String(login || "").trim();
@@ -576,7 +649,7 @@ function createGameSync(supabase, pacredGet) {
     return { ok: true, since: from, days: n, teams: m.teams, winner: m.winner, tie: m.tie, text: team.matchText(m) };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

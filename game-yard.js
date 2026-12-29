@@ -1,0 +1,201 @@
+// ============================================================
+// 🏭 ลานอู่ — ใครยืนโซนไหน ทำท่าอะไร (ภูม 2026-12-29)
+//
+// ภูม: *"เอาตามแผนก ตามตำแหน่งอะ เช่น เวทูเป็นโกดัง+เช็คเกอร์ ตัวละครในเกม
+//        ก็จะยืนอยู่ในโกดัง หรือเดินแถวโกดังไรงี้อะ ส่วนคนขับ ก็จะเดินอยู่ที่รถ
+//        เดินอยู่บริเวณรถตัวเองไรงี้อะ"*
+//
+// 🔑 ตัวตัดสินตัวเดียว — จอวาดตามที่ไฟล์นี้บอก ไม่คิดเอง
+//    (ก๊อปเงื่อนไขไว้ในจอ = วันไหนเพิ่มตำแหน่งใหม่ จะมีที่ที่ลืมแก้)
+//
+// 🪤 ไม่ใช้ GPS ไม่เดาจากเวลา — ภูมสั่งว่า *"ไม่ๆไม่ต้องขนาดใช้ gps"*
+//    ตำแหน่งในลาน = แผนก/ตำแหน่งในทะเบียน `bot_staff` (มี department · position · roles อยู่แล้ว)
+// ============================================================
+
+/** 🗺 โซนในลาน — เรียงตามผังที่ภูมวาด (บน → ล่าง) */
+const ZONES = [
+  { id: "receiving", th: "จุดตรวจรับ", en: "RECEIVING & INSPECTION" },
+  { id: "racks", th: "ชั้นวางของ", en: "PARTS & RACKS STORAGE" },
+  { id: "bays", th: "ลานรถ", en: "TUNING BAYS" },
+];
+
+const ZONE_IDS = ZONES.map((z) => z.id);
+
+/**
+ * 🧍 ท่าของตัวละคร — ชื่อชุดรูปใน `game-art/char/`
+ * เฟรมเดิน (`walk-1..4`) ใช้ร่วมกันทุกคน ท่านี้บอกแค่ "ตอนยืนอยู่กับที่ทำอะไร"
+ */
+const POSES = {
+  check: { files: ["check-write", "check-hold", "check-stand", "check-point"], th: "เช็คของ" },
+  lift: { files: ["lift-1", "lift-2", "lift-3", "lift-4"], th: "ยกกล่อง" },
+  crate: { files: ["crate-1", "crate-2", "crate-3", "crate-4"], th: "ถือลัง" },
+  tool: { files: ["tool-wrench", "tool-fix", "tool-gauge", "tool-stand"], th: "ซ่อมรถ" },
+  tab: { files: ["tab-1", "tab-2", "tab-3", "tab-4"], th: "ดูงาน" },
+  wave: { files: ["wave-1", "wave-2", "wave-3", "wave-4"], th: "ทักทาย" },
+  idle: { files: ["idle-shirt-a", "idle-shirt-b", "idle-shirt-c", "idle-shirt-d"], th: "ยืนรอ" },
+};
+
+const WALK = ["walk-1", "walk-2", "walk-3", "walk-4"];
+
+/** ข้อความของคน (ตำแหน่ง + แผนก + บทบาท) รวมเป็นก้อนเดียวสำหรับค้นคำ */
+function textOf(staff) {
+  const s = staff || {};
+  const roles = Array.isArray(s.roles) ? s.roles.join(" ") : String(s.roles || "");
+  return [s.position, s.department, roles].map((x) => String(x || "")).join(" ");
+}
+
+function isDriver(staff) {
+  return /คนขับ|ขับรถ|driver/i.test(textOf(staff));
+}
+
+function isChecker(staff) {
+  return /เช็คเกอร์|เช็คของ|ตรวจรับ|checker/i.test(textOf(staff));
+}
+
+function isWarehouse(staff) {
+  const t = textOf(staff);
+  const dep = String((staff || {}).department || "").trim().toUpperCase();
+  return dep === "WAREHOUSE" || /โกดัง|คลัง|warehouse|แพ็ค|แพค|pack/i.test(t);
+}
+
+function isTech(staff) {
+  return /ITDT|ไอที|ช่าง|technician/i.test(textOf(staff));
+}
+
+/**
+ * 📍 คนนี้ยืนโซนไหน ทำท่าอะไร
+ *
+ * ลำดับการตัดสิน (บนชนะล่าง) — คนที่เป็นหลายอย่างยืนที่ "งานหลัก" ของตัวเอง
+ *   1. คนขับ → ลานรถ (ข้างรถตัวเอง)
+ *   2. เช็คเกอร์ → จุดตรวจรับ
+ *   3. โกดัง → ชั้นวางของ
+ *   4. ทีมระบบ/ช่าง → จุดตรวจรับ (ที่มีเครื่องมือ)
+ *   5. ที่เหลือ → ชั้นวางของ (ยืนรอ)
+ *
+ * 🏷 `also` = งานอีกอย่างที่เขาทำ — ขึ้นเป็นป้ายเล็กใต้ชื่อ
+ *    (ภูม: *"เวทูเป็นโกดัง+เช็คเกอร์"* ⇒ ยืนที่งานหลัก แต่บอกให้รู้ว่าทำอะไรอีก)
+ */
+function spotOf(staff) {
+  const s = staff || {};
+  const driver = isDriver(s), checker = isChecker(s), wh = isWarehouse(s), tech = isTech(s);
+  const also = [];
+  if (driver && (checker || wh)) also.push(checker ? "เช็คเกอร์" : "โกดัง");
+  else if (checker && wh) also.push("โกดัง");
+  else if (tech && (wh || checker)) also.push("ทีมระบบ");
+
+  if (driver) return { zone: "bays", pose: "wave", also };
+  if (checker) return { zone: "receiving", pose: "check", also };
+  if (wh) return { zone: "racks", pose: "crate", also };
+  if (tech) return { zone: "receiving", pose: "tab", also };
+  return { zone: "racks", pose: "idle", also };
+}
+
+/**
+ * 👕 เสื้อของใครของมัน — คงที่ตลอด ไม่สุ่มใหม่ทุกครั้งที่เปิดจอ
+ * (คนเดิมเปลี่ยนชุดทุกครั้ง = จำกันไม่ได้ว่าใครเป็นใคร)
+ */
+function skinOf(login, pose) {
+  const files = (POSES[pose] || POSES.idle).files;
+  let h = 0;
+  const s = String(login || "");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100000;
+  return files[h % files.length];
+}
+
+/** 🚶 เฟรมเดินของคนนี้ — เริ่มคนละจังหวะ จะได้ไม่เดินพร้อมกันเป๊ะทั้งลาน */
+function walkOf(login) {
+  let h = 0;
+  const s = String(login || "");
+  for (let i = 0; i < s.length; i++) h = (h * 17 + s.charCodeAt(i)) % 100000;
+  return { files: WALK.slice(), offset: h % WALK.length, delayMs: (h % 7) * 180 };
+}
+
+/**
+ * 🏭 จัดคนทั้งทีมลงลาน
+ *
+ * @param staffList ทะเบียนพนักงานที่เปิดใช้งาน
+ * @param work      สรุปงานวันนี้ (`summarizeWorkDay`) — ไม่มีก็วาดลานเปล่าได้
+ * @returns โซนพร้อมคน + ช่องรถของคนขับ
+ */
+function yardOf(staffList, work) {
+  const people = (Array.isArray(staffList) ? staffList : []).filter((s) => s && s.active !== false);
+  const wh = new Map();
+  for (const w of (work && work.warehouse) || []) wh.set(String(w.login || ""), w);
+  const runByDriver = new Map();
+  for (const r of (work && work.driverRuns) || []) {
+    const k = String(r.driver || "");
+    if (!k) continue;
+    const old = runByDriver.get(k);
+    /* คนเดียวหลายรอบ = รวมเป็นช่องเดียว ไม่ใช่หลายช่อง */
+    if (!old) runByDriver.set(k, { ...r, runIds: [r.runId] });
+    else {
+      old.stops += r.stops; old.doneStops += r.doneStops;
+      old.stopsWithPhoto += r.stopsWithPhoto;
+      old.allDone = old.allDone && r.allDone;
+      old.allPhotos = old.allPhotos && r.allPhotos;
+      old.runIds.push(r.runId);
+    }
+  }
+
+  const byZone = new Map(ZONE_IDS.map((z) => [z, []]));
+  for (const s of people) {
+    const spot = spotOf(s);
+    const login = String(s.login || "");
+    const w = wh.get(login) || null;
+    const run = runByDriver.get(login) || null;
+    byZone.get(spot.zone).push({
+      login,
+      name: String(s.nickname || s.name || login).trim(),
+      zone: spot.zone,
+      pose: spot.pose,
+      also: spot.also,
+      skin: skinOf(login, spot.pose),
+      walk: walkOf(login),
+      boxes: w ? w.boxes : 0,
+      jobs: w ? w.jobs : 0,
+      run: run
+        ? {
+            runIds: run.runIds,
+            stops: run.stops,
+            doneStops: run.doneStops,
+            stopsWithPhoto: run.stopsWithPhoto,
+            allDone: run.allDone,
+            allPhotos: run.allPhotos,
+            lamp: lampOf(run),
+          }
+        : null,
+    });
+  }
+
+  /* เรียง: คนที่ทำงานวันนี้ขึ้นก่อน แล้วค่อยเรียงตามชื่อ */
+  for (const list of byZone.values()) {
+    list.sort((a, b) => {
+      const aw = (a.run ? a.run.stops : 0) + a.boxes, bw = (b.run ? b.run.stops : 0) + b.boxes;
+      if (aw !== bw) return bw - aw;
+      return a.name.localeCompare(b.name, "th");
+    });
+  }
+
+  return ZONES.map((z) => ({ ...z, people: byZone.get(z.id) || [] }));
+}
+
+/**
+ * 🚦 ไฟสัญญาณบนช่องรถ — ใช้รูปใน `game-art/fx/lamp-*.png`
+ *   ทอง  = ส่งครบ + ถ่ายรูปครบ (เต็มสิบ)
+ *   เขียว = ส่งครบแล้ว แต่รูปยังไม่ครบ
+ *   เหลือง = กำลังส่ง
+ *   แดง  = รับงานแล้วแต่ยังไม่ปิดสักจุด
+ */
+function lampOf(run) {
+  const r = run || {};
+  const stops = Number(r.stops) || 0, done = Number(r.doneStops) || 0;
+  if (stops > 0 && done >= stops) return r.allPhotos ? "gold" : "green";
+  if (done > 0) return "amber";
+  return "red";
+}
+
+module.exports = {
+  ZONES, ZONE_IDS, POSES, WALK,
+  isDriver, isChecker, isWarehouse, isTech,
+  spotOf, skinOf, walkOf, yardOf, lampOf,
+};

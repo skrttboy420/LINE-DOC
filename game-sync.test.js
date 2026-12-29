@@ -13,7 +13,7 @@ function ok(name, fn) { return fn().then(() => { n++; console.log("  ✓ " + nam
 /* ── ฐานปลอม ─────────────────────────────────────────────── */
 function fakeDb(opts) {
   const o = opts || {};
-  const store = { game_earn: [], game_player: [], game_sync: [] };
+  const store = { game_earn: [], game_player: [], game_sync: [], bot_staff: o.staff || [] };
   const calls = { upserts: [] };
   const api = (table) => ({
     upsert(rows, cfg) {
@@ -441,6 +441,61 @@ await ok("🏆 คนที่ยังไม่เคยวิ่งไม่�
   assert.equal(b.total, 1);
   assert.equal(b.me, null, "คนยังไม่วิ่งไม่ควรมีอันดับ");
 });
+/* ── ลานอู่ ─────────────────────────────────────────────── */
+
+const STAFF = [
+  { login: "admin_poom", nickname: "ภูม", department: "ITDT", position: "โปรแกรมเมอร์", active: true },
+  { login: "AD020", nickname: "กีตาร์", position: "พนักงานขับรถ", active: true },
+  { login: "admin_tuu", nickname: "ตู่", department: "WAREHOUSE", position: "เช็คเกอร์", active: true },
+];
+const zoneOf = (r, id) => r.zones.find((z) => z.id === id);
+
+await ok("ลานอู่ — ทุกคนขึ้นลานตามแผนกของตัวเอง", async () => {
+  const db = fakeDb({ staff: STAFF });
+  const r = await createGameSync(db, getOk).yardToday("2026-12-26");
+  assert.equal(r.ok, true);
+  assert.equal(r.live, true, "ต่อระบบงานได้");
+  assert.deepEqual(zoneOf(r, "bays").people.map((p) => p.name), ["กีตาร์"]);
+  assert.deepEqual(zoneOf(r, "receiving").people.map((p) => p.name), ["ภูม", "ตู่"], "ภูมยิง 50 กล่องวันนี้ ⇒ อยู่หน้าแถว");
+  assert.equal(zoneOf(r, "racks").people.length, 0);
+});
+
+await ok("ลานอู่ — ยอดงานจริงไหลเข้าตัวละคร", async () => {
+  const db = fakeDb({ staff: STAFF });
+  const r = await createGameSync(db, getOk).yardToday("2026-12-26");
+  const kee = zoneOf(r, "bays").people[0];
+  assert.equal(kee.run.stops, 19);
+  assert.equal(kee.run.lamp, "gold", "ส่งครบ + รูปครบ = ไฟทอง");
+  const poom = zoneOf(r, "receiving").people.find((p) => p.login === "admin_poom");
+  assert.equal(poom.boxes, 50);
+  assert.equal(r.sum.boxes, 50);
+  assert.equal(r.sum.stops, 19);
+  assert.equal(r.sum.drivers, 1);
+});
+
+/* 🪤 ระบบงานล่มต้องไม่ทำให้ทั้งหน้าพัง — คนยังยืนตามแผนกเหมือนเดิม */
+await ok("ลานอู่ — ระบบงานล่ม ยังวาดลานได้ แค่ไม่มียอด", async () => {
+  const db = fakeDb({ staff: STAFF });
+  const down = () => Promise.reject(new Error("ต่อไม่ได้"));
+  const r = await createGameSync(db, down).yardToday("2026-12-26");
+  assert.equal(r.ok, true);
+  assert.equal(r.live, false, "ต้องบอกจอว่ายอดยังไม่สด");
+  assert.equal(zoneOf(r, "bays").people.length, 1, "คนขับยังยืนที่รถ");
+  assert.equal(zoneOf(r, "bays").people[0].run, null);
+  assert.equal(r.sum.boxes, 0);
+});
+
+await ok("ลานอู่ — อ่านทะเบียนไม่ได้ = บอกตรงๆ ไม่วาดลานหลอก", async () => {
+  const db = fakeDb({ staff: STAFF });
+  const from = db.from;
+  db.from = (t) => (t === "bot_staff"
+    ? { select: () => ({ eq: () => ({ limit: () => Promise.resolve({ data: null, error: { message: "ล่ม" } }) }) }) }
+    : from(t));
+  const r = await createGameSync(db, getOk).yardToday("2026-12-26");
+  assert.ok(r.error, "ต้องมีข้อความผิดพลาด");
+  assert.ok(!r.zones);
+});
+
 
 console.log(`\n✅ game-sync: ${n} ข้อผ่าน`);
 })().catch((e) => { console.error("❌", e.message); process.exit(1); });

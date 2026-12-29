@@ -26,6 +26,7 @@ const badge = require("./game-badge");
 const team = require("./game-team");
 const paint = require("./game-paint");
 const season = require("./game-season");
+const yard = require("./game-yard");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
@@ -649,7 +650,73 @@ function createGameSync(supabase, pacredGet) {
     return { ok: true, since: from, days: n, teams: m.teams, winner: m.winner, tie: m.tie, text: team.matchText(m) };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  /**
+   * 🏭 ลานอู่ — ทั้งทีมอยู่ตรงไหนวันนี้
+   *
+   * ภูม 2026-12-29: *"ทุกคนเห็นทั้งลาน"* + *"เอาตามแผนก ตามตำแหน่ง"*
+   * 🔒 อ่านอย่างเดียว ไม่เขียนอะไรกลับ — เปิดดูกี่ครั้งก็ไม่กระทบเหรียญใคร
+   * 🪤 ระบบงานล่ม = ยังวาดลานได้ (คนยืนตามแผนกเหมือนเดิม แค่ไม่มียอดงาน)
+   */
+  async function yardToday(day) {
+    const d = String(day || "").trim() || yesterdayTh(1);
+
+    const q = await supabase.from("bot_staff")
+      .select("login,name,nickname,department,position,roles,active")
+      .eq("active", true).limit(500);
+    if (q.error) return { error: "อ่านทะเบียนพนักงานไม่ได้" };
+
+    let work = null;
+    try {
+      const res = await pacredGet("work-day", { day: d });
+      work = (res && res.workDay) || null;
+    } catch { /* งานล่ม = วาดลานเปล่า ไม่ขึ้นข้อความผิดพลาดทั้งหน้า */ }
+
+    const zones = yard.yardOf(q.data || [], work);
+    const boxes = ((work && work.warehouse) || []).reduce((s, w) => s + (Number(w.boxes) || 0), 0);
+    const runs = ((work && work.driverRuns) || []);
+    return {
+      ok: true, day, zones,
+      sum: {
+        boxes,
+        stops: runs.reduce((s, r) => s + (Number(r.stops) || 0), 0),
+        doneStops: runs.reduce((s, r) => s + (Number(r.doneStops) || 0), 0),
+        drivers: new Set(runs.map((r) => r.driver).filter(Boolean)).size,
+      },
+      live: !!work,
+    };
+  }
+
+  /**
+   * 📋 จุดส่งของรอบนั้น + รูปที่คนขับถ่ายตอนปิดงาน
+   *
+   * ภูม 2026-12-29: *"กดช่อง → กางดูจุดส่ง + รูปที่ถ่าย"*
+   * 🔒 อ่านอย่างเดียว · ส่งต่อเฉพาะช่องที่จอใช้ (ไม่ส่งพิกัดหมุดออกไปโดยไม่จำเป็น)
+   */
+  async function runStops(runId) {
+    const id = Number(runId);
+    if (!Number.isFinite(id) || id <= 0) return { error: "ไม่รู้ว่ารอบไหน" };
+    let res;
+    try {
+      res = await pacredGet("driver-runs", { run: id });
+    } catch (e) {
+      return { error: (e && e.message) || "ต่อระบบงานไม่ได้" };
+    }
+    const items = (res && res.items) || [];
+    return {
+      ok: true, run: id,
+      items: items.map((it) => ({
+        pr: it.pr || null,
+        tracking: it.tracking || null,
+        boxes: Number(it.boxes) || 0,
+        done: !!it.done,
+        address: it.address || null,
+        carrier: it.carrier || null,
+        photos: Array.isArray(it.photos) ? it.photos.slice(0, 3) : [],
+      })),
+    };
+  }
+
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yardToday, runStops, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

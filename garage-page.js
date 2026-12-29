@@ -207,6 +207,30 @@ function mountGarage(app, session, game) {
     }
   });
 
+  /* ── 🏭 ลานอู่ — ทั้งทีมอยู่ตรงไหนวันนี้ ────────────────────── */
+  app.get("/garage/api/yard", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      /* วันไหนก็ดูได้ แต่ตั้งต้นเป็นวันนี้ (เวลาไทย) */
+      const d = String(req.query.day || "").trim();
+      res.json(await game.yardToday(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดลานอู่ไม่ได้" });
+    }
+  });
+
+  /* ── 📋 จุดส่งในรอบนั้น (กดช่องรถแล้วกาง) ──────────────────── */
+  app.get("/garage/api/run-stops", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.runStops(req.query.run));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดรายการจุดส่งไม่ได้" });
+    }
+  });
+
   /* ── 🎨 สีรถ ───────────────────────────────────────────────── */
   app.get("/garage/api/paints", async (req, res) => {
     const who = await whoOf(req, res);

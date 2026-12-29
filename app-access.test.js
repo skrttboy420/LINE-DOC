@@ -44,8 +44,9 @@ it("🔴 คนขับเห็นแค่แอปตัวเอง — ไ
   assert.equal(ac.canUse(drv, "manager"), false);
   assert.equal(ac.canUse(drv, "delivery"), false);
   assert.equal(ac.canUse(drv, "warehouse3d"), false);
-  /* แอปคนขับไม่ขึ้นแถบ ⇒ แถบของคนขับมีแต่อู่รถ ซึ่งเห็นแต่ของตัวเอง */
-  assert.deepEqual(ac.railAppsOf(drv).map((a) => a.id), ["garage"]);
+  /* 🔁 2026-12-29 แอปคนขับขึ้นแถบแล้ว ⇒ คนขับมี 2 ปุ่ม: กลับหน้างาน + อู่รถ
+     สิ่งที่ยังต้องกันเหมือนเดิมคือแอปของหัวหน้า (ตรวจไว้ข้างบนแล้ว) */
+  assert.deepEqual(ac.railAppsOf(drv).map((a) => a.id), ["driver", "garage"]);
 });
 
 it("โกดังได้วางแผน + โกดัง 3D แต่ไม่ได้ศูนย์จัดการ", () => {
@@ -95,8 +96,8 @@ it("🔑 คนที่ผูกไลน์ไปก่อนหน้าน�
 it("🔑 คนขับก็ได้ — เขาหาเหรียญได้เยอะสุด", () => {
   const คนขับ = { active: true, login: "admin_tuu", apps: ["driver"] };
   assert.equal(ac.canUse(คนขับ, "garage"), true);
-  /* แอปคนขับไม่ขึ้นแถบ แต่อู่รถขึ้น ⇒ คนขับมีทางเข้า */
-  assert.deepEqual(ac.railAppsOf(คนขับ).map((x) => x.id), ["garage"]);
+  /* คนขับมีทางเข้าอู่รถจากแถบ และมีทางกลับหน้างานของตัวเอง */
+  assert.deepEqual(ac.railAppsOf(คนขับ).map((x) => x.id), ["driver", "garage"]);
 });
 
 it("คนที่ยังไม่มีสิทธิ์อะไรเลย ก็ยังได้อู่รถ", () => {

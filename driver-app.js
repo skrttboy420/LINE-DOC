@@ -25,7 +25,8 @@ const { mountPwa, injectPwa } = require("./pwa");
 /* 🧭 หน้าต้อนรับ + ตัวจับเบราว์เซอร์ในแอปไลน์ = ของกลาง ใช้ร่วมกับหน้าโกดัง/วางแผน
    (ห้ามทำสำเนาที่สอง — 15/12 ตกเพราะแก้แค่หน้านี้ หน้าโกดังเลยยังขึ้นให้ใส่คีย์) */
 const { inAppBrowser, welcomePage } = require("./app-session");
-const { appById } = require("./app-access");
+const { appById, appsOf } = require("./app-access");
+const { injectRail } = require("./app-rail");
 const express = require("express");
 
 const COOKIE = "drv_s";
@@ -54,28 +55,67 @@ function setCookie(res, token) {
 
 /** หน้าบอกทางเมื่อไม่มีลิงก์ — ไม่ใช่หน้า 401 เปล่าๆ ที่คนขับอ่านไม่ออก */
 function needLinkPage(reason) {
-  const msg = reason === "expired"
-    ? "ลิงก์นี้ใช้ไม่ได้แล้ว (อาจถูกออกใหม่ หรือบัญชีถูกปิด)"
-    : "ยังไม่ได้เปิดจากลิงก์ส่วนตัว";
-  return `<!doctype html><html lang="th"><head><meta charset="utf-8">
+  const expired = reason === "expired";
+  const msg = expired
+    ? "ลิงก์นี้ใช้ไม่ได้แล้ว — อาจถูกออกใหม่ หรือบัญชีถูกปิด"
+    : "หน้านี้เปิดได้จากลิงก์ส่วนตัวของคุณเท่านั้น";
+
+  return `<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><title>งานคนขับ</title>
+<meta name="robots" content="noindex,nofollow">
+<title>งานคนขับ · Pacred</title>
 <style>
- body{margin:0;font-family:"Noto Sans Thai","Sarabun",system-ui,sans-serif;background:#f4f5f7;color:#1f2430;
-   display:grid;place-items:center;min-height:100dvh;padding:24px}
- .c{background:#fff;border-radius:18px;padding:28px 24px;max-width:380px;text-align:center;
-   box-shadow:0 8px 28px rgba(20,24,40,.1)}
- .e{font-size:44px;margin-bottom:10px}
- h1{font-size:18px;margin:0 0 8px}
- p{font-size:14px;line-height:1.75;color:#4b5563;margin:0 0 14px}
- ol{text-align:left;font-size:14px;line-height:1.9;color:#374151;margin:0;padding-left:22px}
- b{color:#B30000}
-</style></head><body><div class="c">
- <div class="e">🚚</div><h1>งานคนขับ · Pacred</h1>
- <p>${msg}</p>
- <ol><li>เปิดแชทบอทไลน์ของบริษัท</li><li>พิมพ์ <b>งานของฉัน</b></li>
- <li>กดลิงก์ที่บอทส่งให้ — เป็นลิงก์ส่วนตัวของคุณคนเดียว</li></ol>
-</div></body></html>`;
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{--gold:#f0a84a;--gold2:#ffd089;--red:#d62a2a;--ink:#f6efe6;--muted:#9a8f82}
+  html,body{margin:0;min-height:100%}
+  body{background:#0a0806;color:var(--ink);
+    font-family:"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100dvh;
+    padding:max(16px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
+  .glow{position:fixed;inset:0;pointer-events:none;
+    background:
+      radial-gradient(60vw 40vh at 12% 4%,rgba(214,42,42,.20),transparent 62%),
+      radial-gradient(60vw 40vh at 88% 6%,rgba(240,168,74,.18),transparent 62%)}
+  .card{position:relative;width:100%;max-width:400px;border-radius:26px;padding:26px 20px 24px;
+    background:linear-gradient(170deg,rgba(26,20,14,.96),rgba(12,9,7,.96));
+    border:1px solid rgba(240,168,74,.22);
+    box-shadow:0 22px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);
+    text-align:center}
+  .lg{width:64px;height:64px;margin:0 auto 14px;border-radius:19px;display:grid;place-items:center;
+    font-size:30px;background:linear-gradient(150deg,var(--red),#8c1f1f);
+    box-shadow:0 10px 26px rgba(214,42,42,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+  h1{font-size:19px;margin:0 0 5px;letter-spacing:.3px}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 18px;letter-spacing:1.4px;text-transform:uppercase}
+  .msg{font-size:14px;line-height:1.7;color:${expired ? "#ffb4b4" : "var(--ink)"};
+    background:rgba(255,255,255,.04);border:1px solid ${expired ? "rgba(214,42,42,.3)" : "rgba(240,168,74,.16)"};
+    border-radius:14px;padding:12px 14px;margin:0 0 18px}
+  .how{text-align:left;background:rgba(0,0,0,.25);border-radius:16px;padding:15px 16px 15px 18px;
+    border:1px solid rgba(240,168,74,.12)}
+  .how b{display:block;font-size:12px;color:var(--gold);letter-spacing:1px;margin-bottom:9px}
+  ol{margin:0;padding-left:19px;font-size:14px;line-height:2;color:#d9cfc2}
+  .how ol b{display:inline;color:var(--gold2);letter-spacing:0}
+  .foot{margin-top:17px;font-size:11.5px;color:var(--muted);line-height:1.65}
+</style></head>
+<body>
+<div class="glow"></div>
+<div class="card">
+  <div class="lg">🚚</div>
+  <h1>งานคนขับ</h1>
+  <div class="sub">PACRED</div>
+  <p class="msg">${msg}</p>
+  <div class="how">
+    <b>ขอลิงก์ของคุณ</b>
+    <ol>
+      <li>เปิดแชทบอทไลน์ของบริษัท</li>
+      <li>พิมพ์ <b>งานของฉัน</b></li>
+      <li>กดลิงก์ที่บอทส่งกลับมา</li>
+    </ol>
+  </div>
+  <p class="foot">ลิงก์เป็นของคุณคนเดียว · เปิดครั้งเดียวแล้วเครื่องจำไว้ให้<br>ส่งต่อให้คนอื่นไม่ได้</p>
+</div>
+</body></html>`;
 }
 
 /**
@@ -125,7 +165,14 @@ function mountDriverApp(app, deps) {
     if (!token) return res.status(200).type("html").send(needLinkPage("none"));
     const staff = await staffRegistry.byAppToken(token);
     if (!staff) return res.status(401).type("html").send(needLinkPage("expired"));
-    res.type("html").send(injectPwa(readPage(), "/delivery/me"));
+    /* 🔀 แถบสลับแอป — คนขับมีอู่รถด้วย ต้องมีทางไปมาได้
+       🪤 คนขับใช้คนละระบบสิทธิ์กับคนอื่น (ลิงก์ส่วนตัว ไม่ใช่คีย์)
+          ⇒ คำนวณรายการที่เข้าได้เองจากทะเบียนของคนนี้ ไม่ใช่ของหัวหน้า */
+    const allowIds = appsOf(staff).filter((a) => a.rail).map((a) => a.id);
+    res.type("html").send(injectPwa(
+      injectRail(readPage(), "driver", "driver-app.html", null, allowIds),
+      "/delivery/me"
+    ));
   });
 
   /** ด่านของทุกเส้นข้อมูล — คืนทะเบียนของคนที่เปิดอยู่ · null = ตอบ 401 ไปแล้ว */

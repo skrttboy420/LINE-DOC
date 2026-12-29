@@ -22,8 +22,27 @@ it("🔑 ทะเบียนแถบ = แอปที่ rail:true ใน ap
   for (const a of rail.APPS) {
     assert.ok(a.label && a.title && a.icon, a.id + ": ต้องมี label/title/icon");
   }
-  /* 🔴 แอปคนขับห้ามขึ้นแถบ — คนขับต้องเห็นจอเดียว ไม่ใช่เมนูของหัวหน้า */
-  assert.ok(!rail.APPS.some((a) => a.id === "driver"), "แอปคนขับต้องไม่อยู่ในแถบ");
+  /* 🔁 2026-12-29 แอปคนขับเข้าแถบแล้ว (ภูม: *"ของคนขับรถถึงไม่มี sidebar เลย"*)
+     เดิมห้ามไว้เพราะกลัวคนขับเห็นเมนูของหัวหน้า — แต่สิ่งที่ต้องกันคือ "เห็นแอปที่ไม่มีสิทธิ์"
+     ไม่ใช่ "มีแถบ" ⇒ ย้ายไปคุมที่รายการสิทธิ์แทน (ข้อถัดไป) */
+  assert.ok(rail.APPS.some((a) => a.id === "driver"), "แอปคนขับหายจากแถบ");
+});
+
+it("🔒 คนขับเห็นแค่แอปของตัวเอง — ไม่มีแอปของหัวหน้าในแถบ", () => {
+  const access = require("./app-access");
+  const drv = { login: "admin_som", apps: ["driver"], active: true };
+  const ids = access.appsOf(drv).filter((a) => a.rail).map((a) => a.id);
+  const html = rail.railHtml("driver", null, ids);
+
+  /* ที่ต้องกันจริง: แอปที่คนขับไม่มีสิทธิ์ ห้ามโผล่ */
+  for (const bad of ["manager", "delivery", "warehouse3d", "plan", "jarvis"]) {
+    const app = access.APP_LIST.find((a) => a.id === bad);
+    assert.ok(!html.includes('href="' + app.href + '"'),
+      "คนขับเห็นแอป " + bad + " ทั้งที่ไม่มีสิทธิ์");
+  }
+  /* ที่ต้องมี: ของตัวเอง + อู่รถ (ทุกคนได้) */
+  assert.ok(html.includes('href="/delivery/me"'), "ไม่มีปุ่มกลับหน้างาน");
+  assert.ok(html.includes('href="/garage"'), "ไม่มีปุ่มอู่รถ");
 });
 
 it("🚪 ส่งรายการสิทธิ์มา = เห็นเฉพาะแอปนั้น (ภูม 2026-12-14)", () => {

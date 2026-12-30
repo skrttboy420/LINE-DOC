@@ -146,3 +146,18 @@ create index if not exists idx_game_run_score on public.game_run (day, score des
 
 -- สถิติคะแนนดีที่สุดของแต่ละคน (เดิมเก็บเวลาที่ดีที่สุด)
 alter table public.game_player add column if not exists best_score integer;
+
+-- ────────────────────────────────────────────────────────────────
+-- ⑧ เปิดทางให้บอทเขียนได้ (ภูม 2026-12-30)
+--
+-- 🪤 ที่เจอตอนตรวจงาน: ตารางเกมล็อกแน่นกว่าตารางงานจริง (bot_staff)
+--    บอทใช้คีย์ตัวเดียวทั้งระบบ ⇒ เขียน bot_staff ได้ แต่เขียนตารางเกมไม่ได้
+--    ผลคือเล่นจบแล้วขึ้น "บันทึกผลไม่สำเร็จ" ทุกครั้ง
+-- ⇒ ให้ตารางเกมใช้ด่านเดียวกับตารางงานจริง ไม่แน่นกว่า ไม่หลวมกว่า
+--    (เกมนี้อยู่หลังหน้าล็อกอินของพนักงานอยู่แล้ว)
+alter table public.game_player disable row level security;
+alter table public.game_item   disable row level security;
+alter table public.game_earn   disable row level security;
+alter table public.game_run    disable row level security;
+alter table public.game_sync   disable row level security;
+alter table public.game_bay    disable row level security;

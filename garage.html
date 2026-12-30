@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>อู่รถ Pacred</title>
+<title>โกดัง Pacred</title>
 <style>
 /* 🎨 โทนตามม็อกที่ภูมทำ — ดำเข้ม แดง ทอง */
 :root{
@@ -62,6 +62,48 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .minus{color:var(--red2)}
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-right:6px;
   background:#23232a;color:var(--dim);vertical-align:1px}
+
+/* ── 📦 ด่านจัดของเข้าชั้น (ภูม 2026-12-30) ── */
+.dk{position:absolute;inset:0;display:flex;flex-direction:column;background:#0b0b0d;padding:12px;gap:10px}
+.dkhead{display:flex;align-items:center;gap:10px}
+.dkx{width:34px;height:34px;border:0;border-radius:9px;background:#23232b;color:#fff;font-size:17px;cursor:pointer}
+.dkclock{flex:1;text-align:center}
+.dkclock b{display:block;font-size:30px;font-weight:800;color:var(--gold);line-height:1;font-variant-numeric:tabular-nums}
+.dkclock s{display:block;text-decoration:none;font-size:10px;color:#8b8b95;margin-top:2px}
+.dksc{font-size:13px;color:#c9c9d2;min-width:84px;text-align:right}
+.dksc b{color:#fff}
+
+.dkbox{flex:1;display:flex;align-items:center;justify-content:center;border-radius:16px;
+  background:#15151a url(/garage/art/bg/garage.jpg) center/cover;position:relative;overflow:hidden;
+  border:2px solid #2a2a33;transition:border-color .12s,box-shadow .12s}
+.dkbox::before{content:"";position:absolute;inset:0;background:rgba(8,8,10,.74)}
+.dkbox.ok{border-color:#3ddc84;box-shadow:inset 0 0 36px rgba(61,220,132,.35)}
+.dkbox.no{border-color:#e5484d;box-shadow:inset 0 0 36px rgba(229,72,77,.35)}
+.dkready{position:relative;color:var(--gold);font-weight:700;font-size:16px}
+.dkitem{position:relative;text-align:center}
+.dkitem img{height:150px;display:block;margin:0 auto 8px;filter:drop-shadow(0 6px 10px #000b)}
+.dkitem b{display:block;font-size:19px;color:#fff}
+.dkitem s{display:block;text-decoration:none;font-size:11px;color:#8b8b95;margin-top:3px}
+
+.dkshelf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dks{display:flex;flex-direction:column;align-items:center;gap:2px;padding:11px 6px;border:0;
+  border-radius:13px;background:#1c1c22;color:#e9e9ef;font-size:12px;font-weight:600;
+  cursor:pointer;font-family:inherit;transition:transform .08s,background .12s}
+.dks em{font-style:normal;font-size:25px;line-height:1}
+.dks:active{transform:scale(.95);background:#2a2a33}
+.dks:disabled{opacity:.4}
+
+.dkend{align-items:center;justify-content:center;text-align:center}
+.dkbig{font-size:60px;line-height:1}
+.dkend h3{margin:6px 0 2px;font-size:17px;color:var(--gold)}
+.dkpts{font-size:46px;font-weight:800;color:#fff;line-height:1.05}
+.dkpts small{font-size:13px;color:#8b8b95;margin-left:5px;font-weight:600}
+.dkrow{display:flex;gap:18px;margin:12px 0 4px}
+.dkrow b{display:block;font-size:21px;color:#fff}
+.dkrow s{display:block;text-decoration:none;font-size:10px;color:#8b8b95}
+.dktext{font-size:13px;color:#c9c9d2;margin:8px 16px}
+.dkacts{margin-top:14px;width:100%;max-width:260px}
+.dkacts .btn{width:100%}
 
 /* ── 🏁 หน้าวิ่ง ── */
 /* 🪤 [hidden] ตั้ง display:none แต่คลาสที่ตั้ง display ทีหลังชนะ
@@ -208,7 +250,7 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .lb .tm{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 .lb .tm small{font-size:11px;color:var(--dim);font-weight:400;margin-left:2px}
 
-/* ── 🔧 หน้าแต่งรถ ── */
+/* ── 🔧 หน้าแต่งโกดัง ── */
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:#17171c;border:1px solid var(--line);
   border-radius:12px;padding:4px;margin-bottom:14px}
 .seg button{border:0;background:transparent;color:var(--dim);font-family:inherit;font-size:13px;
@@ -433,7 +475,7 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 <div class="top">
   <div class="brand">
     <div class="mark"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#ffe9c4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4M6 4.5h12l-2.2 3.5L18 11.5H6z"/><path d="M6 4.5h3v3.5H6zM12 4.5h3v3.5h-3zM9 8h3v3.5H9zM15 8h3v3.5h-3z" fill="#ffe9c4" stroke="none" opacity=".5"/></svg></div>
-    <div><b>อู่รถ Pacred</b><small id="who">PACRED GARAGE</small></div>
+    <div><b>โกดัง Pacred</b><small id="who">PACRED WAREHOUSE</small></div>
   </div>
 </div>
 
@@ -447,12 +489,12 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   <div id="gbody"><div class="msg">กำลังโหลด…</div></div>
 </div>
 
-<!-- 🔧 แต่งรถ -->
+<!-- 🔧 แต่งโกดัง -->
 <div class="wrap" id="pg-tune" hidden>
   <div class="seg" id="seg">
-    <button class="on" data-t="parts">อะไหล่</button>
-    <button data-t="trucks">เปลี่ยนรถ</button>
-    <button data-t="paints">สีรถ</button>
+    <button class="on" data-t="parts">อุปกรณ์</button>
+    <button data-t="trucks">ขยายโกดัง</button>
+    <button data-t="paints">สีโกดัง</button>
     <button data-t="earned">ของพิเศษ</button>
   </div>
   <div id="shelf"><div class="msg">กำลังโหลด…</div></div>
@@ -488,10 +530,10 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 </div>
 
 <nav class="tabs">
-  <button class="tab" data-pg="garage"><em>🚚</em>อู่รถ</button>
-  <button class="tab" data-pg="yard"><em>🏭</em>ลานอู่</button>
+  <button class="tab" data-pg="garage"><em>🏬</em>โกดังของฉัน</button>
+  <button class="tab" data-pg="yard"><em>🏭</em>ลานโกดัง</button>
   <button class="tab on" data-pg="work"><em>📋</em>งานของฉัน</button>
-  <button class="tab" data-pg="tune"><em>🔧</em>แต่งรถ</button>
+  <button class="tab" data-pg="tune"><em>🔧</em>แต่งโกดัง</button>
   <button class="tab" data-pg="board"><em>🏆</em>สถิติ</button>
 </nav>
 
@@ -502,7 +544,7 @@ var KIND = {
   scan:"ยิงรับเข้า", scan_bad:"ยิงผิด", shelf:"เก็บเข้าชั้น",
   stop:"ส่งของ", photo:"แนบรูปครบ", run_done:"ปิดงานครบ",
   no_return:"ไม่มีของตีกลับ", pit:"จัดของขึ้นรถ",
-  repair:"ซ่อมรถ", buy:"ซื้อของ", ticket:"ซื้อตั๋ววิ่ง"
+  repair:"ซ่อมโกดัง", buy:"ซื้อของ", ticket:"ซื้อคิวตู้"
 };
 var CREW = ["hoodie", "shirt", "jacket", "vest"];
 var TH = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสฯ","ศุกร์","เสาร์"];
@@ -587,7 +629,7 @@ function fail(id, title, why){
 var loadedGarage = false;
 function loadGarage(){
   if (loadedGarage) return; loadedGarage = true;
-  fetch("/garage/api/truck", { credentials: "same-origin" })
+  fetch("/garage/api/depot", { credentials: "same-origin" })
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (d && d.off) return fail("gbody", "ยังไม่พร้อมใช้งาน", d.why || "");
@@ -604,56 +646,55 @@ function drawGarage(d){
   if (d.name) document.getElementById("who").textContent = d.name;
   setTop(d.coins, d.accuracy);
 
-  var best = d.bestMs ? (d.bestMs/1000).toFixed(2) + ' <small style="font-size:10px">วิ</small>' : "—";
+  var best = d.bestScore ? d.bestScore + ' <small style="font-size:10px">แต้ม</small>' : "—";
   var h = "";
 
-  /* เตือนก่อน ถ้ารถทรุดจนเสียแรง */
-  if (d.needRepair){
-    h += '<div class="warn">🔧 <b>รถทรุดแล้ว</b> สภาพเหลือ ' + d.condition + '% '
-      + 'แรงม้าหายไป ' + d.hpLost + ' — ซ่อมได้ที่หน้าแต่งรถ</div>';
+  /* เตือนก่อน ถ้าโกดังทรุดจนเสียความจุ */
+  if (d.needFix){
+    h += '<div class="warn">🔧 <b>โกดังทรุดแล้ว</b> สภาพเหลือ ' + d.condition + '% '
+      + 'ความจุหายไป ' + d.spaceLost + ' — ซ่อมได้ที่หน้าแต่งโกดัง</div>';
   }
 
-  /* เวทีรถ */
+  /* เวทีโกดัง */
   h += '<div class="stage">'
     + '<img class="bg" src="/garage/art/bg/garage.jpg" alt="">'
-    + '<div class="tier">ระดับ <b>' + d.truck.tier + '</b> · ' + d.truck.name + '</div>'
-    + '<div class="best">สถิติดีสุด<br><b>' + best + '</b></div>'
+    + '<div class="tier">ระดับ <b>' + d.depot.tier + '</b> · ' + esc(d.depot.name) + '</div>'
+    + '<div class="best">คะแนนดีสุด<br><b>' + best + '</b></div>'
     + '<div class="shadow"></div>'
-    + '<img class="crew" src="/garage/art/char/' + (CREW[d.truck.tier - 1] || CREW[0]) + '.png" alt="">'
-    + '<img class="car" src="/garage/art/truck/' + d.truck.art + '.png" alt="' + esc(d.truck.name) + '"'
+    + '<img class="crew" src="/garage/art/char/' + (CREW[d.depot.tier - 1] || CREW[0]) + '.png" alt="">'
+    + '<img class="car" src="/garage/art/truck/' + d.depot.art + '.png" alt="' + esc(d.depot.name) + '"'
     +   (d.paintHue ? ' style="filter:' + hueCss(d.paintHue) + '"' : '') + '>'
     + '</div>';
 
-  /* 3 แถบสเตตัส — แรงม้าเทียบรถแรงสุดที่แต่งเต็ม (470) */
-  var lost = d.hpLost > 0 ? '<em class="lost">−' + d.hpLost + ' เพราะรถทรุด</em>' : "";
+  /* 3 แถบสเตตัส — ความจุเทียบโกดังใหญ่สุดที่ติดครบ (485) */
+  var lost = d.spaceLost > 0 ? '<em class="lost">−' + d.spaceLost + ' เพราะโกดังทรุด</em>' : "";
   h += '<div class="bars">'
-    + bar("แรงม้า", d.hpReal + lost, pct(d.hpReal, 470), "f-hp")
-    + bar("เกาะถนน", d.grip, pct(d.grip, 100), "f-gr")
-    + bar("สภาพรถ", d.condition + "%", d.condition, "f-cd" + (d.condition < 70 ? " low" : ""))
+    + bar("ความจุ", d.spaceReal + lost, pct(d.spaceReal, 485), "f-hp")
+    + bar("ความไว", d.speed, pct(d.speed, 100), "f-gr")
+    + bar("สภาพโกดัง", d.condition + "%", d.condition, "f-cd" + (d.condition < 70 ? " low" : ""))
     + '</div>';
 
-  /* ปุ่ม */
   var canRun = d.runsLeft > 0;
   h += '<div class="acts">'
-    + '<button class="btn b-tune" onclick="go(\'tune\')"><em>🔧</em>แต่งรถ</button>'
-    + '<button class="btn b-go" id="btn-go"' + (canRun ? "" : " disabled") + '><em>🏁</em>วิ่ง</button>'
+    + '<button class="btn b-tune" onclick="go(\'tune\')"><em>🔧</em>แต่งโกดัง</button>'
+    + '<button class="btn b-go" id="btn-go"' + (canRun ? "" : " disabled") + '><em>📦</em>รับตู้</button>'
     + '</div>';
 
   h += '<div class="hint">' + (canRun
-      ? 'วันนี้วิ่งได้อีก <b>' + d.runsLeft + '</b> รอบ'
-      : 'วันนี้วิ่งครบแล้ว · พรุ่งนี้เริ่มใหม่')
-    + (d.capLeft > 0 ? '<br>ซื้อของเพิ่มแรงม้าได้อีก <b>' + d.capLeft + '</b> ก่อนตันเพดาน' : '<br>ของที่ซื้อได้ตันเพดานแล้ว — เหลือทางเดียวคือทำงานให้เนี้ยบ')
+      ? 'วันนี้รับตู้ได้อีก <b>' + d.runsLeft + '</b> ตู้ · ตู้ละ <b>' + d.dockSize + '</b> ชิ้น'
+      : 'วันนี้เคลียร์ตู้ครบแล้ว · พรุ่งนี้เริ่มใหม่')
+    + (d.capLeft > 0 ? '<br>ซื้อของเพิ่มความจุได้อีก <b>' + d.capLeft + '</b> ก่อนตันเพดาน' : '<br>ของที่ซื้อได้ตันเพดานแล้ว — เหลือทางเดียวคือทำงานให้เนี้ยบ')
     + '</div>';
 
   if (d.fresh){
-    h += '<div class="hint" style="margin-top:14px">ยินดีต้อนรับเข้าอู่ 🏁<br>'
-      + 'ทำงานให้ได้เหรียญ แล้วมาแต่งรถคันนี้กัน</div>';
+    h += '<div class="hint" style="margin-top:14px">ยินดีต้อนรับเข้าโกดัง 📦<br>'
+      + 'ทำงานให้ได้เหรียญ แล้วมาขยายโกดังของตัวเองกัน</div>';
   }
 
   document.getElementById("gbody").innerHTML = h;
   var go = document.getElementById("btn-go");
   myHue = Number(d.paintHue) || 0;
-  if (go && !go.disabled) go.addEventListener("click", function(){ openRace(d.truck); });
+  if (go && !go.disabled) go.addEventListener("click", function(){ openDock(d); });
   wireSoon();
 }
 
@@ -678,7 +719,7 @@ function setTop(coins, acc){
 var myHue = 0;
 function hueCss(h){ return (Number(h) || 0) ? "hue-rotate(" + Number(h) + "deg)" : ""; }
 
-/* ───────────── 🔧 แต่งรถ ───────────── */
+/* ───────────── 🔧 แต่งโกดัง ───────────── */
 var shelfData = null;
 var tab = "parts";
 var busy = false;
@@ -703,17 +744,17 @@ function drawShelf(){
   var h = "";
 
   if (tab === "parts"){
-    /* ซ่อมรถขึ้นก่อน ถ้ารถทรุด — เป็นของที่ควรจ่ายก่อนซื้อเพิ่ม */
+    /* ซ่อมโกดังขึ้นก่อน ถ้ารถทรุด — เป็นของที่ควรจ่ายก่อนซื้อเพิ่ม */
     if (d.condition < 100){
       var canFix = d.coins >= 200;
       h += '<div class="card' + (canFix ? "" : " no") + '">'
         + '<div class="pic"><span>🔧</span></div>'
-        + '<div class="info"><div class="nm">ซ่อมรถ</div>'
+        + '<div class="info"><div class="nm">ซ่อมโกดัง</div>'
         + '<div class="sub">สภาพตอนนี้ <b>' + d.condition + '%</b> · ซ่อมแล้วกลับไป 100%<br>ครั้งละ <b>200</b> เหรียญ</div></div>'
         + '<div class="act"><button class="buy" data-buy="repair"' + (canFix ? "" : " disabled") + '>ซ่อม</button></div>'
         + '</div>';
     }
-    h += d.parts.map(function(p){
+    h += d.gear.map(function(p){
       var sub = [];
       if (p.hp) sub.push("แรงม้า <b>+" + p.hp + "</b>");
       if (p.grip) sub.push('เกาะถนน <span class="g">+' + p.grip + "</span>");
@@ -723,22 +764,22 @@ function drawShelf(){
         name: p.name,
         sub: (sub.join(" · ") || "ของแต่ง") + "<br>" + (p.own ? "ติดตั้งแล้ว" : "ราคา <b>" + p.price + "</b> เหรียญ"),
         act: p.own ? '<span class="tag">ติดแล้ว</span>'
-             : '<button class="buy" data-buy="part" data-key="' + p.key + '"' + (p.can ? "" : " disabled") + '>ซื้อ</button>',
+             : '<button class="buy" data-buy="gear" data-key="' + p.key + '"' + (p.can ? "" : " disabled") + '>ซื้อ</button>',
         why: p.own ? "" : p.why,
       });
     }).join("");
   }
 
   if (tab === "trucks"){
-    h += d.trucks.map(function(t){
+    h += d.depots.map(function(t){
       return card({
         cls: t.using ? "has" : (t.can ? "" : "no"),
         img: "/garage/art/truck/" + t.art + ".png",
         name: "ระดับ " + t.tier + " · " + t.name,
-        sub: "แรงม้าพื้นฐาน <b>" + t.hp + "</b><br>"
+        sub: "ความจุพื้นฐาน <b>" + t.space + "</b><br>"
            + (t.using ? "กำลังใช้อยู่" : t.pay === 0 ? "เคยซื้อแล้ว เปลี่ยนได้ฟรี" : "ราคา <b>" + t.price + "</b> เหรียญ"),
         act: t.using ? '<span class="tag">ใช้อยู่</span>'
-             : '<button class="buy" data-buy="truck" data-key="' + t.tier + '"' + (t.can ? "" : " disabled") + '>'
+             : '<button class="buy" data-buy="depot" data-key="' + t.tier + '"' + (t.can ? "" : " disabled") + '>'
                + (t.pay === 0 ? "เปลี่ยน" : "ซื้อ") + '</button>',
         why: t.using ? "" : t.why,
       });
@@ -746,11 +787,11 @@ function drawShelf(){
   }
 
   if (tab === "paints"){
-    /* 🪤 โหลดคนละท่อกับร้านอะไหล่ — สีอาศัยป้ายสะสมตัดสินการปลดล็อก
+    /* 🪤 โหลดคนละท่อกับร้านอุปกรณ์ — สีอาศัยป้ายสะสมตัดสินการปลดล็อก
        ถ้ายัดรวมท่อเดิม ทุกครั้งที่เปิดร้านจะต้องอ่านผลงานทั้งหมดโดยไม่จำเป็น */
     if (!paintData){ loadPaints(); return; }
-    var art = (d.trucks.filter(function(t){ return t.using; })[0] || {}).art || "tier1";
-    h += '<div class="hint" style="margin:0 2px 12px">สีไม่มีผลต่อความเร็ว · ซื้อแล้วสลับไปมาได้ฟรี</div>';
+    var art = (d.depots.filter(function(t){ return t.using; })[0] || {}).art || "tier1";
+    h += '<div class="hint" style="margin:0 2px 12px">สีไม่มีผลต่อการเล่น · ซื้อแล้วสลับไปมาได้ฟรี</div>';
     h += '<div class="pgrid">' + paintData.list.map(function(p){
       var cls = p.using ? " using" : (p.can ? "" : " no");
       return '<div class="pc' + cls + '" data-paint="' + p.key + '"' + (p.can ? "" : " data-off=\"1\"") + '>'
@@ -994,163 +1035,173 @@ function fxOn(id, cls){
 }
 
 var GEARS = 4;
-var raceState = null;
 
-function openRace(truck){
-  var el = document.getElementById("race");
+
+/* ───────────── 📦 ด่านจัดของเข้าชั้น ─────────────
+   ภูม 2026-12-30: *"เปิดตู้ → ของไหลออกมา → จัดเข้าชั้นให้ถูกหมวด"*
+
+   วิธีเล่น: ของโผล่มาทีละชิ้น กดชั้นที่ถูกหมวดให้ทันเวลา
+   🪤 ใช้กดปุ่ม ไม่ใช่ลาก — เล่นด้วยนิ้วเดียวบนมือถือได้ และเร็วพอจะลุ้น
+   🔴 คะแนนที่ส่งกลับไปปลอมได้ ฝั่งฐานบีบค่าเข้ากรอบอีกชั้น (game-dock) */
+
+var dockState = null;
+
+function openDock(d){
+  var el = document.getElementById("dock");
   el.hidden = false;
-  raceState = { gear: 0, hits: [], pos: 0, dir: 1, speed: 1.35, running: false, truck: truck, raf: 0 };
-  el.innerHTML =
-    '<div class="road">'
-    + '<div class="bgz" id="rbg"></div>'
-    + '<div class="lane" id="rlane"></div>'
-    + '<div class="zip" id="rzip"></div>'
-    + '<div class="light" id="rlight"><b></b><b></b><b></b></div>'
-    + '<div class="gear">เกียร์ <b id="rg">1</b> / ' + GEARS + '</div>'
-    + '<div class="clock" id="rclock">0.00</div>'
-    + '<img class="puff smoke" id="rsmoke" src="/garage/art/fx/smoke.png" alt="">'
-    + '<div class="glow" id="rglow"></div>'
-    + '<img class="puff flame lf" id="rflameL" src="/garage/art/fx/flame.png" alt="">'
-    + '<img class="puff flame rf" id="rflameR" src="/garage/art/fx/flame.png" alt="">'
-    + '<img class="puff spark" id="rspark" src="/garage/art/fx/spark.png" alt="">'
-    + '<div class="carwrap" id="rwrap">'
-    + '<img class="car" id="rcar" src="/garage/art/truck/' + truck.art + '-rear.png" alt=""'
-    +   (myHue ? ' style="filter:' + hueCss(myHue) + '"' : '') + '>'
-    + '</div>'
-    + '</div>'
-    + '<div class="meter" id="rmeter">'
-    + '<div class="zone" style="left:58%;width:24%"></div>'
-    + '<div class="zone mid" style="left:66%;width:8%"></div>'
-    + '<div class="cur" id="rcur" style="left:0%"></div>'
-    + '</div>'
-    + '<div class="hit" id="rhit">&nbsp;</div>'
-    + '<button class="big" id="rbtn">เริ่มวิ่ง</button>'
-    + '<button class="big ghost" id="rclose">กลับเข้าอู่</button>';
+  dockState = {
+    items: [], at: 0, hit: 0, miss: 0,
+    limitMs: Number(d.dockLimitMs) || 11200,
+    t0: 0, raf: 0, penalty: 0, done: false,
+  };
 
-  buildLane();
-  drawLane(0);
-  document.getElementById("rbtn").addEventListener("click", tapGear);
-  document.getElementById("rclose").addEventListener("click", closeRace);
+  el.innerHTML = ''
+    + '<div class="dk">'
+    +   '<div class="dkhead">'
+    +     '<button class="dkx" onclick="closeDock()">✕</button>'
+    +     '<div class="dkclock"><b id="dkt">—</b><s>วินาที</s></div>'
+    +     '<div class="dksc">✓ <b id="dkh">0</b> · ✗ <b id="dkm">0</b></div>'
+    +   '</div>'
+    +   '<div class="dkbox" id="dkbox">'
+    +     '<div class="dkready">แตะเพื่อเปิดตู้</div>'
+    +   '</div>'
+    +   '<div class="dkshelf" id="dksh"></div>'
+    + '</div>';
+
+  document.getElementById("dkbox").addEventListener("click", startDock, { once: true });
+  drawShelfRow();
 }
 
-function closeRace(){
-  sfxStop("start.wav");
-  if (raceState && raceState.raf) cancelAnimationFrame(raceState.raf);
-  raceState = null;
-  document.getElementById("race").hidden = true;
-  loadedGarage = false;
-  loadGarage();
+function closeDock(){
+  if (dockState && dockState.raf) cancelAnimationFrame(dockState.raf);
+  dockState = null;
+  var el = document.getElementById("dock");
+  el.hidden = true; el.innerHTML = "";
 }
 
-function tapGear(){
-  var st = raceState;
-  if (!st) return;
+/* ชั้นวาง 4 ช่อง — ชื่อหมวดตรงกับที่ฝั่งฐานใช้ (game-dock KINDS) */
+var SHELVES = [
+  { shelf: 1, kind: "box",   th: "กล่องพัสดุ", icon: "📦" },
+  { shelf: 2, kind: "crate", th: "ลังไม้",     icon: "🪵" },
+  { shelf: 3, kind: "tyre",  th: "ยาง/ล้อ",    icon: "🛞" },
+  { shelf: 4, kind: "drum",  th: "ถัง",        icon: "🛢" },
+];
 
-  /* กดครั้งแรก = ออกตัว */
-  if (!st.running){
-    if (st.starting) return;             /* กดซ้ำระหว่างนับถอยหลัง = ไม่ทำอะไร */
-    st.starting = true;
-    var btn = document.getElementById("rbtn");
-    btn.textContent = "เตรียมตัว…";
-    countdown(function(){
-      if (!raceState) return;            /* ปิดหน้าไปแล้วระหว่างนับ */
-      st.running = true;
-      st.t0 = performance.now();
-      document.getElementById("rcar").classList.add("go");
-      document.getElementById("rbg").classList.add("go");
-      document.getElementById("rzip").classList.add("go");
-      btn.textContent = "เปลี่ยนเกียร์";
-      sfx("start.wav", 0.75);
-      fxOn("rsmoke", "on");
-      tick();
-    });
-    return;
+function drawShelfRow(){
+  document.getElementById("dksh").innerHTML = SHELVES.map(function(s){
+    return '<button class="dks" data-k="' + s.kind + '" disabled>'
+      + '<em>' + s.icon + '</em><span>' + s.th + '</span></button>';
+  }).join("");
+  [].forEach.call(document.querySelectorAll(".dks"), function(b){
+    b.addEventListener("click", function(){ putItem(b.dataset.k); });
+  });
+}
+
+function startDock(){
+  fetch("/garage/api/dock", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error || !d.items) { toast((d && d.error) || "เปิดตู้ไม่ได้"); return closeDock(); }
+      dockState.items = d.items;
+      dockState.limitMs = Number(d.limitMs) || dockState.limitMs;
+      dockState.t0 = performance.now();
+      [].forEach.call(document.querySelectorAll(".dks"), function(b){ b.disabled = false; });
+      showItem();
+      tickDock();
+    })
+    .catch(function(){ toast("ต่อเน็ตไม่ได้"); closeDock(); });
+}
+
+function showItem(){
+  var st = dockState; if (!st) return;
+  var box = document.getElementById("dkbox");
+  var it = st.items[st.at];
+  if (!it) return;
+  box.innerHTML = '<div class="dkitem">'
+    + '<img src="/garage/art/char/' + it.art + '.png" alt="">'
+    + '<b>' + esc(it.th) + '</b>'
+    + '<s>เหลืออีก ' + (st.items.length - st.at) + ' ชิ้น</s>'
+    + '</div>';
+}
+
+function putItem(kind){
+  var st = dockState; if (!st || st.done) return;
+  var it = st.items[st.at];
+  if (!it) return;
+
+  var box = document.getElementById("dkbox");
+  if (it.kind === kind) {
+    st.hit++;
+    box.classList.add("ok");
+  } else {
+    st.miss++;
+    /* 🪤 โทษของการลงผิดคือ "เวลา" ไม่ใช่แต้ม — ตรงกับที่ฝั่งฐานคิด */
+    st.penalty += 700;
+    box.classList.add("no");
   }
+  setTimeout(function(){ box.classList.remove("ok", "no"); }, 180);
+  document.getElementById("dkh").textContent = st.hit;
+  document.getElementById("dkm").textContent = st.miss;
 
-  /* กดเปลี่ยนเกียร์ — ให้คะแนนตามระยะห่างจากกลางโซน (70%) */
-  var d = Math.abs(st.pos - 70);
-  var score = d <= 4 ? 1 : d <= 12 ? 1 - (d - 4) / 8 * 0.6 : d <= 25 ? 0.25 : 0;
-  st.hits.push(Math.round(score * 100) / 100);
-  st.gear += 1;
-
-  var hit = document.getElementById("rhit");
-  hit.textContent = score >= 1 ? "เป๊ะ!" : score >= 0.5 ? "ดี" : score > 0 ? "พอได้" : "พลาด";
-  hit.style.color = score >= 0.5 ? "var(--gold2)" : score > 0 ? "var(--dim)" : "var(--red2)";
-
-  sfx("rev.wav", 0.7);
-  fxOn("rflameL", "on");
-  fxOn("rflameR", "on");
-  fxOn("rglow", "on");
-  fxOn("rwrap", "kick");                 /* กระชากขึ้นแล้วย่อ = ความลึกล้วน ไม่หมุน ไม่เลื่อนข้าง */
-  if (score >= 1) fxOn("rspark", "on");
-  st.lanePush = 0.085;                   /* กระชากเส้นถนนให้รู้สึกว่าเร่ง */
-
-  if (st.gear >= GEARS) return finishRace();
-  document.getElementById("rg").textContent = st.gear + 1;
-  st.speed += 0.35;   /* เกียร์สูงขึ้น ตัวชี้เร็วขึ้น */
+  st.at++;
+  if (st.at >= st.items.length) return endDock();
+  showItem();
 }
 
-function tick(){
-  var st = raceState;
-  if (!st || !st.running) return;
-
-  /* ฉาก: เลื่อนเส้นถนน เร็วขึ้นตามเกียร์ */
-  st.lane = (st.lane || 0) + 0.011 + st.gear * 0.004 + (st.lanePush || 0);
-  if (st.lanePush) st.lanePush = Math.max(0, st.lanePush - 0.004);
-  drawLane(st.lane % 1);
-
-  st.pos += st.dir * st.speed;
-  if (st.pos >= 100) { st.pos = 100; st.dir = -1; }
-  if (st.pos <= 0) { st.pos = 0; st.dir = 1; }
-  document.getElementById("rcur").style.left = st.pos + "%";
-  document.getElementById("rclock").textContent = ((performance.now() - st.t0) / 1000).toFixed(2);
-  st.raf = requestAnimationFrame(tick);
+function tickDock(){
+  var st = dockState; if (!st || st.done) return;
+  var used = performance.now() - st.t0 + st.penalty;
+  var left = Math.max(0, st.limitMs - used);
+  var e = document.getElementById("dkt");
+  if (e) e.textContent = (left / 1000).toFixed(1);
+  if (left <= 0) return endDock();
+  st.raf = requestAnimationFrame(tickDock);
 }
 
-function finishRace(){
-  var st = raceState;
-  st.running = false;
-  cancelAnimationFrame(st.raf);
-  sfxStop("start.wav");
-  var el = document.getElementById("race");
-  el.innerHTML = '<div class="res"><div class="sub">กำลังจับเวลา…</div></div>';
+function endDock(){
+  var st = dockState; if (!st || st.done) return;
+  st.done = true;
+  if (st.raf) cancelAnimationFrame(st.raf);
+  var ms = Math.round(performance.now() - st.t0 + st.penalty);
 
   fetch("/garage/api/run", {
     method: "POST", credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ hits: st.hits }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hit: st.hit, miss: st.miss, ms: ms }),
   })
     .then(function(r){ return r.json(); })
     .then(function(d){
-      if (!d || d.error) {
-        el.innerHTML = '<div class="res"><div class="sub">' + ((d && d.error) || "วิ่งไม่สำเร็จ") + '</div></div>'
-          + '<button class="big" id="rclose2">กลับเข้าอู่</button>';
-        return document.getElementById("rclose2").addEventListener("click", closeRace);
-      }
-      var sec = (d.timeMs / 1000).toFixed(2);
-      if (d.best) sfx("coin.mp3", 0.85);
-      el.innerHTML = '<div class="res">'
-        + '<div class="t">' + sec + '<small>วินาที</small></div>'
-        + (d.best ? '<div class="pb">🏆 สถิติใหม่ของตัวเอง</div>' : '')
-        + '<div class="sub">จังหวะเกียร์ <b>' + d.timing + '</b> / 10'
-        + ' · แรงม้า <b>' + d.hp + '</b><br>'
-        + 'สภาพรถเหลือ <b>' + d.condition + '%</b>'
-        + ' · วันนี้วิ่งได้อีก <b>' + d.left + '</b> รอบ'
-        + (d.warn ? '<br><span style="color:#ffb4b4">' + d.warn + '</span>' : '')
-        + '</div></div>'
-        + (d.left > 0 ? '<button class="big" id="ragain">วิ่งอีกรอบ</button>' : '')
-        + '<button class="big ghost" id="rclose2">กลับเข้าอู่</button>';
-      document.getElementById("rclose2").addEventListener("click", closeRace);
-      var again = document.getElementById("ragain");
-      if (again) again.addEventListener("click", function(){ openRace(st.truck); });
+      if (!d || d.error) { toast((d && d.error) || "ลงผลไม่สำเร็จ"); return closeDock(); }
+      showResult(d);
     })
-    .catch(function(){
-      el.innerHTML = '<div class="res"><div class="sub">ต่อเน็ตไม่ได้</div></div>'
-        + '<button class="big" id="rclose2">กลับเข้าอู่</button>';
-      document.getElementById("rclose2").addEventListener("click", closeRace);
-    });
+    .catch(function(){ toast("ต่อเน็ตไม่ได้ ผลรอบนี้ไม่ถูกบันทึก"); closeDock(); });
 }
 
+function showResult(d){
+  var el = document.getElementById("dock");
+  el.innerHTML = '<div class="dk dkend">'
+    + '<div class="dkbig">' + (d.clean ? "🏆" : d.coins > 0 ? "📦" : "😵") + '</div>'
+    + '<h3>' + (d.best ? "สถิติใหม่!" : "จบรอบ") + '</h3>'
+    + '<div class="dkpts">' + d.score + '<small>แต้ม</small></div>'
+    + '<div class="dkrow">'
+    +   '<div><b>' + d.hit + '</b><s>จัดถูก</s></div>'
+    +   '<div><b>' + d.miss + '</b><s>จัดผิด</s></div>'
+    +   '<div><b>' + d.leftOver + '</b><s>ค้าง</s></div>'
+    + '</div>'
+    + '<div class="dktext">' + esc(d.text || "") + '</div>'
+    + (d.needFix ? '<div class="warn" style="margin:10px 0">🔧 โกดังทรุดแล้ว ซ่อมได้ที่หน้าแต่งโกดัง</div>' : "")
+    + '<div class="dkacts">'
+    +   '<button class="btn b-go" onclick="againDock()">' + (d.left > 0 ? "รับตู้ต่อ (" + d.left + ")" : "ปิด") + '</button>'
+    + '</div>'
+    + '</div>';
+  loadedGarage = false;
+}
+
+function againDock(){
+  closeDock();
+  loadedGarage = false;
+  loadGarage();
+}
 
 /* ───────────── 🏅 ภารกิจ ───────────── */
 var QICON = { boxes: "📦", photos: "📸", runs: "✅", pit: "🤝" };
@@ -1717,6 +1768,6 @@ wireSoon();
 /* เปิดมาที่หน้าอู่รถก่อน — เป็นหน้าแรกของแอปตามสเปก */
 go("garage");
 </script>
-<div class="rc" id="race" hidden></div>
+<div class="rc" id="dock" hidden></div>
 </body>
 </html>

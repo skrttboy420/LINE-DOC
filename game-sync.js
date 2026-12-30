@@ -187,7 +187,7 @@ function createGameSync(supabase, pacredGet) {
    * 🚚 รถของคนนี้ — ไว้วาดหน้าอู่รถ
    * คนที่ยังไม่เคยเล่น = ได้รถเริ่มต้นคันฟรี ไม่ใช่หน้าว่าง
    */
-  async function myTruck(login) {
+  async function myDepot(login) {
     const who = String(login || "").trim();
     if (!who) return { error: "ไม่รู้ว่าใคร" };
 
@@ -469,6 +469,36 @@ function createGameSync(supabase, pacredGet) {
   function seedOf(day, roundNo) {
     const d = String(day || "").replace(/-/g, "");
     return (Number(d) || 1) * 10 + (Number(roundNo) || 0);
+  }
+
+  /**
+   * 📦 ของในตู้ของรอบนี้
+   * 🪤 สุ่มที่ฝั่งฐาน ไม่ใช่หน้าจอ — ทุกคนในวันเดียวกันรอบเดียวกันต้องเจอตู้เหมือนกัน
+   *    ถ้าหน้าจอสุ่มเอง คนกดรีจนได้ตู้ง่ายจะได้เปรียบ
+   */
+  async function dockNow(login) {
+    const who = String(login || "").trim();
+    if (!who) return { error: "ไม่รู้ว่าใคร" };
+
+    const day = shop.today();
+    const done = await supabase.from(T_RUN).select("id").eq("login", who).eq("day", day).limit(50);
+    if (done.error) return { error: "อ่านรอบที่เล่นไปแล้วไม่ได้" };
+
+    const gate = dock.canDock((done.data || []).length);
+    if (!gate.ok) return { error: gate.error };
+
+    const p = await supabase.from(T_PLAYER).select("truck_tier").eq("login", who).maybeSingle();
+    const tier = Number(p.data && p.data.truck_tier) || 1;
+    const it = await supabase.from(T_ITEM).select("item_key").eq("login", who).limit(200);
+    const st = depotLib.statsOf({ truck_tier: tier }, (it.data || []).map((x) => x.item_key));
+
+    const size = dock.sizeOf(tier);
+    const c = dock.makeContainer(seedOf(day, (done.data || []).length), size);
+    return {
+      ok: true, items: c.items, seed: c.seed, size,
+      limitMs: dock.limitOf(dock.perItemOf(st), size),
+      left: gate.left,
+    };
   }
 
   async function run(login, hits) {
@@ -792,7 +822,7 @@ function createGameSync(supabase, pacredGet) {
     };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yardToday, runStops, setBay, clearBay, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  return { syncDay, myWork, myDepot, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, dockNow, yardToday, runStops, setBay, clearBay, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

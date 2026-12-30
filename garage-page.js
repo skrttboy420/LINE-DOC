@@ -66,7 +66,7 @@ function mountGarage(app, session, game) {
   async function whoOf(req, res) {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return "";
-    if (!game) { res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานอู่รถ" }); return ""; }
+    if (!game) { res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานโกดัง" }); return ""; }
     const me = personOf(staff);
     const who = String((me && me.login) || "").trim();
     if (!who) { res.json({ ok: false, off: true, why: "ไม่รู้ว่าเป็นใคร" }); return ""; }
@@ -109,7 +109,7 @@ function mountGarage(app, session, game) {
   app.get("/garage/api/me", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
-    if (!game) return res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานอู่รถ" });
+    if (!game) return res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานโกดัง" });
 
     const me = personOf(staff);
     const who = String((me && me.login) || "").trim();
@@ -125,21 +125,21 @@ function mountGarage(app, session, game) {
     }
   });
   /* ── 🚚 รถของฉัน ───────────────────────────────────────────────── */
-  app.get("/garage/api/truck", async (req, res) => {
+  app.get("/garage/api/depot", async (req, res) => {
     const staff = session ? await session.apiGuard(req, res, APP_ID) : null;
     if (!staff) return;
-    if (!game) return res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานอู่รถ" });
+    if (!game) return res.json({ ok: false, off: true, why: "ยังไม่ได้ต่อฐานโกดัง" });
 
     const me = personOf(staff);
     const who = String((me && me.login) || "").trim();
     if (!who) return res.json({ ok: false, off: true, why: "ไม่รู้ว่าเป็นใคร" });
 
     try {
-      const r = await game.myTruck(who);
+      const r = await game.myDepot(who);
       r.name = (me && (me.nickname || me.name)) || who;
       res.json(r);
     } catch (e) {
-      res.json({ error: (e && e.message) || "อ่านข้อมูลรถไม่ได้" });
+      res.json({ error: (e && e.message) || "อ่านข้อมูลโกดังไม่ได้" });
     }
   });
 
@@ -172,16 +172,32 @@ function mountGarage(app, session, game) {
 
   /* ── 🏁 วิ่ง ──────────────────────────────────────────────────
    * 🔒 เส้นเดียวที่เขียนสถิติได้ — วิ่งให้ตัวเองเท่านั้น
-   *    จังหวะเกียร์ที่ส่งมาปลอมได้ แต่ตัวคิดบีบค่าไว้แล้ว (game-race)
+   *    ผลที่ส่งมาปลอมได้ แต่ตัวคิดบีบค่าไว้แล้ว (game-dock)
    */
   app.post("/garage/api/run", express.json({ limit: "2kb" }), async (req, res) => {
     const who = await whoOf(req, res);
     if (!who) return;
-    const hits = req.body && Array.isArray(req.body.hits) ? req.body.hits : [];
+    /* 🔴 ผลที่หน้าจอส่งมาปลอมได้ — ตัวคิดบีบทุกค่าเข้ากรอบก่อนจ่ายเหรียญ (game-dock) */
+    const b = req.body || {};
     try {
-      res.json(await game.run(who, hits));
+      res.json(await game.run(who, { hit: b.hit, miss: b.miss, ms: b.ms }));
     } catch (e) {
-      res.json({ error: (e && e.message) || "วิ่งไม่สำเร็จ" });
+      res.json({ error: (e && e.message) || "ลงผลไม่สำเร็จ" });
+    }
+  });
+
+  /**
+   * 📦 ขอตู้ของรอบนี้
+   * 🪤 ของในตู้มาจากฝั่งฐาน ไม่ใช่หน้าจอสุ่มเอง —
+   *    ทุกคนในวันเดียวกัน รอบเดียวกัน ต้องเจอตู้เหมือนกัน
+   */
+  app.get("/garage/api/dock", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      res.json(await game.dockNow(who));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "เปิดตู้ไม่ได้" });
     }
   });
 

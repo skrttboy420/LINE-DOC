@@ -371,10 +371,17 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
    🪤 ผังเป็นรูปที่ภูมวาดเอง (`bg/yard.jpg`) ไม่ได้วาดด้วย CSS —
       ภูมเคยเห็นแบบวาดเองแล้วบอกว่า *"ง่อกแงกมาก ไม่สมจริงเลย"*
    ขนาดทุกอย่างเป็น cqh (สัดส่วนของรูป) ⇒ จอเล็กจอใหญ่ก็ได้สัดส่วนเดิม */
-.yard{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:756/1344;
+.yard{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:736/990;
   container-type:size;border-radius:12px;overflow:hidden;
   background:#1b1f26 url(/garage/art/bg/yard.jpg) center/100% 100% no-repeat}
-.yp{position:absolute;transform:translate(-50%,-100%);text-align:center;z-index:3;
+.ybay{font-size:1.5cqh;font-weight:800;color:#0b0b0d;background:var(--gold);
+  border-radius:.5cqh;padding:0 .6cqh;margin-top:.2cqh;letter-spacing:.03em;white-space:nowrap}
+.yp.grab{z-index:9;transition:none!important;filter:drop-shadow(0 .8cqh 1cqh rgba(0,0,0,.6))}
+.yp.grab img{transform:scale(1.15)}
+.ybayhit{position:absolute;transform:translate(-50%,-50%);border:.3cqh dashed transparent;
+  border-radius:1cqh;pointer-events:none;z-index:2;transition:border-color .12s,background .12s}
+.ybayhit.on{border-color:var(--gold);background:rgba(245,197,66,.16)}
+.yp{position:absolute;transform:translate(-50%,-100%);text-align:center;z-index:3;touch-action:none;
   cursor:pointer;-webkit-tap-highlight-color:transparent}
 .yp img{display:block;margin:0 auto;height:6cqh;filter:drop-shadow(0 2px 4px #000c);
   transition:transform .25s}
@@ -1421,6 +1428,7 @@ function personHtml(p){
     + ' data-login="' + esc(p.login) + '" style="left:' + at.x + '%;top:' + at.y + '%">'
     + '<img src="' + charSrc(p.skin) + '" alt="">'
     + '<div class="ynm">' + esc(p.name) + (mark ? '<u>' + mark + '</u>' : "") + '</div>'
+    + (p.bay ? '<div class="ybay">BAY 0' + p.bay + '</div>' : "")
     + '</div>';
 }
 
@@ -1473,7 +1481,9 @@ function walkPerson(el, p){
 }
 
 
+var yardDay = "";
 function drawYard(d){
+  yardDay = d.day || "";
   var zones = d.zones || [];
   var h = "";
 
@@ -1486,6 +1496,12 @@ function drawYard(d){
     + '</div>';
 
   h += '<div class="yard">';
+
+  /* 🅿️ ช่องรับการลาก — โผล่กรอบทองตอนลากเข้าใกล้เท่านั้น */
+  [17.7, 35.3, 53, 72].forEach(function(x, i){
+    h += '<div class="ybayhit" data-bay="' + (i + 1) + '"'
+      + ' style="left:' + x + '%;top:74%;width:17%;height:26%"></div>';
+  });
 
   /* 🚦 ไฟใต้ป้าย BAY — ดวงที่ i คู่กับคนขับคนที่ i */
   var bays = (zones.filter(function(z){ return z.id === "bays"; })[0] || { people: [] }).people;
@@ -1519,6 +1535,14 @@ function drawYard(d){
     });
   });
 
+  /* 🅿️ ลากตัวละครไปวางคู่กับรถ (ภูม 2026-12-30 — ของในอู่ล้วน ไม่แตะงานจริง) */
+  zones.forEach(function(z){
+    z.people.forEach(function(p){
+      var el = document.querySelector('.yp[data-login="' + p.login.replace(/"/g, "") + '"]');
+      if (el) dragPerson(el, p);
+    });
+  });
+
   /* กดตัวละคร = ดูรายละเอียดของคนนั้น */
   document.querySelectorAll(".yp[data-login]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -1532,6 +1556,80 @@ function drawYard(d){
       else showWho(p);
     });
   });
+}
+
+/* ───────── 🅿️ ลากคนไปวางคู่กับรถ ─────────
+   ภูม 2026-12-30: *"ให้แบบสามารถกดลากที่ตัวละครไปวางที่รถขนนั้นๆ"*
+   🔒 ภูมเลือกทางที่ไม่แตะระบบงานจริง — จำไว้เฉยๆ ว่าใครคู่กับคันไหน
+   🪤 ขยับน้อยกว่า 8px = ถือว่ากดดูรายละเอียด ไม่ใช่ลาก (นิ้วสั่นตอนกด) */
+var BAY_X = [17.7, 35.3, 53, 72];
+
+/** ปล่อยตรงนี้คือช่องไหน (0 = ไม่ใช่ช่องจอด) */
+function bayAt(xp, yp){
+  if (yp < 60 || yp > 88) return 0;
+  var best = 0, bd = 99;
+  BAY_X.forEach(function(x, i){ var d = Math.abs(x - xp); if (d < bd) { bd = d; best = i + 1; } });
+  return bd <= 11 ? best : 0;
+}
+
+function dragPerson(el, p){
+  var box = null, moved = false, aim = 0, home = null, sx = 0, sy = 0;
+
+  el.addEventListener("pointerdown", function(e){
+    box = document.querySelector(".yard");
+    if (!box) return;
+    moved = false; aim = 0; sx = e.clientX; sy = e.clientY;
+    home = { left: el.style.left, top: el.style.top };
+    try { el.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+
+  el.addEventListener("pointermove", function(e){
+    if (!box) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - sx) < 8 && Math.abs(e.clientY - sy) < 8) return;
+      moved = true; stopWalking(); el.classList.add("grab");
+    }
+    var r = box.getBoundingClientRect();
+    var xp = ((e.clientX - r.left) / r.width) * 100;
+    var yp = ((e.clientY - r.top) / r.height) * 100;
+    el.style.left = xp + "%"; el.style.top = yp + "%";
+    var b = bayAt(xp, yp);
+    if (b !== aim) {
+      aim = b;
+      document.querySelectorAll(".ybayhit").forEach(function(h){
+        h.classList.toggle("on", Number(h.dataset.bay) === b);
+      });
+    }
+  });
+
+  el.addEventListener("pointerup", function(e){
+    if (!box) return;
+    try { el.releasePointerCapture(e.pointerId); } catch (x) {}
+    document.querySelectorAll(".ybayhit").forEach(function(h){ h.classList.remove("on"); });
+    el.classList.remove("grab");
+    var drop = aim; var did = moved;
+    box = null; aim = 0; moved = false;
+    if (!did) return;                       /* แค่กด = ปล่อยให้ตัวกดทำงาน */
+    if (!drop) { loadYard(); return; }      /* ปล่อยนอกช่อง = กลับที่เดิม */
+    saveBay(p, drop);
+  });
+
+  el.addEventListener("pointercancel", function(){
+    el.classList.remove("grab"); box = null; aim = 0; moved = false;
+    document.querySelectorAll(".ybayhit").forEach(function(h){ h.classList.remove("on"); });
+    loadYard();
+  });
+}
+
+function saveBay(p, bay){
+  fetch("/garage/api/bay", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ day: yardDay, bay: bay, login: p.login }),
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (d && d.error) { toast(d.error); loadYard(); return; }
+    if (!d || !d.noop) toast(p.name + " → BAY 0" + bay);
+    loadYard();
+  }).catch(function(){ toast("ลากไม่สำเร็จ"); loadYard(); });
 }
 
 /* 📋 คนที่ไม่ได้ออกรถ — บอกว่าวันนี้ทำอะไรไปเท่าไหร่ */

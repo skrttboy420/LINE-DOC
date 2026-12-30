@@ -11,9 +11,9 @@ const ok = (name, fn) => { fn(); n++; console.log("  ✓ " + name); };
 const zoneOf = (yard, id) => yard.find((z) => z.id === id);
 const nameIn = (yard, id) => zoneOf(yard, id).people.map((p) => p.name);
 
-ok("ลานมี 3 โซน เรียงบนลงล่างตามผัง", () => {
-  assert.deepEqual(Y.ZONE_IDS, ["receiving", "racks", "bays"]);
-  assert.equal(Y.ZONES[2].en, "TUNING BAYS");
+ok("ลานมี 5 โซน เรียงบนลงล่างตามผัง", () => {
+  assert.deepEqual(Y.ZONE_IDS, ["manager", "receiving", "admin", "racks", "bays"]);
+  assert.equal(Y.ZONES[4].en, "TUNING BAYS");
 });
 
 ok("คนขับยืนที่ลานรถ", () => {
@@ -34,10 +34,20 @@ ok("โกดังยืนที่ชั้นวางของ", () => {
   assert.equal(Y.spotOf({ position: "แพ็คของ" }).zone, "racks");
 });
 
-ok("ทีมระบบยืนที่จุดตรวจรับ ถือแท็บเล็ต", () => {
+/* 🪟 ภูม 2026-12-30: ผู้จัดการมีโต๊ะของตัวเองหลังกระจกมุมขวาบน */
+ok("ผู้จัดการอยู่โต๊ะตัวเอง ถือแท็บเล็ต", () => {
   const s = Y.spotOf({ department: "ITDT", position: "โปรแกรมเมอร์" });
-  assert.equal(s.zone, "receiving");
+  assert.equal(s.zone, "manager");
   assert.equal(s.pose, "tab");
+  assert.equal(Y.spotOf({ position: "ผู้จัดการคลังสินค้า" }).zone, "manager");
+  assert.equal(Y.spotOf({ position: "หัวหน้าโกดัง" }).zone, "manager", "หัวหน้าชนะโกดัง");
+});
+
+/* 💻 ภูม: เคาน์เตอร์ประสานงานกลางลาน */
+ok("ธุรการ/ประสานงานอยู่เคาน์เตอร์", () => {
+  assert.equal(Y.spotOf({ position: "ธุรการประสานงาน" }).zone, "admin");
+  assert.equal(Y.spotOf({ position: "แอดมิน" }).zone, "admin");
+  assert.equal(Y.spotOf({ department: "WAREHOUSE", position: "ธุรการ" }).also[0], "โกดัง");
 });
 
 ok("ไม่รู้ตำแหน่ง = ยืนรอที่ชั้นวาง ไม่หายไปจากลาน", () => {
@@ -145,8 +155,8 @@ ok("คนที่ทำงานวันนี้อยู่หน้าแ�
 });
 
 ok("ลานเปล่าไม่พัง", () => {
-  assert.equal(Y.yardOf(null, null).length, 3);
-  assert.equal(Y.yardOf([], { warehouse: null, driverRuns: null }).length, 3);
+  assert.equal(Y.yardOf(null, null).length, Y.ZONE_IDS.length);
+  assert.equal(Y.yardOf([], { warehouse: null, driverRuns: null }).length, Y.ZONE_IDS.length);
 });
 
 /* 🪤 ภูม: ช่องจอดต้องเป็นช่องประจำ ไม่ใช่สลับไปมาตามงานของวันนั้น */

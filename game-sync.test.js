@@ -456,7 +456,8 @@ await ok("ลานอู่ — ทุกคนขึ้นลานตาม�
   assert.equal(r.ok, true);
   assert.equal(r.live, true, "ต่อระบบงานได้");
   assert.deepEqual(zoneOf(r, "bays").people.map((p) => p.name), ["กีตาร์"]);
-  assert.deepEqual(zoneOf(r, "receiving").people.map((p) => p.name), ["ภูม", "ตู่"], "ภูมยิง 50 กล่องวันนี้ ⇒ อยู่หน้าแถว");
+  assert.deepEqual(zoneOf(r, "manager").people.map((p) => p.name), ["ภูม"], "ภูมเป็นผู้จัดการ อยู่โต๊ะตัวเอง");
+  assert.deepEqual(zoneOf(r, "receiving").people.map((p) => p.name), ["ตู่"]);
   assert.equal(zoneOf(r, "racks").people.length, 0);
 });
 
@@ -466,7 +467,7 @@ await ok("ลานอู่ — ยอดงานจริงไหลเข�
   const kee = zoneOf(r, "bays").people[0];
   assert.equal(kee.run.stops, 19);
   assert.equal(kee.run.lamp, "gold", "ส่งครบ + รูปครบ = ไฟทอง");
-  const poom = zoneOf(r, "receiving").people.find((p) => p.login === "admin_poom");
+  const poom = zoneOf(r, "manager").people.find((p) => p.login === "admin_poom");
   assert.equal(poom.boxes, 50);
   assert.equal(r.sum.boxes, 50);
   assert.equal(r.sum.stops, 19);

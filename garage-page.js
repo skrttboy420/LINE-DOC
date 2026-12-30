@@ -221,6 +221,23 @@ function mountGarage(app, session, game) {
   });
 
   /* ── 📋 จุดส่งในรอบนั้น (กดช่องรถแล้วกาง) ──────────────────── */
+  /**
+   * 🅿️ ลากคนไปวางคู่กับรถ / เอาออกจากช่อง
+   * ภูม 2026-12-30 — ของในอู่ล้วน ไม่ส่งอะไรกลับไปที่รอบส่งของจริง
+   */
+  app.post("/garage/api/bay", async (req, res) => {
+    const who = await whoOf(req, res);
+    if (!who) return;
+    try {
+      const b = req.body || {};
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || "")) ? String(b.day) : null;
+      if (b.clear) return res.json(await game.clearBay(d, b.login));
+      res.json(await game.setBay(d, b.bay, b.login, who.login));
+    } catch (e) {
+      res.json({ error: (e && e.message) || "ลากไม่สำเร็จ" });
+    }
+  });
+
   app.get("/garage/api/run-stops", async (req, res) => {
     const who = await whoOf(req, res);
     if (!who) return;

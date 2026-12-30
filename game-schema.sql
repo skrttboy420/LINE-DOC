@@ -106,3 +106,26 @@ drop policy if exists game_item_anon   on public.game_item;
 drop policy if exists game_earn_anon   on public.game_earn;
 drop policy if exists game_run_anon    on public.game_run;
 drop policy if exists game_sync_anon   on public.game_sync;
+
+-- ────────────────────────────────────────────────────────────────
+-- ⑥ จับคู่คนขับกับรถในลาน (ภูม 2026-12-30)
+--
+-- ภูม: *"ให้แบบสามารถกดลากที่ตัวละครไปวางที่รถขนนั้นๆ"*
+-- 🔒 เป็นของในอู่รถล้วน — ไม่ส่งอะไรกลับไปที่รอบส่งของจริง
+--    ลากผิดก็แค่ลากใหม่ ไม่มีทางทำให้งานจริงเพี้ยน
+-- ────────────────────────────────────────────────────────────────
+create table if not exists public.game_bay (
+  day    date     not null,
+  bay    smallint not null,                    -- ช่องจอด 1-4 ตามผัง
+  login  text     not null,
+  set_by text,                                 -- ใครเป็นคนลาก
+  set_at timestamptz not null default now(),
+  primary key (day, bay)                       -- 1 ช่อง = 1 คน
+);
+
+-- 🪤 1 คน = 1 ช่องต่อวัน — กันคนเดียวโผล่หลายช่องจนดูไม่ออกว่าใครขับคันไหน
+create unique index if not exists idx_game_bay_one
+  on public.game_bay (day, login);
+
+alter table public.game_bay enable row level security;
+drop policy if exists game_bay_anon on public.game_bay;

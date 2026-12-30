@@ -14,7 +14,9 @@
 
 /** 🗺 โซนในลาน — เรียงตามผังที่ภูมวาด (บน → ล่าง) */
 const ZONES = [
+  { id: "manager", th: "โต๊ะผู้จัดการ", en: "MANAGER" },
   { id: "receiving", th: "จุดตรวจรับ", en: "RECEIVING & INSPECTION" },
+  { id: "admin", th: "เคาน์เตอร์ประสานงาน", en: "ADMIN DESK" },
   { id: "racks", th: "ชั้นวางของ", en: "PARTS & RACKS STORAGE" },
   { id: "bays", th: "ลานรถ", en: "TUNING BAYS" },
 ];
@@ -62,6 +64,16 @@ function isTech(staff) {
   return /ITDT|ไอที|ช่าง|technician/i.test(textOf(staff));
 }
 
+/** 🪟 ผู้จัดการ/หัวหน้างาน — มีโต๊ะของตัวเองหลังกระจก มองเห็นทั้งลาน */
+function isManager(staff) {
+  return /ผู้จัดการ|ผจก|หัวหน้า|manager|supervisor|ITDT/i.test(textOf(staff));
+}
+
+/** 💻 ธุรการ/ประสานงาน — นั่งเคาน์เตอร์กลางลาน */
+function isAdminDesk(staff) {
+  return /ธุรการ|ประสานงาน|แอดมิน|คีย์ข้อมูล|coordinator|admin desk/i.test(textOf(staff));
+}
+
 /**
  * 📍 คนนี้ยืนโซนไหน ทำท่าอะไร
  *
@@ -77,13 +89,18 @@ function isTech(staff) {
  */
 function spotOf(staff) {
   const s = staff || {};
-  const driver = isDriver(s), checker = isChecker(s), wh = isWarehouse(s), tech = isTech(s);
+  const driver = isDriver(s), checker = isChecker(s), wh = isWarehouse(s);
+  const tech = isTech(s), boss = isManager(s), desk = isAdminDesk(s);
   const also = [];
   if (driver && (checker || wh)) also.push(checker ? "เช็คเกอร์" : "โกดัง");
+  else if (boss && (wh || checker)) also.push(checker ? "เช็คเกอร์" : "โกดัง");
   else if (checker && wh) also.push("โกดัง");
+  else if (desk && wh) also.push("โกดัง");
   else if (tech && (wh || checker)) also.push("ทีมระบบ");
 
   if (driver) return { zone: "bays", pose: "wave", also };
+  if (boss) return { zone: "manager", pose: "tab", also };
+  if (desk) return { zone: "admin", pose: "check", also };
   if (checker) return { zone: "receiving", pose: "check", also };
   if (wh) return { zone: "racks", pose: "crate", also };
   if (tech) return { zone: "receiving", pose: "tab", also };
@@ -205,12 +222,16 @@ function lampOf(run) {
  * 🪤 ย้ายของในผังเมื่อไหร่ ต้องมาขยับเลขที่นี่ที่เดียว (จออ่านจากตัวตัดสิน ไม่เขียนเลขเอง)
  */
 const SPOTS = {
+  /* 🪟 โต๊ะผู้จัดการมุมขวาบน หลังกระจก — เห็นทั้งช่องรับรถและลานโกดัง */
+  manager: [{ x: 81, y: 31 }],
   /* ช่องตรวจรับ A01 · A02 — ยืนข้างลิฟต์ */
-  receiving: [{ x: 34, y: 30.5 }, { x: 66, y: 30.5 }],
+  receiving: [{ x: 43.5, y: 31 }, { x: 65, y: 31 }],
+  /* 💻 เคาน์เตอร์ประสานงานกลางลาน (จอคอม + วิทยุ) */
+  admin: [{ x: 50, y: 54.5 }],
   /* ทางเดินระหว่างชั้นวาง */
-  racks: [{ x: 28.5, y: 54 }, { x: 50, y: 60 }, { x: 76, y: 57 }, { x: 29, y: 62.5 }],
+  racks: [{ x: 27.5, y: 50 }, { x: 72, y: 49 }, { x: 27.5, y: 61 }, { x: 72, y: 60 }],
   /* หน้าช่องจอด BAY 01-04 — ยืนบนพื้นโล่ง ไม่ทับรถ */
-  bays: [{ x: 18.5, y: 68.5 }, { x: 37.7, y: 65.8 }, { x: 55.5, y: 68.5 }, { x: 73.4, y: 65.8 }],
+  bays: [{ x: 17.7, y: 72 }, { x: 35.3, y: 69.5 }, { x: 53, y: 72 }, { x: 72, y: 69.5 }],
 };
 
 /**
@@ -221,12 +242,16 @@ const SPOTS = {
  *    ⇒ เดินเฉพาะในโซนงานของตัวเอง แล้วกลับมาที่จุดประจำ
  */
 const ROUTES = {
+  /* 🪟 ผู้จัดการ — ออกจากโต๊ะมาเดินตรวจชั้นวางเป็นพักๆ (ภูมสั่งไว้) */
+  manager: [{ x: 72, y: 45 }, { x: 60, y: 62 }],
   /* ช่องตรวจรับ — เดินระหว่างช่อง A01 กับ A02 */
-  receiving: [{ x: 48, y: 33 }, { x: 52, y: 27 }],
+  receiving: [{ x: 54, y: 34 }, { x: 50, y: 28 }],
+  /* 💻 แอดมิน — ลุกจากเคาน์เตอร์ไปส่งของเข้าชั้นวาง แล้วกลับมานั่ง */
+  admin: [{ x: 40, y: 58 }, { x: 60, y: 57 }],
   /* ชั้นวางของ — เดินตามทางเดินขึ้นลง ตรวจของบนชั้น */
-  racks: [{ x: 38, y: 58 }, { x: 50, y: 52 }, { x: 62, y: 60 }],
+  racks: [{ x: 27.5, y: 60 }, { x: 40, y: 47 }, { x: 72, y: 60 }],
   /* ลานรถ — เดินหน้าช่องจอด เช็ครถก่อนออกงาน */
-  bays: [{ x: 46, y: 71 }, { x: 62, y: 69 }],
+  bays: [{ x: 44, y: 73 }, { x: 62, y: 71 }],
 };
 
 /**
@@ -244,7 +269,7 @@ function routeOf(zone, i, busy) {
 }
 
 /** 🚦 ไฟสถานะใต้ป้าย BAY — ช่องละดวง เรียงซ้ายไปขวา */
-const LAMP_SPOTS = [{ x: 18.5, y: 90.5 }, { x: 37.7, y: 90.5 }, { x: 55.5, y: 90.5 }, { x: 73.4, y: 90.5 }];
+const LAMP_SPOTS = [{ x: 17.7, y: 93 }, { x: 35.3, y: 93 }, { x: 53, y: 93 }, { x: 72, y: 93 }];
 
 /**
  * คนที่ `i` ในโซนนั้นยืนตรงไหน
@@ -261,6 +286,6 @@ function placeOf(zone, i) {
 
 module.exports = {
   ZONES, ZONE_IDS, POSES, WALK,
-  isDriver, isChecker, isWarehouse, isTech,
+  isDriver, isChecker, isWarehouse, isTech, isManager, isAdminDesk,
   SPOTS, LAMP_SPOTS, ROUTES, placeOf, routeOf, spotOf, skinOf, walkOf, yardOf, lampOf,
 };

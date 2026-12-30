@@ -27,10 +27,12 @@ const team = require("./game-team");
 const paint = require("./game-paint");
 const season = require("./game-season");
 const yard = require("./game-yard");
+const bayLib = require("./game-bay");
 
 const T_EARN = "game_earn";
 const T_PLAYER = "game_player";
 const T_SYNC = "game_sync";
+const T_BAY = "game_bay";
 const T_ITEM = "game_item";
 const T_RUN = "game_run";
 
@@ -671,12 +673,18 @@ function createGameSync(supabase, pacredGet) {
       work = (res && res.workDay) || null;
     } catch { /* งานล่ม = วาดลานเปล่า ไม่ขึ้นข้อความผิดพลาดทั้งหน้า */ }
 
+    /* 🅿️ ใครถูกลากไปคู่กับรถคันไหนไว้ (ของในอู่ล้วน ไม่แตะงานจริง) */
+    let bays = new Map();
+    const bq = await supabase.from(T_BAY).select("bay,login").eq("day", d);
+    if (!bq.error) bays = bayLib.assignOf(bq.data);
+
     const zones = yard.yardOf(q.data || [], work);
     /* 📍 ติดพิกัดบนผังไปกับคนเลย — จอแค่วางตามที่บอก ไม่คิดเลขเอง */
     for (const z of zones) z.people.forEach((p, k) => {
       p.at = yard.placeOf(z.id, k);
       /* 🚶 เส้นทางเดิน — คนที่มีงานวันนี้เดินแวะจุดอื่นได้ คนว่างยืนที่เดิม */
       p.route = yard.routeOf(z.id, k, !!(p.run || p.boxes));
+      for (const [bay, who] of bays.entries()) if (who === p.login) p.bay = bay;
     });
     const boxes = ((work && work.warehouse) || []).reduce((s, w) => s + (Number(w.boxes) || 0), 0);
     const runs = ((work && work.driverRuns) || []);
@@ -689,8 +697,48 @@ function createGameSync(supabase, pacredGet) {
         drivers: new Set(runs.map((r) => r.driver).filter(Boolean)).size,
       },
       lamps: yard.LAMP_SPOTS,
+      bays: Object.fromEntries(bays),
+      trucks: bayLib.BAY_TRUCKS,
       live: !!work,
     };
+  }
+
+  /**
+   * 🅿️ ลากคนไปวางคู่กับรถคันหนึ่ง
+   *
+   * ภูม 2026-12-30: *"ให้แบบสามารถกดลากที่ตัวละครไปวางที่รถขนนั้นๆ"*
+   * 🔒 ภูมเลือกทางที่ไม่แตะระบบงานจริง — จำไว้เฉยๆ ว่าใครคู่กับคันไหน
+   *    ลากผิดก็แค่ลากใหม่ ไม่มีทางทำให้รอบส่งของจริงเพี้ยน
+   */
+  async function setBay(day, bay, login, by) {
+    const d = String(day || "").trim() || yesterdayTh(1);
+    const cur = await supabase.from(T_BAY).select("bay,login").eq("day", d);
+    if (cur.error) return { error: "อ่านช่องจอดไม่ได้" };
+
+    const plan = bayLib.dropPlan(bayLib.assignOf(cur.data), bay, login);
+    if (plan.error) return { error: plan.error };
+    if (plan.noop) return { ok: true, noop: true, bay: plan.bay };
+
+    /* ล้างช่องเดิมของคนนี้ก่อน ไม่งั้นโผล่ 2 ช่อง */
+    for (const b of plan.clear) {
+      const del = await supabase.from(T_BAY).delete().eq("day", d).eq("bay", b);
+      if (del.error) return { error: "ย้ายออกจากช่องเดิมไม่ได้" };
+    }
+    const up = await supabase.from(T_BAY)
+      .upsert({ day: d, bay: plan.bay, login: plan.login, set_by: by || null, set_at: new Date().toISOString() },
+              { onConflict: "day,bay" });
+    if (up.error) return { error: "บันทึกช่องจอดไม่ได้" };
+    return { ok: true, bay: plan.bay, login: plan.login, replaced: plan.replaced || null };
+  }
+
+  /** เอาคนออกจากช่อง (ลากกลับเข้าลาน) */
+  async function clearBay(day, login) {
+    const d = String(day || "").trim() || yesterdayTh(1);
+    const plan = bayLib.clearPlan(new Map(), login);
+    if (plan.error) return { error: plan.error };
+    const del = await supabase.from(T_BAY).delete().eq("day", d).eq("login", plan.login);
+    if (del.error) return { error: "เอาออกจากช่องไม่ได้" };
+    return { ok: true, login: plan.login };
   }
 
   /**
@@ -723,7 +771,7 @@ function createGameSync(supabase, pacredGet) {
     };
   }
 
-  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yardToday, runStops, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
+  return { syncDay, myWork, myTruck, shelf, buy, run, board, quests, claim, pingCoins, coinsByDay, badges, teamMatch, paints, yardToday, runStops, setBay, clearBay, seasonBoard, closeSeason, yesterdayTh, dueDay, T_EARN, T_PLAYER, T_SYNC };
 }
 
 module.exports = { createGameSync, yesterdayTh, dueDay, thHour };

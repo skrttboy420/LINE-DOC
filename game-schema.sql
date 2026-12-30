@@ -129,3 +129,20 @@ create unique index if not exists idx_game_bay_one
 
 alter table public.game_bay enable row level security;
 drop policy if exists game_bay_anon on public.game_bay;
+
+-- ────────────────────────────────────────────────────────────────
+-- ⑦ เปลี่ยนจากแข่งรถเป็นจัดของเข้าตู้ (ภูม 2026-12-30)
+--
+-- ภูม: *"อยากให้เปลี่ยนเป็นโกดังมากกว่า เพราะงานจริงๆเราเป็นนำเข้าส่งออก"*
+-- เดิมเก็บ "เวลาที่วิ่งได้" ตอนนี้เก็บ "คะแนนจัดของ" แทน
+-- 🪤 คอลัมน์เดิมคงไว้ ไม่ลบ — แถวเก่ายังอ่านได้ ไม่ต้องล้างข้อมูล
+-- ────────────────────────────────────────────────────────────────
+alter table public.game_run add column if not exists score    integer;
+alter table public.game_run add column if not exists hit      smallint;
+alter table public.game_run add column if not exists miss     smallint;
+alter table public.game_run add column if not exists seed     bigint;
+
+create index if not exists idx_game_run_score on public.game_run (day, score desc);
+
+-- สถิติคะแนนดีที่สุดของแต่ละคน (เดิมเก็บเวลาที่ดีที่สุด)
+alter table public.game_player add column if not exists best_score integer;

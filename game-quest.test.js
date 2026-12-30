@@ -59,7 +59,7 @@ ok("🔴 รับรางวัลไปแล้ว = กดซ้ำไม�
 
 ok("🔴 มีของชิ้นนั้นอยู่แล้ว = ไม่แจกซ้ำ (กันรับซ้ำทางอ้อม)", () => {
   /* 🪤 ถ้าดูแค่รายการที่รับแล้ว คนที่ได้เทอร์โบมาทางอื่นจะรับซ้ำได้ */
-  const p = Q.progressOf([scan(300, 300)], [], ["turbo"]);
+  const p = Q.progressOf([scan(300, 300)], [], ["belt"]);
   assert.equal(p.find((q) => q.key === "boxes").canClaim, false);
 });
 
@@ -140,7 +140,7 @@ ok("วันเพี้ยน = รายการว่าง ไม่พั
 });
 
 ok("ทุกภารกิจมีรางวัลที่ซื้อด้วยเหรียญไม่ได้", () => {
-  const { EARNED } = require("./game-truck");
+  const { EARNED } = require("./game-depot");
   const keys = new Set(EARNED.map((e) => e.key));
   for (const q of Q.QUESTS) {
     assert.ok(keys.has(q.reward), q.key + ": รางวัล " + q.reward + " ไม่ใช่ของพิเศษ");

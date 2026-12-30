@@ -17,9 +17,10 @@
 "use strict";
 
 const { coinsOfDay, accuracyOfDriver, round2 } = require("./game-coins");
-const { statsOf, runsLeft } = require("./game-truck");
+const { statsOf, runsLeft } = require("./game-depot");
 const shop = require("./game-shop");
-const race = require("./game-race");
+const dock = require("./game-dock");
+const depotLib = require("./game-depot");
 const quest = require("./game-quest");
 const ping = require("./game-ping");
 const badge = require("./game-badge");
@@ -191,7 +192,7 @@ function createGameSync(supabase, pacredGet) {
     if (!who) return { error: "ไม่รู้ว่าใคร" };
 
     const p = await supabase.from(T_PLAYER)
-      .select("coins, truck_tier, paint, condition, accuracy, best_time_ms")
+      .select("coins, truck_tier, paint, condition, accuracy, best_score")
       .eq("login", who).maybeSingle();
     if (p.error) return { error: "อ่านข้อมูลรถไม่ได้" };
 
@@ -210,16 +211,19 @@ function createGameSync(supabase, pacredGet) {
       ok: true, login: who,
       coins: Number(row.coins) || 0,
       accuracy: row.accuracy === null || row.accuracy === undefined ? null : Number(row.accuracy),
-      bestMs: row.best_time_ms === null || row.best_time_ms === undefined ? null : Number(row.best_time_ms),
+      bestScore: row.best_score === null || row.best_score === undefined ? null : Number(row.best_score),
       items,
-      truck: { tier: st.truck.tier, name: st.truck.name, art: st.truck.art },
+      depot: { tier: st.depot.tier, name: st.depot.name, art: st.depot.art },
       /* 🎨 สีที่เลือกไว้ — จอหมุนสีรูปเอาเอง ไม่มีรูปแยกสี */
       paint: row.paint || paint.FREE,
       paintHue: paint.hueOf(row.paint),
       paintName: paint.nameOf(row.paint),
-      hp: st.hp, hpReal: st.hpReal, hpLost: st.hpLost,
-      grip: st.grip, condition: st.condition,
-      capLeft: st.capLeft, needRepair: st.needRepair,
+      space: st.space, spaceReal: st.spaceReal, spaceLost: st.spaceLost,
+      speed: st.speed, condition: st.condition,
+      capLeft: st.capLeft, needFix: st.needFix,
+      /* ตู้ที่จะได้ในรอบถัดไป — จอเอาไปบอกล่วงหน้าว่าตู้ใหญ่แค่ไหน */
+      dockSize: dock.sizeOf(st.depot.tier),
+      dockLimitMs: dock.limitOf(dock.perItemOf(st), dock.sizeOf(st.depot.tier)),
       runsLeft: runsLeft(used),
       /* ยังไม่เคยเล่น = ยังไม่มีแถวในฐาน (จอขึ้นข้อความต้อนรับได้) */
       fresh: !p.data,
@@ -267,42 +271,42 @@ function createGameSync(supabase, pacredGet) {
     const w = await walletOf(who);
     if (w.error) return w;
 
-    /* ── อะไหล่ ── */
-    if (what === "part") {
-      const c = shop.canBuyPart(key, w.coins, w.items);
+    /* ── อุปกรณ์ ── */
+    if (what === "gear") {
+      const c = shop.canBuyGear(key, w.coins, w.items);
       if (!c.ok) return { error: c.error };
 
       /* ① ลงของก่อน — ซ้ำ = ล้มตรงนี้ ยังไม่เสียเงิน */
       const ins = await supabase.from(T_ITEM)
-        .insert({ login: who, item_key: c.part.key, equipped: true });
+        .insert({ login: who, item_key: c.gear.key, equipped: true });
       if (ins.error) {
         const dup = String(ins.error.code || "") === "23505" || /duplicate/i.test(ins.error.message || "");
         return { error: dup ? "มีของชิ้นนี้อยู่แล้ว" : "ซื้อไม่สำเร็จ" };
       }
 
       /* ② หักเหรียญ */
-      const pay = await supabase.from(T_EARN).upsert(shop.buyPartRow(who, c.part), { onConflict: "login,day,kind,ref" });
+      const pay = await supabase.from(T_EARN).upsert(shop.buyGearRow(who, c.gear), { onConflict: "login,day,kind,ref" });
       if (pay.error) {
         /* หักไม่ได้ = คืนของ ไม่ให้ได้ของฟรี */
-        await supabase.from(T_ITEM).delete().eq("login", who).eq("item_key", c.part.key);
+        await supabase.from(T_ITEM).delete().eq("login", who).eq("item_key", c.gear.key);
         return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
       }
-      return { ok: true, bought: c.part.name, paid: c.part.price };
+      return { ok: true, bought: c.gear.name, paid: c.gear.price };
     }
 
     /* ── เปลี่ยนรถ ── */
-    if (what === "truck") {
-      const c = shop.canBuyTruck(key, w.coins, w.tier);
+    if (what === "depot") {
+      const c = shop.canBuyDepot(key, w.coins, w.tier);
       if (!c.ok) return { error: c.error };
 
       if (c.pay > 0) {
-        const pay = await supabase.from(T_EARN).upsert(shop.buyTruckRow(who, c.truck), { onConflict: "login,day,kind,ref" });
+        const pay = await supabase.from(T_EARN).upsert(shop.buyDepotRow(who, c.depot), { onConflict: "login,day,kind,ref" });
         if (pay.error) return { error: "หักเหรียญไม่สำเร็จ ลองใหม่อีกครั้ง" };
       }
       const up = await supabase.from(T_PLAYER)
-        .upsert({ login: who, truck_tier: c.truck.tier, updated_at: new Date().toISOString() }, { onConflict: "login" });
+        .upsert({ login: who, truck_tier: c.depot.tier, updated_at: new Date().toISOString() }, { onConflict: "login" });
       if (up.error) return { error: "เปลี่ยนรถไม่สำเร็จ" };
-      return { ok: true, bought: c.truck.name, paid: c.pay };
+      return { ok: true, bought: c.depot.name, paid: c.pay };
     }
 
     /* ── ซ่อม ── */
@@ -330,7 +334,7 @@ function createGameSync(supabase, pacredGet) {
 
       const p = paint.BY_KEY.get(String(key));
 
-      /* ซื้อใหม่: ลงของก่อน แล้วค่อยหักเหรียญ (เหมือนอะไหล่)
+      /* ซื้อใหม่: ลงของก่อน แล้วค่อยหักเหรียญ (เหมือนอุปกรณ์)
          🪤 เก็บเป็นของในคลัง ไม่ใช่แค่เปลี่ยนสีที่ตัวคน
             ไม่งั้นเปลี่ยนไปสีอื่นแล้วกลับมา ต้องจ่ายซ้ำ */
       if (c.buy) {
@@ -457,6 +461,16 @@ function createGameSync(supabase, pacredGet) {
    * 🪤 ลงผลก่อน แล้วค่อยอัปเดตสถิติ — เหมือนตอนซื้อของ
    *    ถ้าลงผลไม่ได้แต่สถิติขึ้นไปแล้ว จะมีคนที่สถิติดีแต่ไม่มีรอบวิ่งรองรับ
    */
+  /**
+   * เลขประจำตู้ — วัน + รอบที่เท่าไหร่ของวันนั้น
+   * 🪤 ทุกคนในวันเดียวกัน รอบเดียวกัน ต้องเจอตู้เหมือนกัน
+   *    ไม่งั้นคนกดรีจนได้ตู้ง่ายจะได้เปรียบ กระดานอันดับก็ไม่มีความหมาย
+   */
+  function seedOf(day, roundNo) {
+    const d = String(day || "").replace(/-/g, "");
+    return (Number(d) || 1) * 10 + (Number(roundNo) || 0);
+  }
+
   async function run(login, hits) {
     const who = String(login || "").trim();
     if (!who) return { error: "ไม่รู้ว่าใคร" };
@@ -465,51 +479,58 @@ function createGameSync(supabase, pacredGet) {
     const done = await supabase.from(T_RUN).select("id").eq("login", who).eq("day", day).limit(50);
     if (done.error) return { error: "อ่านรอบที่วิ่งไปแล้วไม่ได้" };
 
-    const gate = race.canRace((done.data || []).length);
+    const gate = dock.canDock((done.data || []).length);
     if (!gate.ok) return { error: gate.error };
 
     const w = await walletOf(who);
     if (w.error) return w;
 
     const p = await supabase.from(T_PLAYER)
-      .select("truck_tier, condition, accuracy, best_time_ms").eq("login", who).maybeSingle();
-    if (p.error) return { error: "อ่านรถไม่ได้" };
+      .select("truck_tier, condition, accuracy, best_score").eq("login", who).maybeSingle();
+    if (p.error) return { error: "อ่านโกดังไม่ได้" };
     const row = p.data || {};
 
-    const r = race.raceOnce(
+    /* 🔴 ผลที่หน้าจอส่งมาปลอมได้ — dockRun บีบทุกค่าเข้ากรอบก่อนจ่ายเหรียญ */
+    const r = dock.dockRun(
       { truck_tier: row.truck_tier, condition: row.condition },
-      w.items, row.accuracy, hits,
+      w.items, row.accuracy, hits, seedOf(day, (done.data || []).length),
     );
 
     /* ① ลงผลรอบนี้ */
     const ins = await supabase.from(T_RUN)
-      .insert({ login: who, day, time_ms: r.timeMs, power: r.power });
+      .insert({ login: who, day, time_ms: r.ms, score: r.score, hit: r.hit, miss: r.miss, seed: r.seed });
     if (ins.error) return { error: "บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้ง" };
 
     /* ② สถิติ + สภาพรถ */
-    const best = race.isBest(r.timeMs, row.best_time_ms);
+    const best = dock.isBest(r.score, row.best_score);
     const patch = { login: who, condition: r.conditionAfter, updated_at: new Date().toISOString() };
-    if (best) patch.best_time_ms = r.timeMs;
+    if (best) patch.best_score = r.score;
     const up = await supabase.from(T_PLAYER).upsert(patch, { onConflict: "login" });
     /* 🪤 ผลรอบลงแล้ว อัปเดตสถิติพลาด = บอกไปตรงๆ ไม่เงียบ
        (รอบนับไปแล้วจริง จะถือว่าล้มทั้งหมดก็ไม่ถูก) */
     if (up.error) return { ok: true, timeMs: r.timeMs, best: false, warn: "บันทึกสถิติไม่สำเร็จ" };
 
     return {
-      ok: true, timeMs: r.timeMs, best, timing: r.timing,
-      hp: r.hp, grip: r.grip, condition: r.conditionAfter,
-      bestMs: best ? r.timeMs : Number(row.best_time_ms) || null,
+      ok: true, best,
+      score: r.score, coins: r.coins, hit: r.hit, miss: r.miss, leftOver: r.left,
+      clean: r.clean, rate: r.rate, text: dock.resultText(r),
+      space: r.space, speed: r.speed, condition: r.conditionAfter, needFix: r.needFix,
+      bestScore: best ? r.score : Number(row.best_score) || null,
       left: gate.left - 1,
     };
   }
 
-  /** 🏆 กระดานอันดับ — เร็วสุดขึ้นก่อน */
+  /** 🏆 กระดานอันดับ — คะแนนสูงสุดขึ้นก่อน */
   async function board(login) {
     const who = String(login || "").trim();
     const { data, error } = await supabase.from(T_PLAYER)
-      .select("login, nickname, best_time_ms, truck_tier").limit(500);
+      .select("login, nickname, best_score, truck_tier").limit(500);
     if (error) return { error: "อ่านกระดานไม่ได้" };
-    const rows = race.rankOf(data || []);
+    const rows = dock.rankOf((data || []).map((r) => ({ ...r, score: r.best_score })))
+      .map((r) => {
+        const src = (data || []).find((d) => d.login === r.login) || {};
+        return { ...r, nickname: src.nickname, truck_tier: src.truck_tier };
+      });
     const me = rows.find((r) => r.login === who) || null;
     return { ok: true, rows: rows.slice(0, 20), me, total: rows.length };
   }
@@ -618,7 +639,7 @@ function createGameSync(supabase, pacredGet) {
 
     const [er, pl, rn] = await Promise.all([
       supabase.from(T_EARN).select("kind, amount, detail").eq("login", id).limit(5000),
-      supabase.from(T_PLAYER).select("truck_tier, best_time_ms").eq("login", id).maybeSingle(),
+      supabase.from(T_PLAYER).select("truck_tier, best_score").eq("login", id).maybeSingle(),
       supabase.from(T_RUN).select("id", { count: "exact", head: true }).eq("login", id),
     ]);
     if (er.error) return { error: "อ่านผลงานไม่ได้" };
@@ -628,12 +649,12 @@ function createGameSync(supabase, pacredGet) {
 
     /* เพดานแต่งรถ — ต้องอ่านของที่ซื้อไว้ด้วย */
     const it = await supabase.from(T_ITEM).select("item_key, qty").eq("login", id).limit(200);
-    const st = truck.statsOf({ truck_tier: tier }, it.data || []);
+    const st = depotLib.statsOf({ truck_tier: tier }, it.data || []);
 
     const list = badge.badgesOf({
       earns: er.data || [],
       races: Number(rn.count) || 0,
-      best: Number(p.best_time_ms) || 0,
+      best: Number(p.best_score) || 0,
       tier,
       capped: !!st.capped,
     });

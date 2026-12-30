@@ -258,9 +258,9 @@ const shopToday = require("./game-shop").today;
 const coinsIn = (db) => Math.round(db._s.game_earn.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
 const rich = () => shopDb({ earn: [{ login: "u", day: "2026-12-01", kind: "scan", ref: "scan", amount: 5000 }] });
 
-await ok("ซื้ออะไหล่ — ได้ของ + เหรียญลดตามราคา", async () => {
+await ok("ซื้ออุปกรณ์ — ได้ของ + เหรียญลดตามราคา", async () => {
   const db = rich();
-  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  const r = await createGameSync(db, getOk).buy("u", "gear", "cart");
   assert.equal(r.ok, true);
   assert.equal(db._s.game_item.length, 1);
   assert.equal(coinsIn(db), 5000 - 300);
@@ -269,15 +269,15 @@ await ok("ซื้ออะไหล่ — ได้ของ + เหรี�
 await ok("🔴 กดรัวๆ = ได้ของชิ้นเดียว หักเหรียญครั้งเดียว", async () => {
   const db = rich();
   const g = createGameSync(db, getOk);
-  const rs = await Promise.all([1,2,3,4,5].map(() => g.buy("u", "part", "wheel")));
-  assert.equal(db._s.game_item.filter((x) => x.item_key === "wheel").length, 1, "ได้ของหลายชิ้น");
+  const rs = await Promise.all([1,2,3,4,5].map(() => g.buy("u", "gear", "cart")));
+  assert.equal(db._s.game_item.filter((x) => x.item_key === "cart").length, 1, "ได้ของหลายชิ้น");
   assert.equal(coinsIn(db), 5000 - 300, "หักเหรียญหลายรอบ");
   assert.equal(rs.filter((r) => r.ok).length >= 1, true);
 });
 
 await ok("🔴 เหรียญไม่พอ = ไม่ได้ของ ไม่หักเงิน", async () => {
   const db = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 10 }] });
-  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  const r = await createGameSync(db, getOk).buy("u", "gear", "cart");
   assert.ok(r.error);
   assert.equal(db._s.game_item.length, 0);
   assert.equal(coinsIn(db), 10);
@@ -288,38 +288,38 @@ await ok("🔴 หักเหรียญไม่สำเร็จ = คื�
   db._s.__fail = true;
   const g = createGameSync(shopDb({ earn: db._s.game_earn, fail: { upsert: "game_earn" } }), getOk);
   const db2 = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 5000 }], fail: { upsert: "game_earn" } });
-  const r = await createGameSync(db2, getOk).buy("u", "part", "wheel");
+  const r = await createGameSync(db2, getOk).buy("u", "gear", "cart");
   assert.ok(r.error, "ควรบอกว่าพลาด");
   assert.equal(db2._s.game_item.length, 0, "ของยังอยู่ทั้งที่จ่ายไม่สำเร็จ");
 });
 
 await ok("🔴 ลงของไม่สำเร็จ = ไม่หักเหรียญ", async () => {
   const db = shopDb({ earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 5000 }], fail: { insert: "game_item" } });
-  const r = await createGameSync(db, getOk).buy("u", "part", "wheel");
+  const r = await createGameSync(db, getOk).buy("u", "gear", "cart");
   assert.ok(r.error);
   assert.equal(coinsIn(db), 5000, "หักเหรียญทั้งที่ของลงไม่สำเร็จ");
 });
 
-await ok("เปลี่ยนรถ — หักเงิน + เปลี่ยนคันจริง", async () => {
+await ok("เปลี่ยนโกดัง — หักเงิน + เปลี่ยนจริง", async () => {
   const db = rich();
-  const r = await createGameSync(db, getOk).buy("u", "truck", 3);
+  const r = await createGameSync(db, getOk).buy("u", "depot", 3);
   assert.equal(r.ok, true);
   assert.equal(coinsIn(db), 5000 - 4000);
   assert.equal(db._s.game_player[0].truck_tier, 3);
 });
 
-await ok("🔑 สลับกลับรถถูกกว่า = ไม่เสียเงินซ้ำ", async () => {
+await ok("🔑 สลับกลับโกดังถูกกว่า = ไม่เสียเงินซ้ำ", async () => {
   const db = shopDb({
     earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 100 }],
     player: [{ login: "u", truck_tier: 3, condition: 100 }],
   });
-  const r = await createGameSync(db, getOk).buy("u", "truck", 1);
+  const r = await createGameSync(db, getOk).buy("u", "depot", 1);
   assert.equal(r.ok, true);
   assert.equal(coinsIn(db), 100, "เสียเงินตอนกลับไปใช้คันเดิม");
   assert.equal(db._s.game_player[0].truck_tier, 1);
 });
 
-await ok("ซ่อมรถ — หักเงิน + สภาพกลับไป 100", async () => {
+await ok("ซ่อมโกดัง — หักเงิน + สภาพกลับไป 100", async () => {
   const db = shopDb({
     earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 500 }],
     player: [{ login: "u", truck_tier: 1, condition: 55 }],
@@ -344,20 +344,20 @@ await ok("ซื้ออะไรไม่รู้ / ไม่รู้ว่�
   const db = rich();
   const g = createGameSync(db, getOk);
   assert.ok((await g.buy("u", "อะไรก็ไม่รู้", "x")).error);
-  assert.ok((await g.buy("", "part", "wheel")).error);
+  assert.ok((await g.buy("", "gear", "cart")).error);
   assert.equal(coinsIn(db), 5000);
 });
 
 await ok("ร้านบอกเหรียญที่มีจริง + ของที่มีแล้ว", async () => {
   const db = shopDb({
     earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 800 }],
-    items: [{ login: "u", item_key: "wheel" }],
+    items: [{ login: "u", item_key: "cart" }],
     player: [{ login: "u", truck_tier: 2, condition: 90 }],
   });
   const sh = await createGameSync(db, getOk).shelf("u");
   assert.equal(sh.coins, 800);
-  assert.equal(sh.parts.find((p) => p.key === "wheel").own, true);
-  assert.equal(sh.trucks.find((t) => t.tier === 2).using, true);
+  assert.equal(sh.gear.find((p) => p.key === "cart").own, true);
+  assert.equal(sh.depots.find((t) => t.tier === 2).using, true);
 });
 
 
@@ -365,66 +365,67 @@ await ok("ร้านบอกเหรียญที่มีจริง + �
 
 const player1 = (extra) => Object.assign({ login: "u", truck_tier: 2, condition: 90 }, extra || {});
 
-await ok("วิ่งได้ — ลงผล + สภาพรถลด", async () => {
+await ok("เคลียร์ตู้ได้ — ลงผล + สภาพโกดังลด", async () => {
   const db = shopDb({
     earn: [{ login: "u", day: "d", kind: "scan", ref: "r", amount: 500 }],
     player: [player1({ accuracy: 95 })],
   });
-  const r = await createGameSync(db, getOk).run("u", [1, 1, 1, 1]);
+  const r = await createGameSync(db, getOk).run("u", { hit: 8, miss: 0, ms: 5000 });
   assert.equal(r.ok, true);
-  assert.ok(r.timeMs > 0);
+  assert.ok(r.score > 0);
+  assert.ok(r.coins > 0, "จัดครบต้องได้เหรียญ");
   assert.equal(db._s.game_run.length, 1);
-  assert.equal(db._s.game_player[0].condition, 88, "สภาพรถไม่ลด");
+  assert.equal(db._s.game_player[0].condition, 88, "สภาพโกดังไม่ลด");
 });
 
-await ok("🔴 วิ่งครบโควต้าแล้ว = ไม่ได้ ไม่ลงผลเพิ่ม", async () => {
-  const runs = [1, 2, 3, 4, 5].map((i) => ({ login: "u", day: shopToday(), time_ms: 12000, id: i }));
+await ok("🔴 รับตู้ครบโควต้าแล้ว = ไม่ได้ ไม่ลงผลเพิ่ม", async () => {
+  const runs = [1, 2, 3, 4, 5].map((i) => ({ login: "u", day: shopToday(), score: 12000, id: i }));
   const db = shopDb({ player: [player1()], runs });
-  const r = await createGameSync(db, getOk).run("u", [1, 1, 1, 1]);
+  const r = await createGameSync(db, getOk).run("u", { hit: 8, miss: 0, ms: 5000 });
   assert.ok(r.error && r.error.includes("ครบแล้ว"));
   assert.equal(db._s.game_run.length, 5, "ลงผลเกินโควต้า");
 });
 
-await ok("เวลาดีกว่าเดิม = สถิติใหม่", async () => {
-  const db = shopDb({ player: [player1({ accuracy: 100, best_time_ms: 99000 })] });
-  const r = await createGameSync(db, getOk).run("u", [1, 1, 1, 1]);
+await ok("คะแนนดีกว่าเดิม = สถิติใหม่", async () => {
+  const db = shopDb({ player: [player1({ accuracy: 100, best_score: 10 })] });
+  const r = await createGameSync(db, getOk).run("u", { hit: 8, miss: 0, ms: 3000 });
   assert.equal(r.best, true);
-  assert.equal(db._s.game_player[0].best_time_ms, r.timeMs);
+  assert.equal(db._s.game_player[0].best_score, r.score);
 });
 
-await ok("🔴 เวลาแย่กว่าเดิม = สถิติเดิมไม่ถูกทับ", async () => {
-  const db = shopDb({ player: [player1({ accuracy: 50, best_time_ms: 7000 })] });
-  const r = await createGameSync(db, getOk).run("u", [0, 0, 0, 0]);
+await ok("🔴 คะแนนแย่กว่าเดิม = สถิติเดิมไม่ถูกทับ", async () => {
+  const db = shopDb({ player: [player1({ accuracy: 50, best_score: 9999 })] });
+  const r = await createGameSync(db, getOk).run("u", { hit: 1, miss: 3, ms: 13000 });
   assert.equal(r.best, false);
-  assert.equal(db._s.game_player[0].best_time_ms, 7000, "สถิติดีถูกทับด้วยเวลาแย่");
+  assert.equal(db._s.game_player[0].best_score, 9999, "สถิติดีถูกทับด้วยคะแนนแย่");
 });
 
 await ok("🔴 ลงผลไม่สำเร็จ = ไม่แตะสถิติและสภาพรถ", async () => {
-  const db = shopDb({ player: [player1({ best_time_ms: 99000 })], fail: { insert: "game_run" } });
-  const r = await createGameSync(db, getOk).run("u", [1, 1, 1, 1]);
+  const db = shopDb({ player: [player1({ best_score: 99000 })], fail: { insert: "game_run" } });
+  const r = await createGameSync(db, getOk).run("u", { hit: 8, miss: 0, ms: 3000 });
   assert.ok(r.error);
-  assert.equal(db._s.game_player[0].best_time_ms, 99000);
-  assert.equal(db._s.game_player[0].condition, 90, "สภาพรถลดทั้งที่วิ่งไม่สำเร็จ");
+  assert.equal(db._s.game_player[0].best_score, 99000);
+  assert.equal(db._s.game_player[0].condition, 90, "สภาพโกดังลดทั้งที่ลงผลไม่สำเร็จ");
 });
 
-await ok("ไม่รู้ว่าใคร = ไม่วิ่ง", async () => {
+await ok("ไม่รู้ว่าใคร = ไม่ให้เล่น", async () => {
   const db = shopDb({ player: [player1()] });
-  assert.ok((await createGameSync(db, getOk).run("", [1, 1, 1, 1])).error);
+  assert.ok((await createGameSync(db, getOk).run("", { hit: 8 })).error);
   assert.equal(db._s.game_run.length, 0);
 });
 
-await ok("คนใหม่ที่ยังไม่มีแถวในฐาน วิ่งได้ ไม่พัง", async () => {
+await ok("คนใหม่ที่ยังไม่มีแถวในฐาน เล่นได้ ไม่พัง", async () => {
   const db = shopDb({});
-  const r = await createGameSync(db, getOk).run("ใหม่", [1, 1, 1, 1]);
+  const r = await createGameSync(db, getOk).run("ใหม่", { hit: 8, miss: 0, ms: 4000 });
   assert.equal(r.ok, true);
   assert.equal(r.best, true, "รอบแรกต้องเป็นสถิติ");
 });
 
-await ok("🏆 กระดานเรียงเร็วสุดก่อน + บอกอันดับตัวเอง", async () => {
+await ok("🏆 กระดานเรียงคะแนนสูงสุดก่อน + บอกอันดับตัวเอง", async () => {
   const db = shopDb({ player: [
-    { login: "a", best_time_ms: 13000 },
-    { login: "u", nickname: "ภูม", best_time_ms: 11500 },
-    { login: "c", best_time_ms: 12000 },
+    { login: "a", best_score: 110 },
+    { login: "u", nickname: "ภูม", best_score: 180 },
+    { login: "c", best_score: 140 },
   ] });
   const b = await createGameSync(db, getOk).board("u");
   assert.deepEqual(b.rows.map((r) => r.login), ["u", "c", "a"]);
@@ -432,10 +433,10 @@ await ok("🏆 กระดานเรียงเร็วสุดก่อ�
   assert.equal(b.me.nickname, "ภูม");
 });
 
-await ok("🏆 คนที่ยังไม่เคยวิ่งไม่อยู่บนกระดาน", async () => {
+await ok("🏆 คนที่ยังไม่เคยเล่นไม่อยู่บนกระดาน", async () => {
   const db = shopDb({ player: [
-    { login: "a", best_time_ms: null },
-    { login: "b", best_time_ms: 12000 },
+    { login: "a", best_score: null },
+    { login: "b", best_score: 12000 },
   ] });
   const b = await createGameSync(db, getOk).board("a");
   assert.equal(b.total, 1);

@@ -23,22 +23,22 @@ const QUESTS = [
   {
     key: "boxes", name: "ยิงรับเข้าให้ได้ 300 กล่อง",
     how: "ยิงรับเข้าโกดังสะสมทั้งสัปดาห์", kind: "scan", mode: "count-amount",
-    goal: 300, unit: "กล่อง", reward: "turbo", rewardName: "เทอร์โบ",
+    goal: 300, unit: "กล่อง", reward: "belt", rewardName: "สายพานลำเลียง",
   },
   {
     key: "photos", name: "แนบรูปครบ 5 รอบ",
     how: "ปิดจุดส่งแล้วแนบรูปครบทุกจุดในรอบนั้น", kind: "photo", mode: "count",
-    goal: 5, unit: "รอบ", reward: "engine", rewardName: "เครื่องยนต์แต่ง",
+    goal: 5, unit: "รอบ", reward: "forklift", rewardName: "โฟล์คลิฟต์",
   },
   {
     key: "runs", name: "ปิดงานครบ 8 รอบ",
     how: "รอบส่งที่ปิดจุดครบทุกจุด", kind: "run_done", mode: "count",
-    goal: 8, unit: "รอบ", reward: "nitro", rewardName: "ไนตรัส",
+    goal: 8, unit: "รอบ", reward: "wms", rewardName: "ระบบจัดเก็บอัตโนมัติ",
   },
   {
     key: "pit", name: "ช่วยจัดของขึ้นรถ 10 รอบ",
     how: "จัดของให้รอบส่งที่ปิดงานครบ", kind: "pit", mode: "count",
-    goal: 10, unit: "รอบ", reward: "gearbox", rewardName: "เกียร์ซิ่ง",
+    goal: 10, unit: "รอบ", reward: "crew", rewardName: "ทีมช่วยจัดของ",
   },
 ];
 

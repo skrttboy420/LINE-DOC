@@ -376,14 +376,13 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
   background:#1b1f26 url(/garage/art/bg/yard.jpg) center/100% 100% no-repeat}
 .yp{position:absolute;transform:translate(-50%,-100%);text-align:center;z-index:3;
   cursor:pointer;-webkit-tap-highlight-color:transparent}
-.yp img{display:block;margin:0 auto;height:6cqh;filter:drop-shadow(0 2px 4px #000c)}
+.yp img{display:block;margin:0 auto;height:6cqh;filter:drop-shadow(0 2px 4px #000c);
+  transition:transform .25s}
 /* วงแหวนใต้เท้า — ส้ม = มีงานวันนี้ · ฟ้า = ยังไม่มีงาน */
 .yp::after{content:"";position:absolute;left:50%;bottom:1.5cqh;transform:translateX(-50%);
   width:3cqh;height:1.1cqh;border-radius:50%;z-index:-1;
   background:radial-gradient(ellipse,#8fd0ff50,#8fd0ff00 70%)}
 .yp.hot::after{background:radial-gradient(ellipse,#ffc46a60,#ffc46a00 70%)}
-.yp.walk img{animation:ywalk 1.7s ease-in-out infinite}
-@keyframes ywalk{0%,100%{transform:translateX(-.9cqh)}50%{transform:translateX(.9cqh)}}
 .ynm{display:inline-block;margin-top:.2cqh;font-size:1.75cqh;font-weight:600;color:#e8dcc8;
   padding:.15cqh .8cqh;border-radius:.7cqh;background:#0e1116ee;border:1px solid #4a5260;
   white-space:nowrap;line-height:1.55}
@@ -1418,12 +1417,61 @@ function personHtml(p){
   var at = p.at || { x: 50, y: 60 };
   var busy = !!(p.run || p.boxes);
   var mark = (p.run && p.run.allDone && p.run.allPhotos) ? "⭐" : "";
-  return '<div class="yp' + (busy ? " hot" : "") + (busy ? " walk" : "") + '"'
+  return '<div class="yp' + (busy ? " hot" : "") + '"'
     + ' data-login="' + esc(p.login) + '" style="left:' + at.x + '%;top:' + at.y + '%">'
     + '<img src="' + charSrc(p.skin) + '" alt="">'
     + '<div class="ynm">' + esc(p.name) + (mark ? '<u>' + mark + '</u>' : "") + '</div>'
     + '</div>';
 }
+
+/* ───────── 🚶 ตัวละครเดินในลาน ─────────
+   ภูม 2026-12-30: *"ทำไมตัวละครมันไม่ขยับเลยอะ"*
+   เดิมไถลซ้าย-ขวา 1.8% มองแทบไม่ออก และไม่เคยใช้เฟรมเดินที่ตัดไว้เลย
+   ตอนนี้เดินจริง — ย้ายไปจุดแวะ สลับเฟรมเดิน ถึงแล้วกลับไปท่าประจำ */
+var walkJobs = [];
+function stopWalking(){
+  walkJobs.forEach(function(t){ clearTimeout(t); clearInterval(t); });
+  walkJobs = [];
+}
+
+function walkPerson(el, p){
+  var img = el.querySelector("img");
+  if (!img || !p.route || p.route.length < 2) return;
+  var frames = (p.walk && p.walk.files) || ["walk-1", "walk-2", "walk-3", "walk-4"];
+  var at = 0;
+
+  function step(){
+    var next = (at + 1) % p.route.length;
+    var to = p.route[next];
+    var away = next !== 0;                       /* ขาไป = เดินออกจากจุดประจำ */
+    var ms = 3600 + Math.round(Math.random() * 1800);
+
+    /* สลับเฟรมเดิน */
+    var f = 0;
+    var tick = setInterval(function(){ img.src = charSrc(frames[f++ % frames.length]); }, 230);
+    walkJobs.push(tick);
+
+    el.style.transition = "left " + ms + "ms linear, top " + ms + "ms linear";
+    /* หันหน้าตามทิศที่เดิน */
+    var back = el.style.left && parseFloat(el.style.left) > to.x;
+    img.style.transform = back ? "scaleX(-1)" : "";
+    el.style.left = to.x + "%";
+    el.style.top = to.y + "%";
+
+    walkJobs.push(setTimeout(function(){
+      clearInterval(tick);
+      img.src = charSrc(p.skin);                 /* ถึงแล้วกลับไปท่าประจำ */
+      img.style.transform = "";
+      at = next;
+      /* ยืนทำงานสักพักก่อนเดินต่อ — อยู่จุดแวะสั้น อยู่จุดประจำนาน */
+      var rest = away ? 5000 + Math.random() * 6000 : 9000 + Math.random() * 12000;
+      walkJobs.push(setTimeout(step, rest));
+    }, ms));
+  }
+
+  walkJobs.push(setTimeout(step, ((p.walk && p.walk.delayMs) || 0) + Math.random() * 6000));
+}
+
 
 function drawYard(d){
   var zones = d.zones || [];
@@ -1461,6 +1509,15 @@ function drawYard(d){
 
   h += '<div id="yarddet"></div>';
   document.getElementById("yardbox").innerHTML = h;
+
+  /* 🚶 ให้คนที่มีงานวันนี้เดินไปมา */
+  stopWalking();
+  zones.forEach(function(z){
+    z.people.forEach(function(p){
+      var el = document.querySelector(".yp[data-login=\"" + p.login.replace(/"/g, "") + "\"]");
+      if (el) walkPerson(el, p);
+    });
+  });
 
   /* กดตัวละคร = ดูรายละเอียดของคนนั้น */
   document.querySelectorAll(".yp[data-login]").forEach(function(b){
@@ -1532,6 +1589,7 @@ function go(pg){
   document.querySelectorAll(".tab[data-pg]").forEach(function(b){
     b.classList.toggle("on", b.dataset.pg === pg);
   });
+  if (pg !== "yard") stopWalking();
   if (pg === "garage") loadGarage();
   else if (pg === "yard") loadYard();
   else if (pg === "tune") loadShelf();

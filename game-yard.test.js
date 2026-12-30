@@ -174,4 +174,25 @@ ok("ทุกคนได้พิกัดบนผัง ช่องจอด
   assert.ok(Y.placeOf("ไม่มีโซนนี้", 0).x > 0, "โซนแปลกๆ ต้องไม่พัง");
 });
 
+/* 🚶 ภูม: *"ทำไมตัวละครมันไม่ขยับเลยอะ"* — คนมีงานต้องเดิน คนว่างยืนรอ */
+ok("คนมีงานวันนี้มีจุดให้เดินไป คนว่างยืนอยู่กับที่", () => {
+  const busy = Y.routeOf("racks", 0, true);
+  const free = Y.routeOf("racks", 0, false);
+  assert.ok(busy.length > 1, "คนมีงานต้องมีจุดแวะ");
+  assert.equal(free.length, 1, "คนว่างต้องไม่เดิน");
+  assert.deepEqual(busy[0], free[0], "จุดประจำต้องเป็นจุดเดียวกัน");
+});
+
+ok("ทุกโซนมีเส้นทางเดิน และจุดแวะอยู่ในผัง", () => {
+  Y.ZONE_IDS.forEach(function (z) {
+    const r = Y.routeOf(z, 0, true);
+    assert.ok(r.length > 1, z + " ไม่มีจุดแวะ");
+    r.forEach(function (p) {
+      assert.ok(p.x > 0 && p.x < 100 && p.y > 0 && p.y < 100, z + " จุดแวะหลุดออกนอกผัง");
+    });
+  });
+  /* คนละคนแวะคนละจุด จะได้ไม่เดินตามกันเป็นขบวน */
+  assert.notDeepEqual(Y.routeOf("racks", 0, true)[1], Y.routeOf("racks", 1, true)[1]);
+});
+
 console.log("ลานอู่ ✓ " + n + " ข้อ");

@@ -213,6 +213,36 @@ const SPOTS = {
   bays: [{ x: 18.5, y: 68.5 }, { x: 37.7, y: 65.8 }, { x: 55.5, y: 68.5 }, { x: 73.4, y: 65.8 }],
 };
 
+/**
+ * 🚶 เส้นทางเดินของแต่ละโซน — จุดที่ตัวละครแวะเดินไปมาระหว่างวัน
+ *
+ * ภูม 2026-12-30: *"ตั้ง Waypoint แวะเดินตรวจชั้นวางเป็นพักๆ จะเนียนกว่า"*
+ * 🪤 ยืนนิ่งทั้งวัน = ดูเหมือนรูปติดผนัง · เดินมั่วทั้งลาน = ดูไม่ออกว่าใครทำงานอะไร
+ *    ⇒ เดินเฉพาะในโซนงานของตัวเอง แล้วกลับมาที่จุดประจำ
+ */
+const ROUTES = {
+  /* ช่องตรวจรับ — เดินระหว่างช่อง A01 กับ A02 */
+  receiving: [{ x: 48, y: 33 }, { x: 52, y: 27 }],
+  /* ชั้นวางของ — เดินตามทางเดินขึ้นลง ตรวจของบนชั้น */
+  racks: [{ x: 38, y: 58 }, { x: 50, y: 52 }, { x: 62, y: 60 }],
+  /* ลานรถ — เดินหน้าช่องจอด เช็ครถก่อนออกงาน */
+  bays: [{ x: 46, y: 71 }, { x: 62, y: 69 }],
+};
+
+/**
+ * คนนี้เดินไปไหนได้บ้าง (จุดประจำ + จุดแวะ)
+ * 🔒 คนที่ไม่มีงานวันนี้ไม่เดิน — ยืนรอที่จุดประจำ จะได้ดูออกว่าใครทำงานอยู่
+ */
+function routeOf(zone, i, busy) {
+  const home = placeOf(zone, i);
+  if (!busy) return [home];
+  const stops = ROUTES[zone] || [];
+  if (!stops.length) return [home];
+  /* คนละคนแวะคนละจุด จะได้ไม่เดินตามกันเป็นขบวน */
+  const pick = stops[i % stops.length];
+  return [home, pick];
+}
+
 /** 🚦 ไฟสถานะใต้ป้าย BAY — ช่องละดวง เรียงซ้ายไปขวา */
 const LAMP_SPOTS = [{ x: 18.5, y: 90.5 }, { x: 37.7, y: 90.5 }, { x: 55.5, y: 90.5 }, { x: 73.4, y: 90.5 }];
 
@@ -232,5 +262,5 @@ function placeOf(zone, i) {
 module.exports = {
   ZONES, ZONE_IDS, POSES, WALK,
   isDriver, isChecker, isWarehouse, isTech,
-  SPOTS, LAMP_SPOTS, placeOf, spotOf, skinOf, walkOf, yardOf, lampOf,
+  SPOTS, LAMP_SPOTS, ROUTES, placeOf, routeOf, spotOf, skinOf, walkOf, yardOf, lampOf,
 };

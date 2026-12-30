@@ -673,7 +673,11 @@ function createGameSync(supabase, pacredGet) {
 
     const zones = yard.yardOf(q.data || [], work);
     /* 📍 ติดพิกัดบนผังไปกับคนเลย — จอแค่วางตามที่บอก ไม่คิดเลขเอง */
-    for (const z of zones) z.people.forEach((p, k) => { p.at = yard.placeOf(z.id, k); });
+    for (const z of zones) z.people.forEach((p, k) => {
+      p.at = yard.placeOf(z.id, k);
+      /* 🚶 เส้นทางเดิน — คนที่มีงานวันนี้เดินแวะจุดอื่นได้ คนว่างยืนที่เดิม */
+      p.route = yard.routeOf(z.id, k, !!(p.run || p.boxes));
+    });
     const boxes = ((work && work.warehouse) || []).reduce((s, w) => s + (Number(w.boxes) || 0), 0);
     const runs = ((work && work.driverRuns) || []);
     return {

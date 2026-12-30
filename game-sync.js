@@ -672,6 +672,8 @@ function createGameSync(supabase, pacredGet) {
     } catch { /* งานล่ม = วาดลานเปล่า ไม่ขึ้นข้อความผิดพลาดทั้งหน้า */ }
 
     const zones = yard.yardOf(q.data || [], work);
+    /* 📍 ติดพิกัดบนผังไปกับคนเลย — จอแค่วางตามที่บอก ไม่คิดเลขเอง */
+    for (const z of zones) z.people.forEach((p, k) => { p.at = yard.placeOf(z.id, k); });
     const boxes = ((work && work.warehouse) || []).reduce((s, w) => s + (Number(w.boxes) || 0), 0);
     const runs = ((work && work.driverRuns) || []);
     return {
@@ -682,6 +684,7 @@ function createGameSync(supabase, pacredGet) {
         doneStops: runs.reduce((s, r) => s + (Number(r.doneStops) || 0), 0),
         drivers: new Set(runs.map((r) => r.driver).filter(Boolean)).size,
       },
+      lamps: yard.LAMP_SPOTS,
       live: !!work,
     };
   }

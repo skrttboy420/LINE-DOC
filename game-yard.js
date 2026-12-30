@@ -147,6 +147,7 @@ function yardOf(staffList, work) {
       login,
       name: String(s.nickname || s.name || login).trim(),
       zone: spot.zone,
+      zoneTh: (ZONES.find((z) => z.id === spot.zone) || {}).th || "",
       pose: spot.pose,
       also: spot.also,
       skin: skinOf(login, spot.pose),
@@ -167,8 +168,11 @@ function yardOf(staffList, work) {
     });
   }
 
-  /* เรียง: คนที่ทำงานวันนี้ขึ้นก่อน แล้วค่อยเรียงตามชื่อ */
-  for (const list of byZone.values()) {
+  for (const [zid, list] of byZone.entries()) {
+    /* 🅿️ ลานรถ: ช่องประจำ — เรียงตามรหัสล็อกอิน คนเดิมอยู่ช่องเดิมทุกวัน
+       (เรียงตามปริมาณงาน = วันนี้ช่อง 1 พรุ่งนี้ช่อง 3 ⇒ จำกันไม่ได้) */
+    if (zid === "bays") { list.sort((a, b) => a.login.localeCompare(b.login)); continue; }
+    /* โซนอื่น: คนที่ทำงานวันนี้ขึ้นก่อน */
     list.sort((a, b) => {
       const aw = (a.run ? a.run.stops : 0) + a.boxes, bw = (b.run ? b.run.stops : 0) + b.boxes;
       if (aw !== bw) return bw - aw;
@@ -194,8 +198,39 @@ function lampOf(run) {
   return "red";
 }
 
+/**
+ * 📍 จุดยืนบนผังอู่ — หน่วยเป็น % ของรูป `game-art/bg/yard.jpg` (756 x 1344)
+ *
+ * ภูม 2026-12-29 วาดผังมาให้เอง ⇒ จอใช้รูปนั้นเป็นพื้น แล้ววางตัวละครทับตามพิกัดนี้
+ * 🪤 ย้ายของในผังเมื่อไหร่ ต้องมาขยับเลขที่นี่ที่เดียว (จออ่านจากตัวตัดสิน ไม่เขียนเลขเอง)
+ */
+const SPOTS = {
+  /* ช่องตรวจรับ A01 · A02 — ยืนข้างลิฟต์ */
+  receiving: [{ x: 34, y: 30.5 }, { x: 66, y: 30.5 }],
+  /* ทางเดินระหว่างชั้นวาง */
+  racks: [{ x: 28.5, y: 54 }, { x: 50, y: 60 }, { x: 76, y: 57 }, { x: 29, y: 62.5 }],
+  /* หน้าช่องจอด BAY 01-04 — ยืนบนพื้นโล่ง ไม่ทับรถ */
+  bays: [{ x: 18.5, y: 68.5 }, { x: 37.7, y: 65.8 }, { x: 55.5, y: 68.5 }, { x: 73.4, y: 65.8 }],
+};
+
+/** 🚦 ไฟสถานะใต้ป้าย BAY — ช่องละดวง เรียงซ้ายไปขวา */
+const LAMP_SPOTS = [{ x: 18.5, y: 90.5 }, { x: 37.7, y: 90.5 }, { x: 55.5, y: 90.5 }, { x: 73.4, y: 90.5 }];
+
+/**
+ * คนที่ `i` ในโซนนั้นยืนตรงไหน
+ * 🪤 คนเยอะกว่าจุดที่วางไว้ = วนใช้จุดเดิมแต่ขยับออกข้าง ไม่ใช่ซ้อนทับกันสนิท
+ */
+function placeOf(zone, i) {
+  const list = SPOTS[zone] || SPOTS.racks;
+  const base = list[i % list.length];
+  const round = Math.floor(i / list.length);
+  if (!round) return { x: base.x, y: base.y };
+  /* รอบถัดไปขยับเฉียงออกไป จะได้ยังเห็นว่ามีหลายคน */
+  return { x: base.x + round * 5.5, y: base.y + round * 2.2 };
+}
+
 module.exports = {
   ZONES, ZONE_IDS, POSES, WALK,
   isDriver, isChecker, isWarehouse, isTech,
-  spotOf, skinOf, walkOf, yardOf, lampOf,
+  SPOTS, LAMP_SPOTS, placeOf, spotOf, skinOf, walkOf, yardOf, lampOf,
 };

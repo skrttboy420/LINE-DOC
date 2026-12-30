@@ -366,81 +366,42 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .tab.on::before{content:"";position:absolute;margin-top:-9px;width:30px;height:2px;background:var(--gold);
   border-radius:2px;transform:translateX(-15px);left:50%}
 .soon{position:relative}
-/* ───────── 🏭 ลานอู่ — ผังมองจากบน (ภูม 2026-12-29) ─────────
+/* ───────── 🏭 ลานอู่ (ภูม 2026-12-29) ─────────
    ภูม: *"ทุกคนเห็นทั้งลาน"* + *"ใส่ตัวละครไปในอู่ด้วยเลยว่าใครอยู่จุดไหน"*
-   🪤 รถวาดด้วย CSS (ยังไม่มีรูปรถมองจากบน) — มีรูปเมื่อไหร่เปลี่ยนที่ .ycar ที่เดียว */
-.yard{border:2px solid #3a4150;border-radius:14px;overflow:hidden;background:#232833;
-  background-image:linear-gradient(#ffffff07 1px,transparent 1px),linear-gradient(90deg,#ffffff07 1px,transparent 1px);
-  background-size:26px 26px}
-.yz{position:relative;padding:8px 9px 10px;border-bottom:2px solid #3a4150}
-.yz:last-child{border-bottom:0}
-.yzh{font-size:10px;letter-spacing:.14em;color:#c9a227;font-weight:700;text-align:center;
-  margin:2px 0 7px;text-transform:uppercase}
-.yzh b{display:block;font-size:12px;letter-spacing:0;color:#e8dcc8;text-transform:none;margin-bottom:1px}
-.ynone{text-align:center;color:#6f7786;font-size:11.5px;padding:10px 0 4px}
+   🪤 ผังเป็นรูปที่ภูมวาดเอง (`bg/yard.jpg`) ไม่ได้วาดด้วย CSS —
+      ภูมเคยเห็นแบบวาดเองแล้วบอกว่า *"ง่อกแงกมาก ไม่สมจริงเลย"*
+   ขนาดทุกอย่างเป็น cqh (สัดส่วนของรูป) ⇒ จอเล็กจอใหญ่ก็ได้สัดส่วนเดิม */
+.yard{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:756/1344;
+  container-type:size;border-radius:12px;overflow:hidden;
+  background:#1b1f26 url(/garage/art/bg/yard.jpg) center/100% 100% no-repeat}
+.yp{position:absolute;transform:translate(-50%,-100%);text-align:center;z-index:3;
+  cursor:pointer;-webkit-tap-highlight-color:transparent}
+.yp img{display:block;margin:0 auto;height:6cqh;filter:drop-shadow(0 2px 4px #000c)}
+/* วงแหวนใต้เท้า — ส้ม = มีงานวันนี้ · ฟ้า = ยังไม่มีงาน */
+.yp::after{content:"";position:absolute;left:50%;bottom:1.5cqh;transform:translateX(-50%);
+  width:3cqh;height:1.1cqh;border-radius:50%;z-index:-1;
+  background:radial-gradient(ellipse,#8fd0ff50,#8fd0ff00 70%)}
+.yp.hot::after{background:radial-gradient(ellipse,#ffc46a60,#ffc46a00 70%)}
+.yp.walk img{animation:ywalk 1.7s ease-in-out infinite}
+@keyframes ywalk{0%,100%{transform:translateX(-.9cqh)}50%{transform:translateX(.9cqh)}}
+.ynm{display:inline-block;margin-top:.2cqh;font-size:1.75cqh;font-weight:600;color:#e8dcc8;
+  padding:.15cqh .8cqh;border-radius:.7cqh;background:#0e1116ee;border:1px solid #4a5260;
+  white-space:nowrap;line-height:1.55}
+.ynm u{text-decoration:none;color:#c9a227;margin-left:.5cqh;font-size:1.5cqh}
+.ylamp{position:absolute;width:3.4cqh;transform:translate(-50%,-50%);z-index:2;
+  filter:drop-shadow(0 1px 3px #000a)}
+.ystar{position:absolute;transform:translate(-50%,-50%);font-size:2cqh;z-index:4}
+.yoff{text-align:center;color:#8b93a2;font-size:12px;padding:10px 0 0}
 
-/* ── ช่องจอด / ช่องตรวจ ── */
-.ybays{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.ybays::-webkit-scrollbar{display:none}
-.ybay{flex:0 0 112px;border-radius:7px;padding:5px 5px 6px;position:relative;
-  background:#272d39;border:1.5px dashed #c9a22766}
-.ybay.sleep{opacity:.45;border-style:solid;border-color:#3a4150}
-.ybay .bno{font-size:8.5px;letter-spacing:.1em;color:#c9a227cc;text-align:center;margin-bottom:3px}
-.ylamp{position:absolute;top:-9px;right:6px;width:22px;height:22px;z-index:3}
+/* ── ยอดรวมวันนี้ ── */
+.ysum{display:flex;gap:7px;padding:0 0 10px}
+.ysum div{flex:1;text-align:center;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;padding:7px 2px}
+.ysum b{display:block;font-size:15px;color:var(--gold2)}
+.ysum s{text-decoration:none;font-size:10px;color:var(--dim)}
 
-/* 🚚 รถมองจากบน — ตัวรถ + หลังคา + กระจก */
-.ycar{height:62px;margin:3px auto 0;width:38px;border-radius:8px 8px 5px 5px;position:relative;
-  background:linear-gradient(180deg,#e8ecef,#aeb8c3);box-shadow:0 3px 7px #0008}
-/* กระจกหน้า + หลังคาเก๋ง */
-.ycar::before{content:"";position:absolute;left:4px;right:4px;top:5px;height:15px;border-radius:4px 4px 2px 2px;
-  background:linear-gradient(180deg,#1d242e,#38424f);border-bottom:1px solid #ffffff1a}
-/* กระบะท้าย */
-.ycar::after{content:"";position:absolute;left:3px;right:3px;top:24px;bottom:4px;border-radius:3px;
-  background:#0000002e;border:1px solid #ffffff1f;box-shadow:inset 0 2px 4px #0005}
-/* ล้อ — ยื่นออกสองข้าง เห็นว่าเป็นรถ ไม่ใช่กล่อง */
-.ycar i{position:absolute;width:7px;height:14px;border-radius:3px;background:#0e1115;
-  border:1px solid #2a3038;box-shadow:0 1px 3px #000b}
-.ycar i:nth-child(1){left:-5px;top:10px}.ycar i:nth-child(2){right:-5px;top:10px}
-.ycar i:nth-child(3){left:-5px;bottom:6px}.ycar i:nth-child(4){right:-5px;bottom:6px}
-.ycar.c2{background:linear-gradient(180deg,#f0a84a,#c9822c)}
-.ycar.c3{background:linear-gradient(180deg,#9aa4b0,#6d7682)}
-.ycar.c4{background:linear-gradient(180deg,#e8ecef,#aab4bf);height:68px}
-
-/* ── ชั้นวางของ ── */
-.yracks{display:flex;gap:6px;align-items:flex-start}
-.yrack{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:3px}
-.yrack i{height:16px;border-radius:2px;background:linear-gradient(180deg,#434c5c 60%,#2b323d 60%);
-  border:1px solid #525d6e;box-shadow:inset 0 1px 0 #ffffff14}
-.yrack i:nth-child(3n){background:#4a4132;border-color:#5f5540}
-.yfloor{flex:0 0 44%;min-height:74px;display:flex;align-items:flex-end;
-  justify-content:center;gap:0;overflow-x:auto;scrollbar-width:none}
-.yfloor::-webkit-scrollbar{display:none}
-.yfloor .yp{margin:0 1px}
-.yfloor .yp img{margin-bottom:-3px}
-
-/* ── ตัวละคร ── */
-.yp{position:relative;text-align:center;flex:0 0 auto}
-.yp img{height:50px;display:block;margin:0 auto;filter:drop-shadow(0 3px 4px #000a)}
-.yp.walk img{animation:ywalk 1.6s steps(1) infinite}
-@keyframes ywalk{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
-.ynm{display:inline-block;font-size:9.5px;line-height:1.5;padding:1px 5px;border-radius:4px;
-  background:#11141acc;border:1px solid #3a4150;color:#e8dcc8;white-space:nowrap;margin-top:-4px;position:relative}
-.ynm b{font-weight:600}
-.ynm s{display:block;text-decoration:none;color:#8b93a2;font-size:8.5px}
-.yalso{display:inline-block;font-size:8px;padding:0 4px;border-radius:999px;
-  background:#c9a2271f;color:#c9a227;margin-left:3px}
-.ybar{height:3px;border-radius:2px;background:#1b2029;margin:5px 2px 0;overflow:hidden}
-.ybar i{display:block;height:100%;background:#c9a227}
-.ybay{padding-bottom:8px}
-.ybay .yp img{position:absolute;right:3px;bottom:26px;height:44px;z-index:4}
-.ybay .yp{position:static}
-.ybay .ynm{display:block;margin:6px 0 0;font-size:9px;padding:1px 4px;text-align:left}
-.ybay .ynm s{display:inline;margin-left:4px;font-size:8.5px}
-.ybay .bno{margin-bottom:5px}
-.ystar{position:absolute;top:-6px;left:5px;font-size:11px;z-index:3}
-
-/* ── การ์ดรายละเอียดตอนกดช่อง ── */
-.ydet{margin-top:9px;border-radius:11px;border:1px solid var(--line);background:#15151a;overflow:hidden}
+/* ── การ์ดรายละเอียดตอนกดคน ── */
+.ydet{margin-top:10px;border-radius:11px;border:1px solid var(--line);background:#15151a;overflow:hidden}
 .ydet .dh{display:flex;align-items:center;gap:7px;padding:9px 11px;background:#1b1b21;
   border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600}
 .ydet .dh span{margin-left:auto;color:var(--dim);font-weight:400;font-size:11px}
@@ -452,10 +413,9 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .ystop .tx s{display:block;text-decoration:none;color:var(--dim);font-size:10px}
 .ystop .pic{flex:0 0 auto;width:30px;height:30px;border-radius:5px;object-fit:cover;
   border:1px solid #3a4150;cursor:zoom-in}
-.ysum{display:flex;gap:7px;padding:8px 10px 2px}
-.ysum div{flex:1;text-align:center;background:#1b2029;border-radius:8px;padding:6px 2px}
-.ysum b{display:block;font-size:14px;color:var(--gold2)}
-.ysum s{text-decoration:none;font-size:9.5px;color:var(--dim)}
+.ywho{padding:9px 11px;font-size:11.5px;color:#cbb79d;line-height:1.7}
+.ywho b{color:var(--gold2)}
+
 
 </style>
 </head>
@@ -1436,47 +1396,32 @@ function lbRow(r, isMe){
 
 /* ───────────── 🏭 ลานอู่ ─────────────
    ภูม 2026-12-29: *"ทุกคนเห็นทั้งลาน"* + *"ใส่ตัวละครไปในอู่ด้วยเลยว่าใครอยู่จุดไหน"*
-   ตำแหน่งมาจากแผนก/ตำแหน่งในทะเบียน (game-yard.js) — จอวาดตามที่ท่อบอก ไม่คิดเอง */
-var loadedYard = false, yardOpen = null;
+   ผัง = รูปที่ภูมวาด · ตำแหน่งคนมาจาก game-yard.js (จอไม่คิดพิกัดเอง) */
+var loadedYard = false, yardOpen = null, yardData = null;
 function loadYard(){
   if (loadedYard) return; loadedYard = true;
   fetch("/garage/api/yard", { credentials: "same-origin" })
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (!d || d.error) return fail("yardbox", "เปิดลานไม่ได้", (d && d.error) || "ลองใหม่อีกครั้ง");
+      yardData = d;
       try { drawYard(d); }
       catch (e) { fail("yardbox", "ขึ้นหน้าไม่ได้", (e && e.message) || ""); }
     })
     .catch(function(){ loadedYard = false; fail("yardbox", "ต่อเน็ตไม่ได้", "ลองใหม่อีกครั้ง"); });
 }
 
-/* รูปตัวละคร — ท่อบอกชื่อไฟล์มาแล้ว จอแค่ต่อ path */
 function charSrc(f){ return "/garage/art/char/" + encodeURIComponent(f) + ".png"; }
 
-function personHtml(p, inBay){
-  var also = (p.also && p.also.length) ? '<span class="yalso">' + esc(p.also[0]) + '</span>' : "";
-  var sub = "";
-  if (p.run) sub = '<s>' + p.run.doneStops + '/' + p.run.stops + ' จุด</s>';
-  else if (p.boxes) sub = '<s>' + num(p.boxes) + ' กล่อง</s>';
-  /* เดินเฉพาะคนที่มีงานวันนี้ — คนว่างยืนเฉย จะได้ดูออกว่าใครทำงานอยู่ */
-  var moving = (p.run || p.boxes) && !inBay;
-  return '<div class="yp' + (moving ? " walk" : "") + '">'
+/* 🧍 ตัวละคร 1 คนบนผัง — ตำแหน่งมาจาก p.at ที่ท่อคำนวณให้แล้ว */
+function personHtml(p){
+  var at = p.at || { x: 50, y: 60 };
+  var busy = !!(p.run || p.boxes);
+  var mark = (p.run && p.run.allDone && p.run.allPhotos) ? "⭐" : "";
+  return '<div class="yp' + (busy ? " hot" : "") + (busy ? " walk" : "") + '"'
+    + ' data-login="' + esc(p.login) + '" style="left:' + at.x + '%;top:' + at.y + '%">'
     + '<img src="' + charSrc(p.skin) + '" alt="">'
-    + '<div class="ynm"><b>' + esc(p.name) + '</b>' + also + sub + '</div>'
-    + '</div>';
-}
-
-function bayHtml(p, i){
-  var r = p.run;
-  var pct = r && r.stops ? Math.round((r.doneStops / r.stops) * 100) : 0;
-  var cls = ["", "c3", "c2", "c4"][i % 4];
-  return '<div class="ybay' + (r ? "" : " sleep") + '" data-login="' + esc(p.login) + '">'
-    + (r ? '<img class="ylamp" src="/garage/art/fx/lamp-' + esc(r.lamp) + '.png" alt="">' : "")
-    + (r && r.allPhotos && r.allDone ? '<div class="ystar">⭐</div>' : "")
-    + '<div class="bno">BAY 0' + (i + 1) + '</div>'
-    + '<div class="ycar ' + cls + '"><i></i><i></i><i></i><i></i></div>'
-    + personHtml(p, true)
-    + '<div class="ybar"><i style="width:' + pct + '%"></i></div>'
+    + '<div class="ynm">' + esc(p.name) + (mark ? '<u>' + mark + '</u>' : "") + '</div>'
     + '</div>';
 }
 
@@ -1493,51 +1438,60 @@ function drawYard(d){
     + '</div>';
 
   h += '<div class="yard">';
-  zones.forEach(function(z){
-    h += '<div class="yz">';
-    h += '<div class="yzh"><b>' + esc(z.th) + '</b>' + esc(z.en) + '</div>';
 
-    if (z.id === "bays") {
-      h += z.people.length
-        ? '<div class="ybays">' + z.people.map(bayHtml).join("") + '</div>'
-        : '<div class="ynone">ยังไม่มีใครออกรถวันนี้</div>';
-    } else if (z.id === "racks") {
-      /* ชั้นวางสองฝั่ง คนเดินตรงกลาง — ตามผังที่ภูมวาด */
-      h += '<div class="yracks">'
-        + '<div class="yrack">' + Array(8).join("0").split("").map(function(){ return "<i></i>"; }).join("") + '</div>'
-        + '<div class="yfloor">' + (z.people.length ? z.people.map(function(p){ return personHtml(p, false); }).join("") : '<div class="ynone">ไม่มีคนอยู่โซนนี้</div>') + '</div>'
-        + '<div class="yrack">' + Array(8).join("0").split("").map(function(){ return "<i></i>"; }).join("") + '</div>'
-        + '</div>';
-    } else {
-      h += '<div class="yfloor" style="flex:1;min-height:70px">'
-        + (z.people.length ? z.people.map(function(p){ return personHtml(p, false); }).join("") : '<div class="ynone">ไม่มีคนอยู่โซนนี้</div>')
-        + '</div>';
-    }
-    h += '</div>';
+  /* 🚦 ไฟใต้ป้าย BAY — ดวงที่ i คู่กับคนขับคนที่ i */
+  var bays = (zones.filter(function(z){ return z.id === "bays"; })[0] || { people: [] }).people;
+  var lamps = d.lamps || [];
+  lamps.forEach(function(pt, i){
+    var p = bays[i];
+    var lamp = (p && p.run) ? p.run.lamp : "red";
+    h += '<img class="ylamp" src="/garage/art/fx/lamp-' + esc(lamp) + '.png" alt=""'
+      + ' style="left:' + pt.x + '%;top:' + pt.y + '%">';
   });
-  h += '</div><div id="yarddet"></div>';
 
+  /* 🧍 ทุกคนบนผัง */
+  zones.forEach(function(z){
+    z.people.forEach(function(p){ h += personHtml(p); });
+  });
+
+  h += '</div>';
+
+  var total = zones.reduce(function(s, z){ return s + z.people.length; }, 0);
+  if (!total) h += '<div class="yoff">ยังไม่มีใครอยู่ในลานวันนี้</div>';
+
+  h += '<div id="yarddet"></div>';
   document.getElementById("yardbox").innerHTML = h;
 
-  /* กดช่องรถ = กางดูจุดส่งของคนนั้น */
-  document.querySelectorAll(".ybay[data-login]").forEach(function(b){
+  /* กดตัวละคร = ดูรายละเอียดของคนนั้น */
+  document.querySelectorAll(".yp[data-login]").forEach(function(b){
     b.addEventListener("click", function(){
       var lg = b.dataset.login;
-      var p = (zones.find(function(z){ return z.id === "bays"; }) || { people: [] })
-        .people.find(function(x){ return x.login === lg; });
-      if (!p || !p.run) return;
       if (yardOpen === lg) { yardOpen = null; document.getElementById("yarddet").innerHTML = ""; return; }
       yardOpen = lg;
-      openRun(p);
+      var p = null;
+      zones.forEach(function(z){ z.people.forEach(function(x){ if (x.login === lg) p = x; }); });
+      if (!p) return;
+      if (p.run) openRun(p);
+      else showWho(p);
     });
   });
 }
 
-/* 📋 กางจุดส่งของรอบนั้น + รูปที่คนขับถ่ายตอนปิดงาน */
+/* 📋 คนที่ไม่ได้ออกรถ — บอกว่าวันนี้ทำอะไรไปเท่าไหร่ */
+function showWho(p){
+  var line = p.boxes
+    ? 'วันนี้ยิงรับเข้า <b>' + num(p.boxes) + '</b> กล่อง จาก <b>' + num(p.jobs) + '</b> งาน'
+    : 'วันนี้ยังไม่มียอดงานเข้ามา';
+  var also = (p.also && p.also.length) ? ' · ' + esc(p.also.join(" · ")) : "";
+  document.getElementById("yarddet").innerHTML =
+    '<div class="ydet"><div class="dh">🧍 ' + esc(p.name) + '<span>' + esc(p.zoneTh || "") + also + '</span></div>'
+    + '<div class="ywho">' + line + '</div></div>';
+}
+
+/* 📋 คนขับ — กางจุดส่งทั้งรอบ + รูปที่ถ่ายตอนปิดงาน */
 function openRun(p){
   var box = document.getElementById("yarddet");
-  box.innerHTML = '<div class="ydet"><div class="dh">📋 ' + esc(p.name)
-    + '<span>กำลังเปิด…</span></div></div>';
+  box.innerHTML = '<div class="ydet"><div class="dh">📋 ' + esc(p.name) + '<span>กำลังเปิด…</span></div></div>';
   var ids = p.run.runIds || [];
   Promise.all(ids.map(function(id){
     return fetch("/garage/api/run-stops?run=" + encodeURIComponent(id), { credentials: "same-origin" })
@@ -1545,13 +1499,13 @@ function openRun(p){
   })).then(function(all){
     var items = [];
     all.forEach(function(x){ if (x && x.items) items = items.concat(x.items); });
+    var head = '<div class="ydet"><div class="dh">📋 ' + esc(p.name)
+      + '<span>' + p.run.doneStops + '/' + p.run.stops + ' จุด</span></div>';
     if (!items.length) {
-      box.innerHTML = '<div class="ydet"><div class="dh">📋 ' + esc(p.name)
-        + '</div><div class="ynone" style="padding:14px">ยังไม่มีรายการจุดส่ง</div></div>';
+      box.innerHTML = head + '<div class="ywho">ยังไม่มีรายการจุดส่ง</div></div>';
       return;
     }
-    var h = '<div class="ydet"><div class="dh">📋 ' + esc(p.name)
-      + '<span>' + p.run.doneStops + '/' + p.run.stops + ' จุด</span></div>';
+    var h = head;
     items.forEach(function(it){
       var pic = (it.photos && it.photos[0])
         ? '<img class="pic" src="' + esc(it.photos[0]) + '" alt="รูปตอนส่ง" loading="lazy">' : "";

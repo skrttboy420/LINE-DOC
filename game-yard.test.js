@@ -149,4 +149,29 @@ ok("ลานเปล่าไม่พัง", () => {
   assert.equal(Y.yardOf([], { warehouse: null, driverRuns: null }).length, 3);
 });
 
+/* 🪤 ภูม: ช่องจอดต้องเป็นช่องประจำ ไม่ใช่สลับไปมาตามงานของวันนั้น */
+ok("คนขับอยู่ช่องเดิมทุกวัน ไม่ว่างานเยอะหรือน้อย", () => {
+  const staff = [
+    { login: "kee", nickname: "กีตาร์", position: "คนขับ" },
+    { login: "boy", nickname: "บอย", position: "คนขับ" },
+  ];
+  const dayA = Y.yardOf(staff, { driverRuns: [{ runId: 1, driver: "kee", stops: 20, doneStops: 20, stopsWithPhoto: 20, allDone: true, allPhotos: true }] });
+  const dayB = Y.yardOf(staff, { driverRuns: [{ runId: 2, driver: "boy", stops: 30, doneStops: 1, stopsWithPhoto: 0, allDone: false, allPhotos: false }] });
+  assert.deepEqual(nameIn(dayA, "bays"), nameIn(dayB, "bays"), "สลับช่อง = จำไม่ได้ว่าใครอยู่ตรงไหน");
+});
+
+ok("ทุกคนได้พิกัดบนผัง ช่องจอดไม่ซ้อนกัน", () => {
+  assert.equal(Y.LAMP_SPOTS.length, 4, "ไฟครบทุกช่อง");
+  const seen = new Set();
+  for (let i = 0; i < 4; i++) {
+    const at = Y.placeOf("bays", i);
+    assert.ok(at.x > 0 && at.x < 100 && at.y > 0 && at.y < 100, "พิกัดต้องอยู่ในผัง");
+    seen.add(at.x + "," + at.y);
+  }
+  assert.equal(seen.size, 4, "4 ช่องต้องอยู่คนละจุด");
+  /* คนที่ 5 ขึ้นไป = ขยับออก ไม่ทับคนแรก */
+  assert.notDeepEqual(Y.placeOf("bays", 4), Y.placeOf("bays", 0));
+  assert.ok(Y.placeOf("ไม่มีโซนนี้", 0).x > 0, "โซนแปลกๆ ต้องไม่พัง");
+});
+
 console.log("ลานอู่ ✓ " + n + " ข้อ");

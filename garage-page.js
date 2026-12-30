@@ -311,7 +311,10 @@ function mountGarage(app, session, game) {
     if (!rel) return res.status(404).end();
     const p = path.join(__dirname, "game-art", rel);
     if (!fs.existsSync(p)) return res.status(404).end();
-    res.set("Cache-Control", "public, max-age=604800");   /* รูปไม่เปลี่ยนบ่อย — ให้เครื่องจำไว้ 7 วัน */
+    /* 🪤 ภูม 2026-12-30: *"ทำไมแมพยังเป็นแมพเก่าให้อยู่เลยอะ"*
+       เดิมสั่งให้เครื่องจำรูปไว้ 7 วัน ⇒ เปลี่ยนผังแล้วก็ยังเห็นของเก่าจนครบอาทิตย์
+       ตอนนี้ให้ถามก่อนใช้ทุกครั้ง — ไฟล์เดิมตอบ 304 (ไม่โหลดซ้ำ) ไฟล์ใหม่ได้ของใหม่ทันที */
+    res.set("Cache-Control", "no-cache");
     res.sendFile(p);
   });
 }

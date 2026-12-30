@@ -368,12 +368,12 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .soon{position:relative}
 /* ───────── 🏭 ลานอู่ (ภูม 2026-12-29) ─────────
    ภูม: *"ทุกคนเห็นทั้งลาน"* + *"ใส่ตัวละครไปในอู่ด้วยเลยว่าใครอยู่จุดไหน"*
-   🪤 ผังเป็นรูปที่ภูมวาดเอง (`bg/yard.jpg`) ไม่ได้วาดด้วย CSS —
+   🪤 ผังเป็นรูปที่ภูมวาดเอง (`bg/yard.jpg?v=3`) ไม่ได้วาดด้วย CSS —
       ภูมเคยเห็นแบบวาดเองแล้วบอกว่า *"ง่อกแงกมาก ไม่สมจริงเลย"*
    ขนาดทุกอย่างเป็น cqh (สัดส่วนของรูป) ⇒ จอเล็กจอใหญ่ก็ได้สัดส่วนเดิม */
-.yard{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:736/990;
+.yard{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:756/1344;
   container-type:size;border-radius:12px;overflow:hidden;
-  background:#1b1f26 url(/garage/art/bg/yard.jpg) center/100% 100% no-repeat}
+  background:#1b1f26 url(/garage/art/bg/yard.jpg?v=3) center/100% 100% no-repeat}
 .ybay{font-size:1.5cqh;font-weight:800;color:#0b0b0d;background:var(--gold);
   border-radius:.5cqh;padding:0 .6cqh;margin-top:.2cqh;letter-spacing:.03em;white-space:nowrap}
 .yp.grab{z-index:9;transition:none!important;filter:drop-shadow(0 .8cqh 1cqh rgba(0,0,0,.6))}
@@ -1498,9 +1498,9 @@ function drawYard(d){
   h += '<div class="yard">';
 
   /* 🅿️ ช่องรับการลาก — โผล่กรอบทองตอนลากเข้าใกล้เท่านั้น */
-  [17.7, 35.3, 53, 72].forEach(function(x, i){
+  [17.5, 36, 55.5, 78].forEach(function(x, i){
     h += '<div class="ybayhit" data-bay="' + (i + 1) + '"'
-      + ' style="left:' + x + '%;top:74%;width:17%;height:26%"></div>';
+      + ' style="left:' + x + '%;top:88%;width:18%;height:24%"></div>';
   });
 
   /* 🚦 ไฟใต้ป้าย BAY — ดวงที่ i คู่กับคนขับคนที่ i */
@@ -1562,11 +1562,11 @@ function drawYard(d){
    ภูม 2026-12-30: *"ให้แบบสามารถกดลากที่ตัวละครไปวางที่รถขนนั้นๆ"*
    🔒 ภูมเลือกทางที่ไม่แตะระบบงานจริง — จำไว้เฉยๆ ว่าใครคู่กับคันไหน
    🪤 ขยับน้อยกว่า 8px = ถือว่ากดดูรายละเอียด ไม่ใช่ลาก (นิ้วสั่นตอนกด) */
-var BAY_X = [17.7, 35.3, 53, 72];
+var BAY_X = [17.5, 36, 55.5, 78];
 
 /** ปล่อยตรงนี้คือช่องไหน (0 = ไม่ใช่ช่องจอด) */
 function bayAt(xp, yp){
-  if (yp < 60 || yp > 88) return 0;
+  if (yp < 76 || yp > 99) return 0;
   var best = 0, bd = 99;
   BAY_X.forEach(function(x, i){ var d = Math.abs(x - xp); if (d < bd) { bd = d; best = i + 1; } });
   return bd <= 11 ? best : 0;

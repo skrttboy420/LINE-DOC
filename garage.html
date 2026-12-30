@@ -63,6 +63,59 @@ h2{font-size:13px;color:var(--dim);letter-spacing:.6px;margin:14px 2px 10px;font
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-right:6px;
   background:#23232a;color:var(--dim);vertical-align:1px}
 
+/* ── 🚚 รถลูกค้าในลานโกดัง (ภูม 2026-12-30) ──
+   ภูม: *"มีรถขับเข้ามาแล้วกดรับตู้ที่รถที่เข้ามา"*
+        *"คนเล่นก็กดที่ชั้นวางในแมพลากของใส่รถ เหมือนเกมทำอาหารในมือถือ"* */
+.cust{position:absolute;transform:translate(-50%,-100%);z-index:6;text-align:center;cursor:pointer;
+  animation:drivein .9s cubic-bezier(.2,.8,.3,1)}
+@keyframes drivein{from{transform:translate(-50%,-100%) translateX(-60cqh);opacity:0}}
+.cust img{height:9cqh;display:block;margin:0 auto;filter:drop-shadow(0 .6cqh .9cqh #000c)}
+.cust.go{animation:driveout .8s ease-in forwards}
+@keyframes driveout{to{transform:translate(-50%,-100%) translateX(70cqh);opacity:0}}
+
+/* ป้ายของที่ลูกค้าขอ — ลอยเหนือรถ */
+.ask{display:flex;gap:.5cqh;justify-content:center;background:#fff;border-radius:1.2cqh;
+  padding:.5cqh .7cqh;margin-bottom:.4cqh;box-shadow:0 .5cqh 1cqh #0009;position:relative}
+.ask::after{content:"";position:absolute;left:50%;bottom:-.7cqh;transform:translateX(-50%);
+  border:.7cqh solid transparent;border-top-color:#fff;border-bottom:0}
+.ask i{font-style:normal;font-size:2.6cqh;line-height:1;position:relative}
+.ask i.ok{opacity:.25}
+.ask i b{position:absolute;right:-.4cqh;bottom:-.3cqh;font-size:1.3cqh;color:#0b0b0d;
+  background:var(--gold);border-radius:.5cqh;padding:0 .3cqh;line-height:1.5}
+.custtap{font-size:1.6cqh;font-weight:800;color:#0b0b0d;background:var(--gold);
+  border-radius:.6cqh;padding:.1cqh .7cqh;display:inline-block;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.45}}
+
+/* ชั้นวางที่กดส่งของได้ */
+.shx{position:absolute;transform:translate(-50%,-50%);z-index:4;border:.35cqh solid var(--gold);
+  border-radius:1.2cqh;background:rgba(245,197,66,.1);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.shx em{font-style:normal;font-size:3.4cqh;filter:drop-shadow(0 .3cqh .4cqh #000a)}
+.shx:active{background:rgba(245,197,66,.3)}
+.shx.hit{animation:pop .25s}
+.shx.bad{animation:shake .25s;border-color:#e5484d;background:rgba(229,72,77,.25)}
+@keyframes pop{50%{transform:translate(-50%,-50%) scale(1.14)}}
+@keyframes shake{25%{transform:translate(-54%,-50%)}75%{transform:translate(-46%,-50%)}}
+
+/* ของที่ลอยจากชั้นไปรถ */
+.fly{position:absolute;transform:translate(-50%,-50%);z-index:8;font-size:3cqh;pointer-events:none;
+  transition:left .5s cubic-bezier(.3,0,.5,1),top .5s cubic-bezier(.3,0,.5,1),opacity .5s}
+
+/* แถบเวลา + คะแนนตอนเล่น */
+.playbar{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 11px;
+  border-radius:12px;background:#15151a;border:1px solid #23232b}
+.playbar b{font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums;min-width:52px}
+.playbar s{text-decoration:none;font-size:11px;color:#8b8b95}
+.playbar .pbsc{margin-left:auto;font-size:13px;color:#c9c9d2}
+.playbar .pbsc b{font-size:15px;color:#fff;min-width:0}
+
+/* 🏬 ผังโกดังของตัวเอง */
+.dstage{position:relative;border-radius:16px;overflow:hidden;background:#111;
+  aspect-ratio:756/1344;max-height:46vh;margin:0 auto}
+.dmap{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.dstage .tier{position:absolute;left:9px;top:9px;z-index:2}
+.dstage .best{position:absolute;right:9px;top:9px;z-index:2}
+
 /* ── 📦 ด่านจัดของเข้าชั้น (ภูม 2026-12-30) ── */
 .dk{position:absolute;inset:0;display:flex;flex-direction:column;background:#0b0b0d;padding:12px;gap:10px}
 .dkhead{display:flex;align-items:center;gap:10px}
@@ -656,14 +709,12 @@ function drawGarage(d){
   }
 
   /* เวทีโกดัง */
-  h += '<div class="stage">'
-    + '<img class="bg" src="/garage/art/bg/garage.jpg" alt="">'
+  /* 🏬 ผังโกดังของตัวเอง — ยิ่งระดับสูง ของในชั้นยิ่งเต็ม (ผังจริงที่ภูมวาด) */
+  h += '<div class="dstage">'
+    + '<img class="dmap" src="/garage/art/bg/depot' + d.depot.tier + '.jpg?v=1" alt="' + esc(d.depot.name) + '"'
+    +   (d.paintHue ? ' style="filter:' + hueCss(d.paintHue) + '"' : '') + '>'
     + '<div class="tier">ระดับ <b>' + d.depot.tier + '</b> · ' + esc(d.depot.name) + '</div>'
     + '<div class="best">คะแนนดีสุด<br><b>' + best + '</b></div>'
-    + '<div class="shadow"></div>'
-    + '<img class="crew" src="/garage/art/char/' + (CREW[d.depot.tier - 1] || CREW[0]) + '.png" alt="">'
-    + '<img class="car" src="/garage/art/truck/' + d.depot.art + '.png" alt="' + esc(d.depot.name) + '"'
-    +   (d.paintHue ? ' style="filter:' + hueCss(d.paintHue) + '"' : '') + '>'
     + '</div>';
 
   /* 3 แถบสเตตัส — ความจุเทียบโกดังใหญ่สุดที่ติดครบ (485) */
@@ -1035,6 +1086,197 @@ function fxOn(id, cls){
 }
 
 var GEARS = 4;
+
+
+/* ───────────── 🚚 รถลูกค้าในลานโกดัง ─────────────
+   ภูม 2026-12-30: *"นึกว่ากดจากลานโกดังได้เลย แบบมีรถไหลเข้ามาตรงลานด้านบนซ้าย"*
+                   *"กดที่ชั้นวางในแมพลากของใส่รถ เหมือนเกมทำอาหารในมือถือ"*
+
+   รถมาจอด → ป้ายเหนือรถบอกว่าขออะไรกี่ชิ้น → กดชั้นที่มีของนั้น
+   ของลอยไปที่รถ → ครบแล้วรถออก ได้เหรียญ
+   🪤 ของที่ขอมาจากฝั่งฐาน ไม่ใช่หน้าจอสุ่มเอง — ทุกคนวันเดียวกันเจอตู้เดียวกัน */
+
+/* ชั้นวาง 4 กลุ่มในผัง — พิกัด % ของผังลาน */
+var SHELF_AT = [
+  { kind: "box",   icon: "📦", x: 14,  y: 53, w: 17, h: 24 },
+  { kind: "crate", icon: "🪵", x: 34,  y: 53, w: 13, h: 24 },
+  { kind: "tyre",  icon: "🛞", x: 64,  y: 53, w: 13, h: 24 },
+  { kind: "drum",  icon: "🛢", x: 86,  y: 53, w: 17, h: 24 },
+];
+var CUST_AT = { x: 24, y: 21 };   /* จุดที่รถมาจอด (ประตูซ้ายบน) · เลี่ยงไม่ให้ป้ายล้นขอบ */
+
+var order = null;   /* รอบที่กำลังเล่นอยู่ */
+
+function loadCustomer(){
+  var slot = document.getElementById("custslot");
+  if (!slot) return;
+  fetch("/garage/api/dock", { credentials: "same-origin" })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.error || !d.items) return;   /* ครบโควต้าวันนี้ = ไม่มีรถเข้า */
+      drawCustomer(d);
+    })
+    .catch(function(){ /* ต่อไม่ได้ = ลานยังดูได้ ไม่ต้องขึ้นข้อความผิดพลาด */ });
+}
+
+/** นับว่าตู้นี้ขออะไรกี่ชิ้น */
+function needOf(items){
+  var n = {};
+  (items || []).forEach(function(it){ n[it.kind] = (n[it.kind] || 0) + 1; });
+  return n;
+}
+
+function drawCustomer(d){
+  order = {
+    need: needOf(d.items), got: {}, total: d.items.length, done: 0,
+    miss: 0, limitMs: Number(d.limitMs) || 11200, t0: 0, raf: 0, running: false, left: d.left,
+  };
+  var slot = document.getElementById("custslot");
+  slot.innerHTML = ''
+    + '<div class="cust" id="cust" style="left:' + CUST_AT.x + '%;top:' + CUST_AT.y + '%">'
+    +   '<div class="ask" id="ask"></div>'
+    +   '<img src="/garage/art/truck/tier2.png" alt="รถลูกค้า">'
+    +   '<div class="custtap">แตะเพื่อรับตู้</div>'
+    + '</div>';
+  drawAsk();
+  document.getElementById("cust").addEventListener("click", startOrder, { once: true });
+}
+
+function drawAsk(){
+  if (!order) return;
+  var e = document.getElementById("ask"); if (!e) return;
+  e.innerHTML = SHELF_AT.filter(function(s){ return order.need[s.kind]; }).map(function(s){
+    var left = order.need[s.kind] - (order.got[s.kind] || 0);
+    return '<i class="' + (left <= 0 ? "ok" : "") + '">' + s.icon
+      + (left > 0 ? '<b>' + left + '</b>' : "") + '</i>';
+  }).join("");
+}
+
+function startOrder(){
+  if (!order || order.running) return;
+  order.running = true; order.t0 = performance.now();
+  var tap = document.querySelector(".custtap");
+  if (tap) tap.remove();
+
+  /* ชั้นวางกดได้ */
+  var box = document.querySelector(".yard");
+  SHELF_AT.forEach(function(sh){
+    var el = document.createElement("div");
+    el.className = "shx"; el.dataset.k = sh.kind;
+    el.style.cssText = "left:" + sh.x + "%;top:" + sh.y + "%;width:" + sh.w + "%;height:" + sh.h + "%";
+    el.innerHTML = "<em>" + sh.icon + "</em>";
+    el.addEventListener("click", function(){ sendItem(sh, el); });
+    box.appendChild(el);
+  });
+
+  showPlayBar();
+  tickOrder();
+}
+
+function showPlayBar(){
+  var sum = document.querySelector(".ysum");
+  if (!sum) return;
+  var b = document.createElement("div");
+  b.className = "playbar"; b.id = "playbar";
+  b.innerHTML = '<b id="pbt">—</b><s>วินาที<br>ที่เหลือ</s>'
+    + '<div class="pbsc">ส่งแล้ว <b id="pbd">0</b>/' + order.total + ' · พลาด <b id="pbm">0</b></div>';
+  sum.parentNode.insertBefore(b, sum);
+}
+
+function sendItem(sh, el){
+  if (!order || !order.running) return;
+  var left = (order.need[sh.kind] || 0) - (order.got[sh.kind] || 0);
+  if (left <= 0) {
+    /* ชั้นที่ลูกค้าไม่ได้ขอ (หรือส่งครบแล้ว) = พลาด เสียเวลา */
+    order.miss++;
+    order.t0 -= 700;
+    el.classList.add("bad");
+    setTimeout(function(){ el.classList.remove("bad"); }, 250);
+    var m = document.getElementById("pbm"); if (m) m.textContent = order.miss;
+    return;
+  }
+  order.got[sh.kind] = (order.got[sh.kind] || 0) + 1;
+  order.done++;
+  el.classList.add("hit");
+  setTimeout(function(){ el.classList.remove("hit"); }, 250);
+  flyTo(sh);
+  drawAsk();
+  var dd = document.getElementById("pbd"); if (dd) dd.textContent = order.done;
+  if (order.done >= order.total) endOrder();
+}
+
+/* ของลอยจากชั้นไปที่รถ */
+function flyTo(sh){
+  var box = document.querySelector(".yard"); if (!box) return;
+  var f = document.createElement("div");
+  f.className = "fly"; f.textContent = sh.icon;
+  f.style.left = sh.x + "%"; f.style.top = sh.y + "%";
+  box.appendChild(f);
+  requestAnimationFrame(function(){
+    f.style.left = CUST_AT.x + "%"; f.style.top = (CUST_AT.y - 4) + "%"; f.style.opacity = "0";
+  });
+  setTimeout(function(){ f.remove(); }, 560);
+}
+
+function tickOrder(){
+  if (!order || !order.running) return;
+  var left = Math.max(0, order.limitMs - (performance.now() - order.t0));
+  var e = document.getElementById("pbt");
+  if (e) e.textContent = (left / 1000).toFixed(1);
+  if (left <= 0) return endOrder();
+  order.raf = requestAnimationFrame(tickOrder);
+}
+
+function endOrder(){
+  if (!order || !order.running) return;
+  order.running = false;
+  if (order.raf) cancelAnimationFrame(order.raf);
+  var ms = Math.round(performance.now() - order.t0);
+  var hit = order.done, miss = order.miss;
+
+  /* รถออกจากลาน */
+  var c = document.getElementById("cust"); if (c) c.classList.add("go");
+  document.querySelectorAll(".shx").forEach(function(x){ x.remove(); });
+
+  fetch("/garage/api/run", {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hit: hit, miss: miss, ms: ms }),
+  })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var pb = document.getElementById("playbar"); if (pb) pb.remove();
+      if (!d || d.error) { toast((d && d.error) || "ลงผลไม่สำเร็จ"); return; }
+      showOrderResult(d);
+    })
+    .catch(function(){ toast("ต่อเน็ตไม่ได้ ผลรอบนี้ไม่ถูกบันทึก"); });
+}
+
+function showOrderResult(d){
+  var el = document.getElementById("dock");
+  el.hidden = false;
+  el.innerHTML = '<div class="dk dkend">'
+    + '<div class="dkbig">' + (d.clean ? "🏆" : d.coins > 0 ? "📦" : "😵") + '</div>'
+    + '<h3>' + (d.best ? "สถิติใหม่!" : "ส่งตู้เรียบร้อย") + '</h3>'
+    + '<div class="dkpts">' + d.score + '<small>แต้ม</small></div>'
+    + '<div class="dkrow">'
+    +   '<div><b>' + d.hit + '</b><s>ส่งถูก</s></div>'
+    +   '<div><b>' + d.miss + '</b><s>หยิบผิด</s></div>'
+    +   '<div><b>' + d.leftOver + '</b><s>ไม่ทัน</s></div>'
+    + '</div>'
+    + '<div class="dktext">' + esc(d.text || "") + '</div>'
+    + (d.needFix ? '<div class="warn" style="margin:10px 0">🔧 โกดังทรุดแล้ว ซ่อมได้ที่หน้าแต่งโกดัง</div>' : "")
+    + '<div class="dkacts">'
+    +   '<button class="btn b-go" id="again">' + (d.left > 0 ? "รับคันต่อไป (" + d.left + ")" : "ปิด") + '</button>'
+    + '</div>'
+    + '</div>';
+  document.getElementById("again").addEventListener("click", function(){
+    el.hidden = true; el.innerHTML = "";
+    order = null;
+    loadedGarage = false;
+    loadYard();
+  });
+}
 
 
 /* ───────────── 📦 ด่านจัดของเข้าชั้น ─────────────
@@ -1569,6 +1811,10 @@ function drawYard(d){
     z.people.forEach(function(p){ h += personHtml(p); });
   });
 
+  /* 🚚 รถลูกค้ารออยู่ที่ประตูซ้ายบน (ภูม: *"มีรถขับเข้ามาแล้วกดรับตู้ที่รถ"*)
+     🪤 ต้องอยู่ในกรอบผัง ไม่งั้นพิกัด % ไปอ้างทั้งหน้าจอ แล้วรถลอยไปบนหัว */
+  h += '<div id="custslot"></div>';
+
   h += '</div>';
 
   var total = zones.reduce(function(s, z){ return s + z.people.length; }, 0);
@@ -1585,6 +1831,9 @@ function drawYard(d){
       if (el) walkPerson(el, p);
     });
   });
+
+  /* 🚚 รถลูกค้า — มีคิวตู้เหลือถึงจะขับเข้ามา */
+  loadCustomer();
 
   /* 🅿️ ลากตัวละครไปวางคู่กับรถ (ภูม 2026-12-30 — ของในอู่ล้วน ไม่แตะงานจริง) */
   zones.forEach(function(z){

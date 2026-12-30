@@ -78,9 +78,19 @@ ok("เสื้อของใครของมัน เรียกกี่
 
 ok("เดินเริ่มคนละจังหวะ จะได้ไม่เดินพร้อมกันทั้งลาน", () => {
   const a = Y.walkOf("admin_tuu"), b = Y.walkOf("admin_keetar");
-  assert.deepEqual(a.files, Y.WALK);
+  assert.equal(a.files.length, 4, "ต้องครบวงจรก้าว 4 เฟรม");
+  assert.ok(Y.WALK_SETS.some((w) => w.join() === a.files.join()), "ต้องเป็นชุดที่มีจริง");
   assert.equal(Y.walkOf("admin_tuu").offset, a.offset, "คนเดิมจังหวะเดิม");
+  assert.deepEqual(Y.walkOf("admin_tuu").files, a.files, "คนเดิมเสื้อเดิม");
   assert.ok(a.offset !== b.offset || a.delayMs !== b.delayMs, "คนละคนต้องไม่ตรงกันเป๊ะ");
+});
+
+/* 🚶 ภูม 2026-12-30: *"ตัดทำเป็นท่าเดินให้มันดูสมจริง ดูสมูท"* */
+ok("ทีมไม่ได้ใส่เสื้อแบบเดียวกันหมด", () => {
+  assert.ok(Y.WALK_SETS.length >= 3, "ต้องมีหลายชุด");
+  const got = new Set(["tuu", "om", "poom", "nil", "kee", "bom", "ben", "pab"].map((l) => Y.walkOf(l).files[0]));
+  assert.ok(got.size >= 2, "ทีม 8 คนต้องไม่ได้ชุดเดียวกันหมด");
+  Y.WALK_SETS.forEach((w) => assert.equal(w.length, 4));
 });
 
 ok("ไฟบนช่องบอกสถานะรอบ", () => {

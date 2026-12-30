@@ -28,16 +28,30 @@ const ZONE_IDS = ZONES.map((z) => z.id);
  * เฟรมเดิน (`walk-1..4`) ใช้ร่วมกันทุกคน ท่านี้บอกแค่ "ตอนยืนอยู่กับที่ทำอะไร"
  */
 const POSES = {
-  check: { files: ["check-write", "check-hold", "check-stand", "check-point"], th: "เช็คของ" },
-  lift: { files: ["lift-1", "lift-2", "lift-3", "lift-4"], th: "ยกกล่อง" },
-  crate: { files: ["crate-1", "crate-2", "crate-3", "crate-4"], th: "ถือลัง" },
-  tool: { files: ["tool-wrench", "tool-fix", "tool-gauge", "tool-stand"], th: "ซ่อมรถ" },
-  tab: { files: ["tab-1", "tab-2", "tab-3", "tab-4"], th: "ดูงาน" },
-  wave: { files: ["wave-1", "wave-2", "wave-3", "wave-4"], th: "ทักทาย" },
+  check: { files: ["note", "clip", "write", "hold-tab"], th: "เช็คของ" },
+  lift: { files: ["kneel-box", "carry-2", "carry-3", "carry-1"], th: "ยกกล่อง" },
+  crate: { files: ["crate-a", "crate-b", "crate-c", "clip"], th: "ถือลัง" },
+  tool: { files: ["tyre-b", "tyre-c", "tyre-d", "tyre-a"], th: "ซ่อมรถ" },
+  tab: { files: ["sit-pc", "hold-tab", "write", "note"], th: "ดูงาน" },
+  wave: { files: ["hi", "drive", "sit-chair", "hold-tab"], th: "ทักทาย" },
   idle: { files: ["idle-shirt-a", "idle-shirt-b", "idle-shirt-c", "idle-shirt-d"], th: "ยืนรอ" },
 };
 
-const WALK = ["walk-1", "walk-2", "walk-3", "walk-4"];
+/**
+ * 🚶 ท่าเดิน — ภูม 2026-12-30: *"ตัดทำเป็นท่าเดินให้มันดูสมจริง ดูสมูท"*
+ *
+ * 3 ชุดเสื้อต่างกัน แต่ละคนได้ชุดคงที่ตามชื่อผู้ใช้ ⇒ ทีมดูไม่เหมือนโคลนกัน
+ * 🪤 ลำดับต้องเป็นวงจรก้าว (ขวานำ → ซ้ายนำ → ขวานำ → ขาชิด) ไม่งั้นเดินกระตุก
+ */
+const WALK_SETS = [
+  ["walk-a-1", "walk-a-2", "walk-a-3", "walk-a-4"],   /* แจ็คเก็ตน้ำตาล */
+  ["walk-b-1", "walk-b-2", "walk-b-3", "walk-b-4"],   /* แจ็คเก็ตดำ */
+  ["walk-c-1", "walk-c-2", "walk-c-3", "walk-c-4"],   /* ฮู้ดดี้ */
+];
+const WALK = WALK_SETS[0];
+
+/** 📦 ท่าเดินถือกล่อง — ใช้ตอนคนโกดังขนของ */
+const WALK_CARRY = ["carry-1", "carry-2", "carry-3", "carry-4"];
 
 /** ข้อความของคน (ตำแหน่ง + แผนก + บทบาท) รวมเป็นก้อนเดียวสำหรับค้นคำ */
 function textOf(staff) {
@@ -124,7 +138,8 @@ function walkOf(login) {
   let h = 0;
   const s = String(login || "");
   for (let i = 0; i < s.length; i++) h = (h * 17 + s.charCodeAt(i)) % 100000;
-  return { files: WALK.slice(), offset: h % WALK.length, delayMs: (h % 7) * 180 };
+  const files = WALK_SETS[h % WALK_SETS.length];
+  return { files: files.slice(), offset: h % files.length, delayMs: (h % 7) * 180 };
 }
 
 /**
@@ -285,7 +300,7 @@ function placeOf(zone, i) {
 }
 
 module.exports = {
-  ZONES, ZONE_IDS, POSES, WALK,
+  ZONES, ZONE_IDS, POSES, WALK, WALK_SETS, WALK_CARRY,
   isDriver, isChecker, isWarehouse, isTech, isManager, isAdminDesk,
   SPOTS, LAMP_SPOTS, ROUTES, placeOf, routeOf, spotOf, skinOf, walkOf, yardOf, lampOf,
 };
